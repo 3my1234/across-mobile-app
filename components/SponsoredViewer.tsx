@@ -80,7 +80,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
    setHasMore(!!result.next&&result.next!==cursor.current);cursor.current=result.next;
   }catch{if(alive.current)setPageError('Could not load more. Tap to retry.');}
   finally{paging.current=false;if(alive.current)setPageLoading(false);}
- },[active,foreground,hasMore,chat,pageError,token,selected.kind,market.country,market.state,market.city,market.search]);
+ },[active,foreground,hasMore,chat,pageError,token,market.country,market.state,market.city,market.search]);
  useEffect(()=>{if(!pageError&&hasMore&&index>=feed.length-2)void more();},[more,pageError,hasMore,index,feed.length,foreground]);
  const close=()=>{if(chat)setChat(null);else onClose();};
  async function message() {
