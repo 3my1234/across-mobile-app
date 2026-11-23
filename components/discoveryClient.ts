@@ -4,7 +4,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout, mapProduct} from './utils';
 import type {Product} from './types';
 import type {ProviderIdentityData} from './ProviderIdentity';
-export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted';label?:string;receipt:string};
+export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted';label?:string;receipt:string;video_autoplay?:boolean};
 type Context = {owner:string|null;country:string;state?:string;city?:string;search?:string;kind?:'product'|'service';sourceKind?:'product'|'service';sourceID?:string};
 type Feed = {similar:DiscoveryCard[];recommended:DiscoveryCard[];promoted:DiscoveryCard[]};
 const feeds=new Map<string,{at:number;value:Feed}>(), flights=new Map<string,Promise<Feed>>();
@@ -14,7 +14,7 @@ export function cachedDiscoveryFeed(context:Context):Feed|null {
  discoverySession(context.owner);const entry=feeds.get(feedKey(context));
  return entry&&Date.now()-entry.at<feedRetainMS?entry.value:null;
 }
-let actor:string|null|undefined, session='', topics:string[]=[], pending: {receipt:string;type:string;visible_ms?:number}[]=[], timer:ReturnType<typeof setTimeout>|undefined, sending=false, epoch=0, navigation=0;
+let actor:string|null|undefined, session='', topics:string[]=[], pending: {receipt:string;type:string;visible_ms?:number;watched_ms?:number}[]=[], timer:ReturnType<typeof setTimeout>|undefined, sending=false, epoch=0, navigation=0;
 const seen = new Set<string>();
 const recentlyVisible=new Map<string,number>();
 const attribution=new Map<string,DiscoveryCard>();
@@ -76,6 +76,15 @@ export function recordDiscovery(card:DiscoveryCard,type:'impression'|'click'|'de
  if(type==='impression'){recentlyVisible.delete(card.kind+':'+card.id);recentlyVisible.set(card.kind+':'+card.id,Date.now());if(recentlyVisible.size>24)recentlyVisible.delete(recentlyVisible.keys().next().value!);}
  const key=card.receipt+':'+type;if(seen.has(key))return;if(seen.size>=2000)seen.delete(seen.values().next().value!);seen.add(key);
  if(pending.length<100)pending.push({receipt:card.receipt,type,...(visibleMS?{visible_ms:visibleMS}:{})});
+ if(!timer)timer=setTimeout(()=>{timer=undefined;void flushDiscovery();},1500);
+}
+// Cumulative watched video time for one ad card in this session. The server keeps
+// the largest report, so resending a running total never double-counts.
+export function recordDiscoveryWatch(card:DiscoveryCard,totalMS:number) {
+ if(!card.receipt||!Number.isFinite(totalMS)||totalMS<1000)return;
+ const ms=Math.min(Math.round(totalMS),30*60*1000);
+ const existing=pending.find(item=>item.type==='video_watch'&&item.receipt===card.receipt);
+ if(existing)existing.watched_ms=Math.max(existing.watched_ms||0,ms);else if(pending.length<100)pending.push({receipt:card.receipt,type:'video_watch',watched_ms:ms});
  if(!timer)timer=setTimeout(()=>{timer=undefined;void flushDiscovery();},1500);
 }
 export async function flushDiscovery() {

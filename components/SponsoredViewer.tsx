@@ -7,7 +7,7 @@ import {Ionicons} from '@expo/vector-icons';
 import {useVideoPlayer,VideoView} from 'expo-video';
 import {ThemedText as Text} from './ThemeProvider';
 import {ResilientImage} from './ResilientImage';
-import {DiscoveryCard,recordDiscovery,discoverySponsoredPage} from './discoveryClient';
+import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage} from './discoveryClient';
 import {ProductSellerChat} from './ProductSellerChat';
 import {useBusinessContact} from './useBusinessContact';
 import {API_URL} from './config';
@@ -26,7 +26,7 @@ export function sponsoredVideo(card:DiscoveryCard) {
  // The API's public-media policy is authoritative, including preserved paid media.
  return card.video_urls?.find(url=>typeof url==='string'&&/^https:\/\//i.test(url))||'';
 }
-function AdVideo({uri,muted,onError,cached=false,playing=true}:{uri:string;muted:boolean;onError:()=>void;cached?:boolean;playing?:boolean}) {
+function AdVideo({uri,muted,onError,onWatched,cached=false,playing=true}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;cached?:boolean;playing?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri); // Stream (HLS) adapts to the network; no MP4 disk cache.
  const player=useVideoPlayer(hls?{uri,contentType:'hls'}:{uri,useCaching:cached},player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
@@ -43,6 +43,15 @@ function AdVideo({uri,muted,onError,cached=false,playing=true}:{uri:string;muted
  // useVideoPlayer releases/stops the native object on unmount, before later effect cleanups.
  // Do not call pause from cleanup on an already released native shared object.
  useEffect(()=>{if(playing)player.play();else player.pause();},[player,playing]);
+ // Measure real playback time (paid per minute watched) and report it in slices.
+ const watched=useRef(onWatched);watched.current=onWatched;
+ useEffect(()=>{
+  let since:number|null=player.playing?Date.now():null;
+  const flush=()=>{if(since!==null){watched.current?.(Date.now()-since);since=null;}};
+  const subscription=player.addListener('playingChange',event=>{if(event.isPlaying){if(since===null)since=Date.now();}else flush();});
+  const tick=setInterval(()=>{if(since!==null){const now=Date.now();watched.current?.(now-since);since=now;}},15000);
+  return()=>{subscription.remove();clearInterval(tick);flush();};
+ },[player]);
  // The cover photo behind is only a loading preview; once the video plays it gets a
  // solid backdrop, so the photo never shows around a video of a different shape.
  return <View style={[StyleSheet.absoluteFill,{backgroundColor:loading?'transparent':'#050A08'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} allowsPictureInPicture={false}/>{loading&&<ActivityIndicator color="#75FFCB" style={StyleSheet.absoluteFill}/>}</View>;
@@ -57,6 +66,11 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const [index,setIndex]=useState(0),[size,setSize]=useState({width:0,height:0}),[settled,setSettled]=useState(true);
  const [foreground,setForeground]=useState(AppState.currentState==='active'),[sound,setSound]=useState({id:selected.id,muted:false}),[paused,setPaused]=useState(false);
  const [failed,setFailed]=useState(new Set<string>()),[chat,setChat]=useState<DiscoveryCard|null>(null),[opening,setOpening]=useState(false);
+ // Providers past their monthly watch allowance are tap-to-play; tapping is the viewer's choice.
+ const [tapped,setTapped]=useState(new Set<string>());
+ const watchTotals=useRef(new Map<string,number>());
+ const addWatch=(item:DiscoveryCard,ms:number)=>{if(!(ms>0))return;const key=item.kind+':'+item.id;const total=(watchTotals.current.get(key)||0)+ms;watchTotals.current.set(key,total);recordDiscoveryWatch(item,total);};
+ const autoplay=(item:DiscoveryCard)=>item.video_autoplay!==false||tapped.has(item.kind+':'+item.id);
  const alive=useRef(true),busy=useRef(false),scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const inset=useSafeAreaInsets(),card=feed[index]||selected;
  const muted=sound.id===card.id?sound.muted:false;
@@ -108,7 +122,8 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
     <ResilientImage uri={item.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>
-    {row===index&&visible&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&<AdVideo key={item.id} uri={sponsoredVideo(item)} cached={cacheReady===true} playing={!paused} muted={muted} onError={()=>setFailed(previous=>new Set(previous).add(item.id))}/>}
+    {row===index&&visible&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id} uri={sponsoredVideo(item)} cached={cacheReady===true} playing={!paused} muted={muted} onWatched={ms=>addWatch(item,ms)} onError={()=>setFailed(previous=>new Set(previous).add(item.id))}/>}
+    {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     <View style={[styles.caption,{bottom:inset.bottom+24}]}>
      <View style={{flex:1,gap:7}}>
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
