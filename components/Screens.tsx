@@ -358,7 +358,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       }
     })().catch(error => {
       if (request !== reviewRequest.current) return;
-      setReviewError(error instanceof Error ? error.message : "Reviews are temporarily unavailable");
+      setReviewError(error instanceof Error && !/^(aborted|aborterror)$/i.test(error.message) ? error.message : "Reviews could not load. Check your connection and try again.");
     }).finally(() => { if (request === reviewRequest.current) setLoading(false); });
     const myReviewTask = (async () => {
       if (token) {

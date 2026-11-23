@@ -21,16 +21,16 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
     const [items, setItems] = useState<Job[]>([]), [cursor, setCursor] = useState(''), [search, setSearch] = useState(''), [location, setLocation] = useState(''), [work, setWork] = useState(''), [query, setQuery] = useState({ search: '', location: '', work: '' });
     const [job, setJob] = useState<Job | null>(null), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [dialog, setDialog] = useState<'apply' | 'report' | null>(null), [message, setMessage] = useState(''), [report, setReport] = useState('');
     const [now, setNow] = useState(Date.now());
-    const live = useRef(true), epoch = useRef(0), flight = useRef(false), application = useRef<{
+    const live = useRef(true), epoch = useRef(0), flight = useRef(false), failedJob = useRef(''), application = useRef<{
         job: string;
         id: string;
         message: string;
     } | null>(null), visible = useRef(active);
     visible.current = active;
     useEffect(() => { live.current = true; return () => { live.current = false; epoch.current++; }; }, []);
-    useEffect(() => { setJob(null); setItems([]); setMessage(''); setNotice(''); setError(''); application.current = null; }, [token]);
+    useEffect(() => { setJob(null); setItems([]); setMessage(''); setNotice(''); setError(''); failedJob.current=''; application.current = null; }, [token]);
     const load = useCallback(async (next = '') => { if (!visible.current)
-        return; const version = ++epoch.current; setLoading(true); try {
+        return; const version = ++epoch.current; setLoading(true); setError(''); try {
         const params = new URLSearchParams({ search: query.search, location: query.location, work_type: query.work, limit: '25' });
         if (next)
             params.set('cursor', next);
@@ -49,10 +49,11 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
             setLoading(false);
     } }, [token, query]);
     const selectedJob = useRef(job); selectedJob.current=job;
-    const open = useCallback(async (id: string, preserveDraft=false) => { const version = ++epoch.current; setLoading(true); setError(''); try {
+    const open = useCallback(async (id: string, preserveDraft=false) => { const version = ++epoch.current; setLoading(true); setError(''); failedJob.current=id; try {
         const data = await jobsRequest(token, `/jobs/${id}`);
         if (live.current && visible.current && version === epoch.current) {
             setJob(data);
+            failedJob.current='';
             setDialog(null);
             if(!preserveDraft){setMessage('');setNotice('');application.current=null;}
         }
@@ -155,12 +156,12 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
         }
         setDialog(null);
     };
-    return <View style={{ flex: 1, backgroundColor: c.background }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 30 }}>{button(job ? 'Back to jobs' : 'Back to Explore', () => { setError(''); setNotice(''); if (job) {
+    return <View style={{ flex: 1, backgroundColor: c.background }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 30 }}>{button(job ? 'Back to jobs' : 'Back to Explore', () => { setError(''); setNotice(''); failedJob.current=''; if (job) {
         setJob(null);
         void load();
     }
     else
-        onClose(); })}<Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800' }}>Jobs</Text>{!!error && <Text accessibilityRole="alert" style={{ color: c.danger }}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{loading && <ActivityIndicator />}
+        onClose(); })}<Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800' }}>Jobs</Text>{!!error && <><Text accessibilityRole="alert" style={{ color: c.danger }}>{/aborted|too long|network request failed/i.test(error)?'Could not load the latest job information. Check your connection and try again.':error}</Text>{button('Try again',()=>{if(failedJob.current)void open(failedJob.current,true);else void load();},loading)}</>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{loading && <ActivityIndicator />}
  {job ? <><JobDetails job={job} busy={busy} onApply={() => { setError(''); setDialog('apply'); }} onReport={() => { setReport(''); setDialog('report'); }}/>{button('Refresh job status', () => void open(job.id), loading)}</> : <>{input('Search jobs or employers', search, setSearch)}<View style={{flexDirection:'row',gap:10}}>{button(location||'Location',()=>setFilter(filter==='location'?null:'location'))}{button(jobWorkTypes.find(([v])=>v===work)?.[1]||'Work type',()=>setFilter(filter==='work'?null:'work'))}</View>{filter==='location'&&input('City or state', location, setLocation)}{filter==='work'&&<View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[['', 'All work types'], ...jobWorkTypes].map(([value, label]) => <Pressable key={value} onPress={() => setWork(value)} style={{ padding: 10, borderRadius: 10, borderWidth: 1, borderColor: value === work ? c.accent : c.line }}><Text>{label}</Text></Pressable>)}</View>}{button('Search jobs', () => setQuery({ search: search.trim(), location: location.trim(), work }), loading, true)}{!items.length && !loading && <Text>No active jobs match these filters.</Text>}{items.filter(j => !j.deadline || Date.parse(j.deadline) > now).map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => void open(item.id)} style={{ padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 18, gap: 12,flexDirection:'row',alignItems:'center' }}>{item.image_urls?.[0]?<ResilientImage uri={item.image_urls[0]} resizeMode="cover" style={{width:88,height:100,borderRadius:12}}/>:<View style={{width:88,height:100,borderRadius:12,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'}}><Ionicons name="briefcase-outline" size={32} color={c.accent}/></View>}<View style={{flex:1,gap:5}}><Text style={{ fontSize: 21, fontWeight: '800' }}>{item.title}</Text><Text>{item.provider_name}</Text><Text>{[item.city, item.state].filter(Boolean).join(', ')} · {jobWorkTypes.find(([v]) => v === item.work_type)?.[1]}</Text><Text style={{ fontWeight: '700' }}>{jobPay(item)}</Text><Text>Apply by {item.deadline ? new Date(item.deadline).toLocaleDateString() : ''}</Text></View></Pressable>)}{!!cursor && button('Load more jobs', () => void load(cursor), loading)}</>}
  </ScrollView><Modal visible={active && !!dialog} transparent animationType="slide" onRequestClose={() => { if (!busy)
         setDialog(null); }}><View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, gap: 15, backgroundColor: c.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>

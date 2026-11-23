@@ -50,7 +50,7 @@ let calls=0,subscriptions=0,next=0;const timers=new Map();
 const context={active:false,token:'buyer',mode:'explore',selectedConversation:null,chatBusy:{current:false},threadInFlight:{current:false},conversationRef:{current:null},threadLoader:{current:async()=>{}},
  loadListings:()=>calls++,loadRequests:()=>calls++,loadConversations:()=>calls++,
  setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id),setInterval:fn=>{timers.set(++next,fn);return next;},clearInterval:id=>timers.delete(id),
- AppState:{currentState:'active',addEventListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}},Notifications:{addNotificationReceivedListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}}};
+ AppState:{currentState:'active',addEventListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}},Notifications:{addNotificationReceivedListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}},subscribeRealtime:()=>()=>{}};
 function effect(node){return vm.runInNewContext(compile('('+node.getText(marketplace)+')'),context)();}
 assert.equal(effect(loading),undefined);assert.equal(effect(polling),undefined);assert.equal(timers.size,0);assert.equal(subscriptions,0);assert.equal(calls,0);
 context.active=true;const cleanLoad=effect(loading),cleanPoll=effect(polling);assert.equal(timers.size,2);assert.equal(subscriptions,2);
