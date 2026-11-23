@@ -6,7 +6,9 @@ import {ThemedText as Text} from './ThemeProvider';
 import {prepareVideoCache,videoBufferOptions} from './listingVideoCache';
 function Player({uri,cached,muted}:{uri:string;cached:boolean;muted:boolean}) {
  const [state,setState]=useState('loading'),[fullscreen,setFullscreen]=useState(false),[silent,setSilent]=useState(muted);
- const player=useVideoPlayer({uri,useCaching:cached},p=>{p.loop=true;p.muted=muted;p.staysActiveInBackground=false;p.bufferOptions=videoBufferOptions;});
+ // Stream (HLS) videos adapt quality to the network; only single-file MP4s use the disk cache.
+ const hls=/\.m3u8(\?|$)/i.test(uri);
+ const player=useVideoPlayer(hls?{uri,contentType:'hls'}:{uri,useCaching:cached},p=>{p.loop=true;p.muted=muted;p.staysActiveInBackground=false;p.bufferOptions=videoBufferOptions;});
  useEffect(()=>{player.play();const sub=player.addListener('statusChange',event=>setState(event.status));setState(player.status);return()=>sub.remove();},[player]);
  useEffect(()=>{player.muted=silent;},[player,silent]);
  // Native Android fullscreen starts another Activity. Keeping fullscreen inside

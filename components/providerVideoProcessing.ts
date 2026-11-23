@@ -1,7 +1,7 @@
 type VideoState={status?:string;url?:string;key?:string;message?:string};
-export async function waitForProviderVideo(initial:VideoState,key:string,read:(path:string)=>Promise<VideoState>,active:()=>boolean=()=>true,sleep:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+export async function waitForProviderVideo(initial:VideoState,key:string,read:(path:string)=>Promise<VideoState>,active:()=>boolean=()=>true,sleep:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxAttempts=60){
  let state=initial;
- for(let attempt=0;attempt<60;attempt++){
+ for(let attempt=0;attempt<maxAttempts;attempt++){
   if(state.url)return state;
   if(state.status==='failed')throw Error(state.message||'This video could not be processed. Please upload it again.');
   if(!active())throw Error('Video processing continues. Reopen your provider account to check it.');

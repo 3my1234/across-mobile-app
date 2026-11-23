@@ -4,6 +4,7 @@ import {saveListingDraft,readListingDraft,clearListingDraft,type SavedListingDra
 import {prepareProviderVideo} from './prepareProviderVideo';
 import {waitForProviderVideo} from './providerVideoProcessing';
 import {uploadProviderVideoFile} from './providerVideoUpload';
+import {uploadVideoToStream} from './providerStreamUpload';
 import {captureListingMedia,chooseLibraryMedia} from './mediaLibraryPicker';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {NativeServiceCategory} from './NativeServiceCategory';
@@ -26,6 +27,9 @@ import {KeyboardFrame} from './KeyboardFrame';
 import {NativeProviderAvailability} from './NativeProviderAvailability';
 import {NativeProviderProductOptions} from './NativeProviderProductOptions';
 import {NativeProviderDeliveryOffer} from './NativeProviderDeliveryOffer';
+
+// Tells the server this build can upload through Cloudflare Stream (10-minute videos).
+const streamPolicyRequest = {headers: {'X-Video-Upload-Mode': 'stream'}};
 
 export function NativeProviderCatalog({embedded = false, token, kind, provider, onClose, onNavigationGuard,initialItemID=''}: {initialItemID?:string;onNavigationGuard?: (guard: ((action: () => void) => void) | null) => void; embedded?: boolean; token: string; kind: 'listings' | 'products'; provider: ProviderAccount; onClose: () => void}) {
   const c = useAccountDesign(), safeInsets = useSafeAreaInsets(), insets = embedded ? {top: 0, bottom: 0} : safeInsets, endpoint = `/providers/me/${kind}`;
@@ -67,7 +71,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
     try {
       const params = new URLSearchParams({limit: '25'}); if (next) params.set('cursor', next); if (query.trim()) params.set('search', query.trim());
       if (statusFilter) params.set('status', statusFilter);
-      const [data, limits] = await Promise.all([providerRequest(token, `${endpoint}?${params}`), providerRequest(token, '/providers/me/post-policy')]);
+      const [data, limits] = await Promise.all([providerRequest(token, `${endpoint}?${params}`), providerRequest(token, '/providers/me/post-policy', streamPolicyRequest)]);
       if (mounted.current && epoch.current === version) {setItems(old => append ? [...old, ...data.items.filter((row: ProviderPost) => !old.some(existing => existing.id === row.id))] : data.items || []); setCursor(data.page?.next_cursor || data.next_cursor || ''); setPolicy(limits);}
     } catch (failure) {if (mounted.current && epoch.current === version) setError(failure instanceof Error ? failure.message : 'Could not load posts. Retry.');}
     finally {loadFlight.current = false; if (mounted.current && epoch.current === version) setLoading(false);}
@@ -123,7 +127,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
   };
   // Several photos can be chosen at once, up to the plan's remaining places; three upload at a time.
   const addPhotos = (camera = false) => run(async () => {
-    const limits: PostPolicy = await providerRequest(token, '/providers/me/post-policy');
+    const limits: PostPolicy = await providerRequest(token, '/providers/me/post-policy', streamPolicyRequest);
     const remaining = limits.max_images - images.length;
     if (remaining <= 0) throw new Error('Your image limit is reached. Remove an image or upgrade.');
     await persistDraft();
@@ -158,23 +162,35 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
     setError(''); setNotice(''); setFieldErrors(old => {const next = {...old}; delete next.videos; return next;});
     let cleanup = () => {};
     try {
-      const limits: PostPolicy = await providerRequest(token, '/providers/me/post-policy');
+      const limits: PostPolicy = await providerRequest(token, '/providers/me/post-policy', streamPolicyRequest);
       if (limits.video_uploads_paused) throw new Error('New video uploads are temporarily paused. Your published videos remain available.');
       if (videos.length >= limits.max_videos) throw new Error('Your plan does not allow more videos. Remove a video or upgrade.');
       await persistDraft();
       const result = camera ? await captureListingMedia(true, limits.max_video_seconds) : await chooseLibraryMedia({mediaTypes: ['videos'], quality: 1, allowsEditing: false});
       if (result.canceled || !live()) return;
+      // Servers with Cloudflare Stream accept 10-minute originals directly; others keep the S3 route.
+      const stream = limits.video_upload_mode === 'stream';
       stage('preparing');
-      const prepared = await prepareProviderVideo(result.assets[0], limits, controller.signal, percent => stage('preparing', percent));
+      const prepared = await prepareProviderVideo(result.assets[0], limits, controller.signal, percent => stage('preparing', percent), stream ? 'stream' : 'storage');
       cleanup = prepared.cleanup; if (mounted.current) setVideoSize({original: prepared.originalSize, prepared: prepared.fileSize});
       if (!live()) throw new Error('Video upload cancelled.');
       stage('uploading');
-      const signed = await providerRequest(token, '/providers/me/uploads/presign', {method: 'POST', body: JSON.stringify({filename: prepared.fileName, mime_type: prepared.mimeType, purpose: 'post_video', post_id: draft?.id || undefined, post_kind: kind, file_size: prepared.fileSize})});
-      await uploadProviderVideoFile(signed.upload_url, prepared.uri, prepared.mimeType, controller.signal, percent => stage('uploading', percent));
-      cleanup(); cleanup = () => {};
-      stage('processing');
-      const accepted = await providerRequest(token, '/providers/me/videos/complete', {method: 'POST', body: JSON.stringify({key: signed.key})});
-      const verified = await waitForProviderVideo(accepted, signed.key, path => providerRequest(token, path), live);
+      let verified: {url?: string};
+      if (stream) {
+        const reserved = await providerRequest(token, '/providers/me/videos/stream-upload', {method: 'POST', body: JSON.stringify({upload_length: prepared.fileSize, filename: prepared.fileName})});
+        await uploadVideoToStream(reserved.upload_url, {uri: prepared.uri, name: prepared.fileName, type: prepared.mimeType}, prepared.fileSize, controller.signal, percent => stage('uploading', percent));
+        cleanup(); cleanup = () => {};
+        stage('processing');
+        // Stream encodes on Cloudflare; a 10-minute video can take a few minutes.
+        verified = await waitForProviderVideo({status: 'processing', key: reserved.key}, reserved.key, path => providerRequest(token, path), live, undefined, 180);
+      } else {
+        const signed = await providerRequest(token, '/providers/me/uploads/presign', {method: 'POST', body: JSON.stringify({filename: prepared.fileName, mime_type: prepared.mimeType, purpose: 'post_video', post_id: draft?.id || undefined, post_kind: kind, file_size: prepared.fileSize})});
+        await uploadProviderVideoFile(signed.upload_url, prepared.uri, prepared.mimeType, controller.signal, percent => stage('uploading', percent));
+        cleanup(); cleanup = () => {};
+        stage('processing');
+        const accepted = await providerRequest(token, '/providers/me/videos/complete', {method: 'POST', body: JSON.stringify({key: signed.key})});
+        verified = await waitForProviderVideo(accepted, signed.key, path => providerRequest(token, path), live);
+      }
       if (!mounted.current) return;
       setPolicy(limits);
       if (currentDraft.current.draft) {appendMedia(true, [verified.url as string]); setNotice('Your video is ready and was added to this listing.');}
@@ -207,7 +223,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
     const errors = postDraftErrors(kind, draft, policy, confirmed);
     if (Object.keys(errors).length) {focusError(errors); return;}
     void run(async () => {
-      const latest = await providerRequest(token, '/providers/me/post-policy'); validatePostDraft(kind, draft, latest, confirmed);
+      const latest = await providerRequest(token, '/providers/me/post-policy', streamPolicyRequest); validatePostDraft(kind, draft, latest, confirmed);
       const saved=await providerRequest(token, draft.id ? `${endpoint}/${draft.id}` : endpoint, {method: draft.id ? 'PATCH' : 'POST', body: JSON.stringify(postPayload(kind, draft))});
       if(submit){
         const id=draft.id||saved?.id;

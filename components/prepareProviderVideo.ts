@@ -10,12 +10,16 @@ function removeCopy(uri:string,original:string) {
  if(uri===original||!uri.startsWith('file://'))return;
  try{const file=new File(uri);if(file.exists)file.delete();}catch{/* OS cache eviction remains a fallback. */}
 }
-export async function prepareProviderVideo(input:Input,limits:Limits,signal:AbortSignal,progress:(percent:number)=>void=()=>{}) {
+// Stream mode (Cloudflare Stream): up to 10 minutes / 1 GiB. Reasonable recordings
+// upload untouched; heavy ones are reduced to ~720p/2.5Mbps to spare mobile data.
+const streamSecondsCeiling=600,streamBytesCeiling=2*1024*1024*1024,streamPassThroughRate=3500000,streamTargetRate=2500000;
+export async function prepareProviderVideo(input:Input,limits:Limits,signal:AbortSignal,progress:(percent:number)=>void=()=>{},mode:'storage'|'stream'='storage') {
  if(preparing)throw Error('Another video is still being prepared or stopping. Please wait.');
  if(signal.aborted)throw Error('Video preparation cancelled.');
  if(!/^(file|content|ph):\/\//i.test(input.uri))throw Error('Choose a video from your phone.');
  if(!Number.isFinite(limits.max_video_seconds)||limits.max_video_seconds<1)throw Error('Your video limits are unavailable. Refresh before uploading.');
- const seconds=Math.min(180,limits.max_video_seconds),maxBytes=Math.min(uploadCeiling,limits.max_video_bytes||uploadCeiling);
+ const stream=mode==='stream';
+ const seconds=Math.min(stream?streamSecondsCeiling:180,limits.max_video_seconds),maxBytes=stream?Math.min(streamBytesCeiling,limits.max_video_bytes||streamBytesCeiling):Math.min(uploadCeiling,limits.max_video_bytes||uploadCeiling);
  if(input.duration&&input.duration>seconds*1000)throw Error(`Choose a video up to ${seconds} seconds. Trim a longer recording first.`);
  if(input.fileSize&&input.fileSize>sourceCeiling)throw Error('This recording exceeds 2 GiB. Trim it or export a smaller copy first.');
  preparing=true;
@@ -24,7 +28,8 @@ export async function prepareProviderVideo(input:Input,limits:Limits,signal:Abor
  const cancelled=new Promise<never>((_resolve,reject)=>{rejectStop=reject;});
  const stop=(message:string)=>{if(stopped)return;stopped=true;try{if(cancellationID)Video.cancelCompression(cancellationID);}catch{}rejectStop(Error(message));};
  const abort=()=>stop('Video preparation cancelled. Your original recording was kept.');
- const timeout=setTimeout(()=>stop('Preparing this video took too long. Trim it or export a smaller copy and retry.'),5*60*1000);
+ // Long Stream recordings need longer on-phone preparation (hardware encoder, ~realtime).
+ const timeout=setTimeout(()=>stop('Preparing this video took too long. Trim it or export a smaller copy and retry.'),Math.max(5*60*1000,stream?(Math.ceil((input.duration||seconds*1000)/1000)*1.2+120)*1000:0));
  signal.addEventListener('abort',abort);
  try {
   const source=await Promise.race([getVideoMetaData(input.uri),cancelled]);
@@ -32,11 +37,18 @@ export async function prepareProviderVideo(input:Input,limits:Limits,signal:Abor
   if(!Number.isFinite(duration)||duration<=0||duration>seconds)throw Error(`Choose a playable video up to ${seconds} seconds.`);
   if(!Number.isFinite(sourceBytes)||sourceBytes<=0||sourceBytes>sourceCeiling)throw Error('Choose a readable video smaller than 2 GiB.');
   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||Math.max(width,height)>8192||width*height>35000000)throw Error('This recording resolution is unsupported. Export a 720p copy first.');
+  const totalRate=sourceBytes*8/duration;
+  if(stream&&totalRate<=streamPassThroughRate&&Math.max(width,height)<=1920&&sourceBytes<=maxBytes){
+   // Already light enough: upload the original, no re-encoding on the phone.
+   const extension=String(source.extension||'').toLowerCase();
+   progress(100);accepted=true;
+   return {uri:input.uri,mimeType:extension==='mov'?'video/quicktime':input.mimeType||'video/mp4',fileName:extension==='mov'?'post.mov':'post.mp4',fileSize:sourceBytes,originalSize:sourceBytes,duration:duration*1000,cleanup:()=>{}};
+  }
   // Quality is constrained by duration and the upload ceiling, not a fixed percentage.
   // Short clips retain up to 1080p/4Mbps; long clips fit the 50MiB bound at 720p.
   const budget=Math.floor(maxBytes*8/duration*.90)-192000;
-  const sourceRate=Math.max(256000,sourceBytes*8/duration-128000);
-  const bitrate=Math.floor(Math.min(4000000,budget,sourceRate));
+  const sourceRate=Math.max(256000,totalRate-128000);
+  const bitrate=Math.floor(Math.min(stream?streamTargetRate:4000000,budget,sourceRate));
   if(bitrate<256000)throw Error('This video is too long for a clear upload. Please trim it.');
   const shortEdge=bitrate>=3000000?1080:720,longEdge=bitrate>=3000000?1920:1280;
   const maxSize=Math.floor(Math.min(longEdge,Math.max(width,height),shortEdge*Math.max(width,height)/Math.min(width,height)));
