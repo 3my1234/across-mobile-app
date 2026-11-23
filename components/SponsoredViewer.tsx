@@ -25,7 +25,8 @@ export function sponsoredVideo(card:DiscoveryCard) {
  return card.video_urls?.find(url=>typeof url==='string'&&/^https:\/\//i.test(url))||'';
 }
 function AdVideo({uri,muted,onError,cached=false,playing=true}:{uri:string;muted:boolean;onError:()=>void;cached?:boolean;playing?:boolean}) {
- const player=useVideoPlayer({uri,useCaching:cached},player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
+ const hls=/\.m3u8(\?|$)/i.test(uri); // Stream (HLS) adapts to the network; no MP4 disk cache.
+ const player=useVideoPlayer(hls?{uri,contentType:'hls'}:{uri,useCaching:cached},player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
  useEffect(()=>{player.muted=muted;},[player,muted]);
  useEffect(()=>{
