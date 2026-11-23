@@ -3,6 +3,7 @@ import {ListingVideoPreview} from './CachedListingVideo';
 import {saveListingDraft,readListingDraft,clearListingDraft,type SavedListingDraft} from './providerDraftStorage';
 import {prepareProviderVideo} from './prepareProviderVideo';
 import {waitForProviderVideo} from './providerVideoProcessing';
+import {uploadProviderVideoFile} from './providerVideoUpload';
 import {captureListingMedia,chooseLibraryMedia} from './mediaLibraryPicker';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {NativeServiceCategory} from './NativeServiceCategory';
@@ -47,8 +48,10 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
   useEffect(()=>{if(!draft)return;const timer=setTimeout(()=>{void persistDraft().catch(()=>{if(mounted.current)setNotice('Could not save this draft on your phone. Save it to your account before leaving.');});},350);return()=>clearTimeout(timer);},[draft,numericText,step,persistDraft]);
   useEffect(()=>{const listener=AppState.addEventListener('change',state=>{if(state!=='active')void persistDraft().catch(()=>{});});return()=>{listener.remove();void persistDraft().catch(()=>{});};},[persistDraft]);
 
-  const [videoProgress,setVideoProgress]=useState<number|null>(null),videoPreparation=useRef<AbortController|null>(null);
-  useEffect(()=>{const listener=AppState.addEventListener('change',state=>{if(state==='background'||state==='inactive')videoPreparation.current?.abort();});return()=>{listener.remove();videoPreparation.current?.abort();};},[]);
+  const [videoTask,setVideoTask]=useState<{phase:'preparing'|'uploading'|'processing';percent:number}|null>(null),videoPreparation=useRef<AbortController|null>(null),videoPhase=useRef('');
+  const [photoProgress,setPhotoProgress]=useState<{done:number;total:number}|null>(null);
+  // The phone encoder cannot run in the background; uploads and server checks can continue.
+  useEffect(()=>{const listener=AppState.addEventListener('change',state=>{if(state==='background'&&videoPhase.current==='preparing')videoPreparation.current?.abort();});return()=>{listener.remove();videoPreparation.current?.abort();};},[]);
   const [videoJobs,setVideoJobs]=useState<{key:string;status:string;url?:string;thumbnail_url?:string}[]>([]);
   const [availability, setAvailability] = useState<{id: string; title: string; media_urls?: string[]} | null>(null);
   const [search, setSearch] = useState(''), [query, setQuery] = useState('');
@@ -98,30 +101,94 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
   const videos = draft ? kind === 'listings' ? draft.attributes?.video_urls || [] : draft.video_urls || [] : [];
   const setImages = (urls: string[]) => patch(kind === 'listings' ? 'media_urls' : 'image_urls', urls);
   const setVideos = (urls: string[]) => kind === 'listings' ? patch('attributes', {...draft?.attributes, video_urls: urls}) : patch('video_urls', urls);
-  const addMedia = (video = false, camera = false) => void run(async () => {
-    const limits: PostPolicy = await providerRequest(token, '/providers/me/post-policy');
-    if (video && limits.video_uploads_paused) throw new Error('New video uploads are temporarily paused. Your published videos remain available.');
-    if (video ? videos.length >= limits.max_videos : images.length >= limits.max_images) throw new Error(video ? 'Your plan does not allow more videos. Remove a video or upgrade.' : 'Your image limit is reached. Remove an image or upgrade.');
-    await persistDraft();
-    const result = camera ? await captureListingMedia(video,limits.max_video_seconds) : await chooseLibraryMedia({mediaTypes: video ? ['videos'] : ['images'], quality: 1, allowsEditing: false}); if (result.canceled) return;
-    const asset = result.assets[0];
-    let upload={uri:asset.uri,mimeType:asset.mimeType||'',fileName:asset.fileName||'post.jpg',fileSize:asset.fileSize},cleanup=()=>{};
+  // Media finishing in the background must join the CURRENT draft, never a stale render's copy.
+  const appendMedia = (video: boolean, urls: string[]) => {
+    if (!urls.length) return;
+    setFieldErrors(old => {const next = {...old}; delete next[video ? 'videos' : 'images']; return next;});
+    setDraft(old => {
+      if (!old) return old;
+      if (video && kind === 'listings') {const existing: string[] = old.attributes?.video_urls || []; return {...old, attributes: {...old.attributes, video_urls: [...existing, ...urls.filter(url => !existing.includes(url))]}};}
+      const key = video ? 'video_urls' : kind === 'listings' ? 'media_urls' : 'image_urls', existing: string[] = old[key] || [];
+      return {...old, [key]: [...existing, ...urls.filter(url => !existing.includes(url))]};
+    });
+  };
+  const uploadPhoto = async (asset: {uri: string; mimeType?: string | null; fileName?: string | null; fileSize?: number | null}) => {
+    const photo = await prepareListingPhoto(asset);
     try {
-     if(video){
-      const controller=new AbortController();videoPreparation.current=controller;
-      setVideoProgress(0);
-      const compressed=await prepareProviderVideo(asset,limits,controller.signal,percent=>{if(mounted.current)setVideoProgress(percent);});
-      upload=compressed;cleanup=compressed.cleanup;if(mounted.current)setVideoSize({original:compressed.originalSize,prepared:compressed.fileSize});
-     }else{const photo=await prepareListingPhoto(asset);upload=photo;cleanup=photo.cleanup;const validation=verificationImageError(upload.mimeType,upload.fileSize||0);if(validation)throw Error(validation);}
-     if(!mounted.current||AppState.currentState==='background'||AppState.currentState==='inactive'||videoPreparation.current?.signal.aborted)throw Error('Upload paused. Reopen the app and select your video again.');
-     if(video)setVideoProgress(null);
-     const signed=await providerRequest(token,'/providers/me/uploads/presign',{method:'POST',body:JSON.stringify({filename:upload.fileName,mime_type:upload.mimeType,purpose:video?'post_video':'listing',post_id:draft?.id||undefined,post_kind:kind,file_size:upload.fileSize})});
-     const processedImage=await putProviderPhoto(signed.upload_url,upload.uri,upload.mimeType,video?50*1024*1024:10*1024*1024,{token,key:signed.key,processing_required:signed.processing_required,active:()=>mounted.current&&AppState.currentState!=='background'&&AppState.currentState!=='inactive'});
-     if(video){const accepted=await providerRequest(token,'/providers/me/videos/complete',{method:'POST',body:JSON.stringify({key:signed.key})});const verified=await waitForProviderVideo(accepted,signed.key,path=>providerRequest(token,path),()=>mounted.current&&AppState.currentState!=='background'&&AppState.currentState!=='inactive');if(mounted.current)setVideos([...videos,verified.url]);}
-     else if(mounted.current)setImages([...images,processedImage?.url||signed.view_url]);
-    }finally{cleanup();videoPreparation.current=null;if(mounted.current)setVideoProgress(null);}
-    if (mounted.current) setPolicy(limits);
-  }, video ? 'videos' : 'images');
+      const validation = verificationImageError(photo.mimeType, photo.fileSize || 0); if (validation) throw Error(validation);
+      const signed = await providerRequest(token, '/providers/me/uploads/presign', {method: 'POST', body: JSON.stringify({filename: photo.fileName, mime_type: photo.mimeType, purpose: 'listing', post_id: draft?.id || undefined, post_kind: kind, file_size: photo.fileSize})});
+      const processed = await putProviderPhoto(signed.upload_url, photo.uri, photo.mimeType, 10 * 1024 * 1024, {token, key: signed.key, processing_required: signed.processing_required, active: () => mounted.current && AppState.currentState !== 'background'});
+      return (processed?.url || signed.view_url) as string;
+    } finally {photo.cleanup();}
+  };
+  // Several photos can be chosen at once, up to the plan's remaining places; three upload at a time.
+  const addPhotos = (camera = false) => run(async () => {
+    const limits: PostPolicy = await providerRequest(token, '/providers/me/post-policy');
+    const remaining = limits.max_images - images.length;
+    if (remaining <= 0) throw new Error('Your image limit is reached. Remove an image or upgrade.');
+    await persistDraft();
+    const result = camera ? await captureListingMedia(false, limits.max_video_seconds) : await chooseLibraryMedia({mediaTypes: ['images'], quality: 1, allowsEditing: false, allowsMultipleSelection: remaining > 1, selectionLimit: remaining, orderedSelection: true});
+    if (result.canceled) return;
+    const chosen = result.assets.slice(0, remaining), skipped = result.assets.length - chosen.length, total = chosen.length;
+    const urls: (string | undefined)[] = new Array(total);
+    let next = 0, done = 0, failed = 0, firstError: unknown;
+    if (mounted.current) setPhotoProgress({done, total});
+    try {
+      await Promise.all(Array.from({length: Math.min(3, total)}, async () => {
+        while (next < total) {
+          const index = next++;
+          try {urls[index] = await uploadPhoto(chosen[index]);} catch (failure) {failed++; firstError ??= failure;}
+          done++; if (mounted.current) setPhotoProgress({done, total});
+        }
+      }));
+    } finally {if (mounted.current) setPhotoProgress(null);}
+    if (mounted.current) {appendMedia(false, urls.filter((url): url is string => !!url)); setPolicy(limits);}
+    if (failed === total) throw firstError instanceof Error ? firstError : Error('Photos could not be uploaded. Please retry.');
+    if (!mounted.current) return;
+    if (failed) setNotice(`${total - failed} of ${total} photos were added. ${failed} could not be uploaded. Choose ${failed === 1 ? 'it' : 'them'} again to retry.`);
+    else if (skipped) setNotice(`${total} photo${total === 1 ? ' was' : 's were'} added. Your plan allows ${limits.max_images} per listing, so ${skipped} ${skipped === 1 ? 'was' : 'were'} not added.`);
+  }, 'images');
+  // A video upload runs OUTSIDE the editor lock: the provider can keep editing, go back,
+  // save a draft or cancel at any phase. Only the video buttons wait for it.
+  const addVideo = async (camera = false) => {
+    if (videoPreparation.current || flight.current || !mounted.current) return;
+    const controller = new AbortController(); videoPreparation.current = controller;
+    const live = () => mounted.current && !controller.signal.aborted;
+    const stage = (phase: 'preparing' | 'uploading' | 'processing', percent = 0) => {videoPhase.current = phase; if (live()) setVideoTask({phase, percent});};
+    setError(''); setNotice(''); setFieldErrors(old => {const next = {...old}; delete next.videos; return next;});
+    let cleanup = () => {};
+    try {
+      const limits: PostPolicy = await providerRequest(token, '/providers/me/post-policy');
+      if (limits.video_uploads_paused) throw new Error('New video uploads are temporarily paused. Your published videos remain available.');
+      if (videos.length >= limits.max_videos) throw new Error('Your plan does not allow more videos. Remove a video or upgrade.');
+      await persistDraft();
+      const result = camera ? await captureListingMedia(true, limits.max_video_seconds) : await chooseLibraryMedia({mediaTypes: ['videos'], quality: 1, allowsEditing: false});
+      if (result.canceled || !live()) return;
+      stage('preparing');
+      const prepared = await prepareProviderVideo(result.assets[0], limits, controller.signal, percent => stage('preparing', percent));
+      cleanup = prepared.cleanup; if (mounted.current) setVideoSize({original: prepared.originalSize, prepared: prepared.fileSize});
+      if (!live()) throw new Error('Video upload cancelled.');
+      stage('uploading');
+      const signed = await providerRequest(token, '/providers/me/uploads/presign', {method: 'POST', body: JSON.stringify({filename: prepared.fileName, mime_type: prepared.mimeType, purpose: 'post_video', post_id: draft?.id || undefined, post_kind: kind, file_size: prepared.fileSize})});
+      await uploadProviderVideoFile(signed.upload_url, prepared.uri, prepared.mimeType, controller.signal, percent => stage('uploading', percent));
+      cleanup(); cleanup = () => {};
+      stage('processing');
+      const accepted = await providerRequest(token, '/providers/me/videos/complete', {method: 'POST', body: JSON.stringify({key: signed.key})});
+      const verified = await waitForProviderVideo(accepted, signed.key, path => providerRequest(token, path), live);
+      if (!mounted.current) return;
+      setPolicy(limits);
+      if (currentDraft.current.draft) {appendMedia(true, [verified.url as string]); setNotice('Your video is ready and was added to this listing.');}
+      else setNotice('Your video is ready. Open your saved listing and use "Check uploaded videos" to attach it.');
+    } catch (failure) {
+      if (!mounted.current) return;
+      if (controller.signal.aborted) setNotice(videoPhase.current === 'processing' ? 'Stopped waiting. If our servers finish this video, attach it with "Check uploaded videos".' : 'Video upload cancelled. Your original recording was kept.');
+      else {const message = failure instanceof Error ? failure.message : 'This video could not be uploaded. Please retry.'; if (currentDraft.current.draft) setFieldErrors(old => ({...old, videos: message})); else setError(message);}
+    } finally {
+      cleanup(); videoPhase.current = '';
+      if (videoPreparation.current === controller) {videoPreparation.current = null; if (mounted.current) setVideoTask(null);}
+    }
+  };
+  const cancelVideo = () => {const controller = videoPreparation.current; videoPreparation.current = null; setVideoTask(null); controller?.abort();};
   const locate = () => void run(async () => {setNumericText(old => {const next = {...old}; for (const key of ['latitude', 'longitude', 'inventory_latitude', 'inventory_longitude']) delete next[key]; return next;}); const location = await currentForegroundLocation(); if (!mounted.current) return; const {latitude, longitude, accuracy} = location.coords; setConfirmed(false); setDraft(old => old ? kind === 'listings' ? {...old, latitude, longitude, attributes: {...old.attributes, location_source: 'device', location_accuracy_m: accuracy, location_captured_at: new Date().toISOString()}} : {...old, inventory_latitude: latitude, inventory_longitude: longitude} : old);}, 'location');
   const findAddress = () => void run(async () => {
     setAddressResults([]);
@@ -230,13 +297,13 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
         </>}
         {step===2&&<>
           <Text>Show the actual item or the service you offer. The first photo is the cover.</Text>
-      <View onLayout={event => {positions.current.images = event.nativeEvent.layout.y;}}><Text style={s.title}>Photos & video</Text>{errorAt('images')}</View><View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>{images.map((url: string, index: number) => <View key={`${url}-${index}`} style={index===0?{width:'100%'}:undefined}><ResilientImage uri={url} fallbackUri="" resizeMode="cover" style={index===0?{width:'100%',aspectRatio:1,maxHeight:320,borderRadius:14}:{width:110,height:90,borderRadius:10}}/>{index===0&&<Text style={{fontSize:12,color:c.accent}}>Cover photo</Text>}{index>0&&button('Make cover',()=>setImages([url,...images.filter((_:string,i:number)=>i!==index)]))}{button('Remove', () => setImages(images.filter((_: string, i: number) => i !== index)))}</View>)}</View><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}>{button('Choose photos',()=>addMedia())}</View><View style={{flex:1}}>{button('Take photo',()=>addMedia(false,true))}</View></View><Text>Photos are optimized for upload. Your original photo is kept.</Text><Text style={s.title}>Videos (optional)</Text><Text>Record a video or choose one from your phone. Keep ATL Xpress open while it is prepared and uploaded. Your original recording is kept.</Text>{videoProgress!==null&&<View><Text accessibilityLiveRegion="polite">Preparing video on this phone: {videoProgress}%</Text><Pressable accessibilityRole="button" onPress={()=>videoPreparation.current?.abort()} style={{padding:12,minHeight:44}}><Text style={{color:c.danger}}>Cancel preparation</Text></Pressable></View>}{videoSize&&<Text>Original: {(videoSize.original/1024/1024).toFixed(2)} MiB; prepared: {(videoSize.prepared/1024/1024).toFixed(2)} MiB ({Math.max(0,Math.round((1-videoSize.prepared/videoSize.original)*100))}% smaller)</Text>}{errorAt('videos')}{videos.map((url: string, index: number) => <View key={index}><Text>Video {index + 1}</Text>{button('Preview video', () => setVideoPreview(providerVideoPreviewURL(url)))}{button('Remove video', () => setVideos(videos.filter((_: string, i: number) => i !== index)))}</View>)}<View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}>{button('Choose video',()=>addMedia(true),!policy||policy.max_videos===0||policy.video_uploads_paused===true)}</View><View style={{flex:1}}>{button('Record video',()=>addMedia(true,true),!policy||policy.max_videos===0||policy.video_uploads_paused===true)}</View></View>{button('Check uploaded videos',()=>void run(async()=>{const response=await providerRequest(token,'/providers/me/videos');if(mounted.current)setVideoJobs(response.items||[]);}))}{videoJobs.map(job=><View key={job.key}>{job.thumbnail_url&&<ResilientImage uri={job.thumbnail_url} fallbackUri="" style={{width:96,height:72,borderRadius:8}}/>}<Text>{job.status==='complete'?'Video ready':job.status==='failed'?'Video could not be prepared':'Preparing video'}</Text>{job.status==='complete'&&job.url&&button('Use video',()=>{if(job.url)setVideos([...videos,job.url]);},!policy||videos.length>=policy.max_videos||videos.includes(job.url)||policy.video_uploads_paused===true)}</View>)}
+      <View onLayout={event => {positions.current.images = event.nativeEvent.layout.y;}}><Text style={s.title}>Photos & video</Text>{errorAt('images')}</View><View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>{images.map((url: string, index: number) => <View key={`${url}-${index}`} style={index===0?{width:'100%'}:undefined}><ResilientImage uri={url} fallbackUri="" resizeMode="cover" style={index===0?{width:'100%',aspectRatio:1,maxHeight:320,borderRadius:14}:{width:110,height:90,borderRadius:10}}/>{index===0&&<Text style={{fontSize:12,color:c.accent}}>Cover photo</Text>}{index>0&&button('Make cover',()=>setImages([url,...images.filter((_:string,i:number)=>i!==index)]))}{button('Remove', () => setImages(images.filter((_: string, i: number) => i !== index)))}</View>)}</View><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}>{button('Choose photos',()=>void addPhotos(),!!policy&&images.length>=policy.max_images)}</View><View style={{flex:1}}>{button('Take photo',()=>void addPhotos(true),!!policy&&images.length>=policy.max_images)}</View></View>{photoProgress&&<Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>Uploading photos: {photoProgress.done} of {photoProgress.total}</Text>}<Text>{policy&&images.length<policy.max_images?`You can select several photos at once (${policy.max_images-images.length} more allowed). `:''}Photos are optimized for upload. Your original photo is kept.</Text><Text style={s.title}>Videos (optional)</Text><Text>Record a video or choose one from your phone. Keep ATL Xpress open while it is prepared and uploaded. Your original recording is kept.</Text>{videoTask&&<View style={[s.card,{borderColor:c.accent}]}><Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>{videoTask.phase==='preparing'?`Preparing video on this phone: ${videoTask.percent}%`:videoTask.phase==='uploading'?`Uploading video: ${videoTask.percent}%`:'Checking your video on our servers...'}</Text>{videoTask.phase==='processing'?<ActivityIndicator accessibilityLabel="Video check in progress"/>:<View style={{flexDirection:'row',height:6,borderRadius:3,overflow:'hidden',backgroundColor:c.line}}><View style={{flex:videoTask.percent,backgroundColor:c.accent}}/><View style={{flex:100-videoTask.percent}}/></View>}<Text style={{fontSize:13,color:c.muted}}>You can keep editing, go back or save a draft while this finishes. Keep ATL Xpress open{videoTask.phase==='preparing'?' until preparation ends':''}.</Text><Pressable accessibilityRole="button" onPress={cancelVideo} style={{padding:12,minHeight:44}}><Text style={{color:c.danger,fontWeight:'700'}}>{videoTask.phase==='processing'?'Stop waiting':'Cancel video'}</Text></Pressable></View>}{videoSize&&<Text>Original: {(videoSize.original/1024/1024).toFixed(2)} MiB; prepared: {(videoSize.prepared/1024/1024).toFixed(2)} MiB{videoSize.prepared<videoSize.original?` (${Math.round((1-videoSize.prepared/videoSize.original)*100)}% smaller)`:''}</Text>}{errorAt('videos')}{videos.map((url: string, index: number) => <View key={index}><Text>Video {index + 1}</Text>{button('Preview video', () => setVideoPreview(providerVideoPreviewURL(url)))}{button('Remove video', () => setVideos(videos.filter((_: string, i: number) => i !== index)))}</View>)}<View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}>{button('Choose video',()=>void addVideo(),!policy||policy.max_videos===0||policy.video_uploads_paused===true||!!videoTask)}</View><View style={{flex:1}}>{button('Record video',()=>void addVideo(true),!policy||policy.max_videos===0||policy.video_uploads_paused===true||!!videoTask)}</View></View>{button('Check uploaded videos',()=>void run(async()=>{const response=await providerRequest(token,'/providers/me/videos');if(mounted.current)setVideoJobs(response.items||[]);}))}{videoJobs.map(job=><View key={job.key}>{job.thumbnail_url&&<ResilientImage uri={job.thumbnail_url} fallbackUri="" style={{width:96,height:72,borderRadius:8}}/>}<Text>{job.status==='complete'?'Video ready':job.status==='failed'?'Video could not be prepared':'Preparing video'}</Text>{job.status==='complete'&&job.url&&button('Use video',()=>{if(job.url)setVideos([...videos,job.url]);},!policy||videos.length>=policy.max_videos||videos.includes(job.url)||policy.video_uploads_paused===true)}</View>)}
           {policy&&<Text style={{fontSize:12,color:c.muted}}>Up to {policy.max_images} photos{policy.max_videos?` and ${policy.max_videos} video, up to ${Math.floor(policy.max_video_seconds/60)} minutes`:'; video uploads require an eligible plan'}.</Text>}
         </>}
         {step===3&&<>
           <View style={[s.card,{borderColor:c.line,flexDirection:'row',alignItems:'center'}]}><ResilientImage uri={images[0]||''} fallbackUri="" style={{width:100,height:100,borderRadius:12}}/><View style={{flex:1,gap:8}}><Text style={{fontSize:20,fontWeight:'800'}}>{draft.title}</Text><Text style={{fontWeight:'700'}}>{kind==='listings'&&draft.attributes?.price_mode==='quote'?'Ask for a quote':`${draft.currency_code} ${Number(kind==='products'?draft.local_selling_price:draft.price).toLocaleString('en-NG')}`}</Text><Text>{kind==='products'?draft.inventory_city:draft.city}</Text></View></View>
           {[{title:kind==='products'?'Product details':'Service details',value:draft.description,step:0},{title:'Location',value:kind==='products'?draft.inventory_location:[draft.address_line,draft.city,draft.state].filter(Boolean).join(', '),step:1},{title:kind==='products'?'Delivery & stock':'Service area',value:kind==='products'?`${draft.inventory_count} in stock | ${(draft.delivery_methods||[]).join(' / ')} | ${(draft.delivery_areas||[]).length} delivery areas`:`${draft.service_radius_km||25} km | ${draft.is_mobile_service?'I travel to customers':'At my location'}`,step:1},{title:'Photos & video',value:`${images.length} photos | ${videos.length} videos`,step:2}].map(row=><Pressable key={row.title} accessibilityRole="button" accessibilityLabel={`Edit ${row.title.toLowerCase()}`} disabled={busy} onPress={()=>goStep(row.step)} style={[s.card,{borderColor:c.line,flexDirection:'row',alignItems:'center'}]}><View style={{flex:1,gap:4}}><Text style={{fontWeight:'700'}}>{row.title}</Text><Text numberOfLines={3} style={{fontSize:13,color:c.muted}}>{row.value}</Text></View><Text style={{color:c.accent}}>Edit {'\u203A'}</Text></Pressable>)}
-          {kind==='listings'&&!draft.is_available_now&&<Text style={{color:c.muted}}>This service is set to offline. Customers can find it when you make it available after approval.</Text>}{['approved','pending'].includes(kind==='products'?draft.moderation_status:draft.status)&&<Text style={{color:c.muted}}>Saving changes to this listing sends it back for review.</Text>}<Text>Customers can see your {noun} after approval. They message you to agree payment, delivery or the work needed.</Text><Text style={{fontSize:12,color:c.muted}}>Save draft saves this completed listing to your account without submitting it.</Text>
+          {videoTask&&<Text style={{color:c.accent}}>Your video is still {videoTask.phase==='processing'?'being checked':'uploading'}. Wait for it to finish before submitting, or submit now without it.</Text>}{kind==='listings'&&!draft.is_available_now&&<Text style={{color:c.muted}}>This service is set to offline. Customers can find it when you make it available after approval.</Text>}{['approved','pending'].includes(kind==='products'?draft.moderation_status:draft.status)&&<Text style={{color:c.muted}}>Saving changes to this listing sends it back for review.</Text>}<Text>Customers can see your {noun} after approval. They message you to agree payment, delivery or the work needed.</Text><Text style={{fontSize:12,color:c.muted}}>Save draft saves this completed listing to your account without submitting it.</Text>
         </>}
       </>}
     </ScrollView>

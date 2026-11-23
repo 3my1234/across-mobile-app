@@ -14,6 +14,7 @@ const modules = {
  './prepareListingPhoto':{prepareListingPhoto:async asset=>({...asset,cleanup(){}})},'./CachedListingVideo':{ListingVideoPreview:'VideoPreview'},
   './prepareProviderVideo': {prepareProviderVideo: async()=>{throw Error('not selected');}},
   './providerVideoProcessing': {waitForProviderVideo: async value => value},
+  './providerVideoUpload': {uploadProviderVideoFile: async () => {}},
   './mediaLibraryPicker': {chooseLibraryMedia: async()=>({canceled:true,assets:null})},
   './ProviderPanel': {ProviderPanel: 'Modal'}, './NativeServiceCategory': {NativeServiceCategory: 'Category'},
   react,
