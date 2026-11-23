@@ -3,13 +3,20 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const read=name=>fs.readFileSync(path.join(__dirname,'../components',name),'utf8');
 function run(code,globals){const ctx=vm.createContext(globals);vm.runInContext(ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,ctx);return ctx;}
 async function main(){
- const pending=[];let messages=[],uploads=[];
- const helpers=run(read('chatImages.ts').replace(/^import [^\r\n]*\r?\n/gm,'').replace(/export /g,''),{API_URL:'https://example.test',Date,Map,Array,AbortController,setTimeout,clearTimeout,
-  fetch:async(url,options)=>{uploads.push({url,options});return options?{ok:true}:{blob:async()=>({size:100})};},
+ const pending=[];let messages=[],uploads=[],prepared=[],putFailures=[],cleaned=0;
+ const helpers=run(read('chatImages.ts').replace(/^import [^\r\n]*\r?\n/gm,'').replace(/export /g,''),{API_URL:'https://example.test',Date,Map,Array,AbortController,setTimeout:(fn)=>setTimeout(fn,0),clearTimeout,
+  prepareListingPhoto:async asset=>{prepared.push(asset.uri);return {uri:asset.uri+'-resized',mimeType:asset.mimeType==='image/png'?'image/png':'image/jpeg',fileName:'listing.jpg',fileSize:100,cleanup:()=>cleaned++};},
+  fetch:async(url,options)=>{uploads.push({url,options});if(options&&putFailures.length){const f=putFailures.shift();if(f==='network')throw TypeError('Network request failed');return {ok:false,status:f};}return options?{ok:true}:{blob:async()=>({size:100})};},
   fetchJSONWithTimeout:async(url,options)=>{uploads.push({url,options});return {response:{ok:true},body:{upload_url:'https://storage.test/signed',key:'private/image'}};}});
  const uploaded=await helpers.uploadChatImage('buyer',{uri:'file://photo',mimeType:'image/png',fileName:'screenshot.png'});
  assert.equal(uploaded.key,'private/image');assert.equal(uploads[1].options.headers.Authorization,'Bearer buyer');assert.equal(uploads[2].options.headers.Authorization,undefined);assert.equal(uploads[2].options.headers['Content-Type'],'image/png');
- await assert.rejects(helpers.uploadChatImage('buyer',{uri:'file://large',fileSize:6*1024*1024}),/5 MB/);
+ assert.equal(prepared[0],'file://photo','chat photos are resized before upload');assert.equal(uploads[0].url,'file://photo-resized');assert.equal(cleaned,1);
+ // A 6 MB camera photo is resized, not rejected; a 41 MB file is refused.
+ uploads=[];await helpers.uploadChatImage('buyer',{uri:'file://large',fileSize:6*1024*1024});await assert.rejects(helpers.uploadChatImage('buyer',{uri:'file://huge',fileSize:41*1024*1024}),/too large/);
+ // A dropped connection and an expired link are retried; the photo still attaches.
+ uploads=[];putFailures=['network',403];const retried=await helpers.uploadChatImage('buyer',{uri:'file://flaky',mimeType:'image/jpeg'});
+ assert.equal(retried.key,'private/image');assert.equal(uploads.filter(u=>u.options?.method==='PUT').length,3);assert.equal(uploads.filter(u=>String(u.url).includes('presign')).length,2,'expired link replaced once');
+ putFailures=['network','network','network'];await assert.rejects(helpers.uploadChatImage('buyer',{uri:'file://offline'}),/connection/);
  await assert.rejects(helpers.uploadChatImage('buyer',{uri:'file://bad',mimeType:'application/pdf'}),/JPG/);
  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
  const photo=`https://storage.test/photo?X-Amz-Date=${stamp}&X-Amz-Expires=900&X-Amz-Signature=old`;

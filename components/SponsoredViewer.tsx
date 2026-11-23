@@ -15,9 +15,11 @@ import {fetchJSONWithTimeout} from './utils';
 
 export function sponsoredCards(cards:DiscoveryCard[],selected:DiscoveryCard) {
  const seen=new Set<string>();
- return [selected,...cards.filter(card=>card.id!==selected.id)].filter(card=>{
-  if(card.kind!==selected.kind||card.placement!=='promoted'||seen.has(card.id))return false;
-  seen.add(card.id);return true;
+ return [selected,...cards.filter(card=>card.kind!==selected.kind||card.id!==selected.id)].filter(card=>{
+  // One feed for all paid ads: products and services, video and photo listings.
+  const key=card.kind+':'+card.id;
+  if(card.placement!=='promoted'||seen.has(key))return false;
+  seen.add(key);return true;
  });
 }
 export function sponsoredVideo(card:DiscoveryCard) {
@@ -41,7 +43,9 @@ function AdVideo({uri,muted,onError,cached=false,playing=true}:{uri:string;muted
  // useVideoPlayer releases/stops the native object on unmount, before later effect cleanups.
  // Do not call pause from cleanup on an already released native shared object.
  useEffect(()=>{if(playing)player.play();else player.pause();},[player,playing]);
- return <><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} allowsPictureInPicture={false}/>{loading&&<ActivityIndicator color="#75FFCB" style={StyleSheet.absoluteFill}/>}</>;
+ // The cover photo behind is only a loading preview; once the video plays it gets a
+ // solid backdrop, so the photo never shows around a video of a different shape.
+ return <View style={[StyleSheet.absoluteFill,{backgroundColor:loading?'transparent':'#050A08'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} allowsPictureInPicture={false}/>{loading&&<ActivityIndicator color="#75FFCB" style={StyleSheet.absoluteFill}/>}</View>;
 }
 export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
@@ -70,9 +74,9 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   if(paging.current||!hasMore||!active||!foreground||chat||pageError)return;
   paging.current=true;setPageLoading(true);
   try {
-   const result=await discoverySponsoredPage({owner:token,country:market.country,state:market.state,city:market.city,search:market.search,kind:selected.kind},cursor.current);
+   const result=await discoverySponsoredPage({owner:token,country:market.country,state:market.state,city:market.city,search:market.search},cursor.current);
    if(!alive.current)return;
-   setFeed(previous=>{const seen=new Set(previous.map(item=>item.id));return [...previous,...result.cards.filter(item=>{if(item.kind!==selected.kind||item.placement!=='promoted'||seen.has(item.id))return false;seen.add(item.id);return true;})];});
+   setFeed(previous=>{const seen=new Set(previous.map(item=>item.kind+':'+item.id));return [...previous,...result.cards.filter(item=>{const key=item.kind+':'+item.id;if(item.placement!=='promoted'||seen.has(key))return false;seen.add(key);return true;})];});
    setHasMore(!!result.next&&result.next!==cursor.current);cursor.current=result.next;
   }catch{if(alive.current)setPageError('Could not load more. Tap to retry.');}
   finally{paging.current=false;if(alive.current)setPageLoading(false);}
@@ -98,7 +102,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed]} onScroll={event=>{
+   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
@@ -107,7 +111,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     {row===index&&visible&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&<AdVideo key={item.id} uri={sponsoredVideo(item)} cached={cacheReady===true} playing={!paused} muted={muted} onError={()=>setFailed(previous=>new Set(previous).add(item.id))}/>}
     <View style={[styles.caption,{bottom:inset.bottom+24}]}>
      <View style={{flex:1,gap:7}}>
-      <Text style={styles.badge}>Sponsored</Text>
+      <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
       <Text style={styles.copy}>{item.provider_identity?.name||item.provider_name||'Provider'}</Text>
       <Text numberOfLines={3} style={styles.title}>{item.title}</Text>
       <Text style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for a quote':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
@@ -123,7 +127,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
    </View>}/>}
    <View style={[styles.header,{top:inset.top+8}]}>
     <Pressable accessibilityRole="button" accessibilityLabel={entry?'Go to Home':'Back to catalogue'} onPress={close} style={styles.icon}><Ionicons name={entry?'home-outline':'chevron-back'} size={entry?22:28} color="#FFF"/>{entry&&<Text style={{color:'#FFF',fontSize:10}}>Home</Text>}</Pressable>
-    <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored {selected.kind==='product'?'products':'services'}</Text>
+    <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored</Text>
     {!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Unmute video':'Mute video'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
    </View>
    {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} token={token} onClose={()=>setChat(null)}/></View>}

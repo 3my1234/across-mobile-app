@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {API_URL} from './config';
 import {fetchJSONWithTimeout, mapProduct} from './utils';
 import type {Product} from './types';
@@ -17,12 +18,36 @@ let actor:string|null|undefined, session='', topics:string[]=[], pending: {recei
 const seen = new Set<string>();
 const recentlyVisible=new Map<string,number>();
 const attribution=new Map<string,DiscoveryCard>();
+// Interests (categories of listings a person opened or contacted) persist per
+// account on this phone, so recommendations survive app restarts. Storage is
+// best-effort: if it is unavailable, recommendations use this session only.
+const topicLimit=8;
+// Keyed by the account id inside the session token (stable across token refresh);
+// only a short hash is stored, never the token.
+function accountOf(owner:string){
+ if(typeof atob!=='function')return owner;
+ // ATL tokens are payload.signature (unpadded base64url); standard JWTs put claims second.
+ for(const part of owner.split('.').slice(0,2)){try{const b64=part.replace(/-/g,'+').replace(/_/g,'/');const claims=JSON.parse(atob(b64+'='.repeat((4-b64.length%4)%4)));if(claims&&(claims.sub||claims.user_id))return String(claims.sub||claims.user_id);}catch{/* try the next part */}}
+ return owner;
+}
+const topicKey=(owner:string|null)=>'atl:discovery-topics:'+(owner?Array.from(accountOf(owner)).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261).toString(36):'guest');
+function storage(){const s=AsyncStorage as unknown as {getItem?:(k:string)=>Promise<string|null>;setItem?:(k:string,v:string)=>Promise<void>};return typeof s?.getItem==='function'&&typeof s?.setItem==='function'?s as {getItem:(k:string)=>Promise<string|null>;setItem:(k:string,v:string)=>Promise<void>}:null;}
+function mergeTopics(first:string[],second:string[]){return Array.from(new Set([...first,...second].map(v=>String(v).trim().slice(0,40)).filter(Boolean))).slice(0,topicLimit);}
+function loadTopics(owner:string|null){
+ const s=storage();if(!s)return;
+ void s.getItem(topicKey(owner)).then(raw=>{
+  if(actor!==owner||!raw)return;
+  const saved=JSON.parse(raw);
+  if(Array.isArray(saved)){const before=topics.join(' ');topics=mergeTopics(topics,saved.filter(v=>typeof v==='string'));if(topics.join(' ')!==before)feeds.clear();}
+ }).catch(()=>{});
+}
 export function discoverySession(owner:string|null) {
-  if(actor!==owner){actor=owner;session=Crypto.randomUUID();topics=[];pending=[];seen.clear();attribution.clear();recentlyVisible.clear();feeds.clear();flights.clear();epoch++;navigation++;if(timer)clearTimeout(timer);timer=undefined;}
+  if(actor!==owner){actor=owner;session=Crypto.randomUUID();topics=[];pending=[];seen.clear();attribution.clear();recentlyVisible.clear();feeds.clear();flights.clear();epoch++;navigation++;if(timer)clearTimeout(timer);timer=undefined;loadTopics(owner);}
   return session;
 }
 export function rememberDiscoveryTopics(owner:string|null,values:string[]) {
- discoverySession(owner);topics=Array.from(new Set([...values.map(v=>v.trim().slice(0,40)).filter(Boolean),...topics])).slice(0,6);
+ discoverySession(owner);topics=mergeTopics(values,topics);
+ const s=storage();if(s)void s.setItem(topicKey(owner),JSON.stringify(topics)).catch(()=>{});
 }
 export function discoveryFeed(context:Context,force=false):Promise<Feed> {
  discoverySession(context.owner);const key=feedKey(context),version=epoch,entry=feeds.get(key);
@@ -72,7 +97,7 @@ export async function openDiscovery(card:DiscoveryCard,destination:{country:stri
 }
 
 export function recordDiscoveryDetail(owner:string|null,kind:'product'|'service',id:string,categories:string[]=[]) {rememberDiscoveryTopics(owner,categories);const card=attribution.get(kind+':'+id);if(card)recordDiscovery(card,'detail_open');}
-export function recordDiscoveryContact(owner:string|null,kind:'product'|'service',id:string) {discoverySession(owner);const card=attribution.get(kind+':'+id);if(card)recordDiscovery(card,'contact_tap');}
+export function recordDiscoveryContact(owner:string|null,kind:'product'|'service',id:string) {discoverySession(owner);const card=attribution.get(kind+':'+id);if(card?.categories?.length)rememberDiscoveryTopics(owner,card.categories);if(card)recordDiscovery(card,'contact_tap');}
 
 // Bounded continuation for the sponsored viewer, with the same market/search scope.
 export async function discoverySponsoredPage(context:Context,after='') {
@@ -85,6 +110,6 @@ export async function discoverySponsoredPage(context:Context,after='') {
  if(version!==epoch)throw Error('Your session changed. Reopen sponsored listings.');
  // A backend predating viewer pagination has no cursor; retain the existing row.
  if(typeof body.sponsored_next!=='string')return {cards:[] as DiscoveryCard[],next:''};
- const cards=(Array.isArray(body.promoted)?body.promoted:[]).filter((item:any)=>item?.kind===context.kind&&item.placement==='promoted'&&typeof item.id==='string'&&typeof item.receipt==='string'&&Array.isArray(item.image_urls)) as DiscoveryCard[];
+ const cards=(Array.isArray(body.promoted)?body.promoted:[]).filter((item:any)=>(item?.kind==='product'||item?.kind==='service')&&(!context.kind||item.kind===context.kind)&&item.placement==='promoted'&&typeof item.id==='string'&&typeof item.receipt==='string'&&Array.isArray(item.image_urls)) as DiscoveryCard[];
  return {cards,next:body.sponsored_next};
 }

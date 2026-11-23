@@ -1,20 +1,44 @@
 import { API_URL } from "./config";
 import { fetchJSONWithTimeout } from "./utils";
+import { prepareListingPhoto } from "./prepareListingPhoto";
 
+const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+
+// Chat photos are resized like listing photos (<= 2048px, usually < 1 MB) so they
+// upload quickly on mobile data, and a dropped connection is retried automatically.
 export async function uploadChatImage(token: string, asset: {uri:string;mimeType?:string|null;fileName?:string|null;fileSize?:number}) {
-  const mime=asset.mimeType || "image/jpeg";
-  if (!["image/jpeg","image/png","image/webp"].includes(mime)) throw new Error("Choose a JPG, PNG or WebP image.");
-  if (asset.fileSize && asset.fileSize>5*1024*1024) throw new Error("Each photo must be no larger than 5 MB.");
-  const blob=await fetch(asset.uri).then(response=>response.blob());
-  if (blob.size>5*1024*1024) throw new Error("Each photo must be no larger than 5 MB.");
-  const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/chat-images/presign`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({filename:asset.fileName || "photo.jpg",mime_type:mime,size:blob.size})});
-  if (!response.ok || !body.upload_url || !body.key) throw new Error(body.message || "Photo upload is unavailable. Please try again.");
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+  const original=asset.mimeType || "image/jpeg";
+  if (!["image/jpeg","image/png","image/webp"].includes(original)) throw new Error("Choose a JPG, PNG or WebP image.");
+  if (asset.fileSize && asset.fileSize>40*1024*1024) throw new Error("This photo is too large. Choose a smaller photo.");
+  const photo=await prepareListingPhoto(asset);
   try {
-    const uploaded=await fetch(body.upload_url,{method:"PUT",headers:{"Content-Type":mime},body:blob,signal:controller.signal});
-    if (!uploaded.ok) throw new Error("Photo upload failed. Please try again.");
-    return {key:String(body.key),uri:asset.uri};
-  } finally {clearTimeout(timer);}
+    const mime=photo.mimeType;
+    const blob=await fetch(photo.uri).then(response=>response.blob());
+    if (blob.size>5*1024*1024) throw new Error("Each photo must be no larger than 5 MB.");
+    let signed:{upload_url:string;key:string}|null=null,lastError:Error=new Error("Photo upload failed. Please try again.");
+    for (let attempt=0;attempt<3;attempt++) {
+      if (attempt>0) await wait(1500*attempt);
+      if (!signed) {
+        const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/chat-images/presign`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({filename:mime==="image/png"?"photo.png":"photo.jpg",mime_type:mime,size:blob.size})}).catch(()=>({response:{ok:false,status:0},body:{}} as {response:{ok:boolean;status:number};body:any}));
+        if (!response.ok || !body.upload_url || !body.key) {
+          if (response.status>=400 && response.status<500) throw new Error(body.message || "Photo upload is unavailable. Please try again.");
+          lastError=new Error("Could not connect. Check your connection and try again.");continue;
+        }
+        signed={upload_url:String(body.upload_url),key:String(body.key)};
+      }
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+      try {
+        const uploaded=await fetch(signed.upload_url,{method:"PUT",headers:{"Content-Type":mime},body:blob,signal:controller.signal});
+        if (uploaded.ok) return {key:signed.key,uri:asset.uri};
+        // An expired or rejected link is replaced; storage errors are retried.
+        if (uploaded.status===403) signed=null;
+        lastError=new Error("Photo upload failed. Please try again.");
+      } catch {
+        lastError=new Error(controller.signal.aborted?"The photo upload timed out. Check your connection and try again.":"Could not connect. Check your connection and try again.");
+      } finally {clearTimeout(timer);}
+    }
+    throw lastError;
+  } finally {photo.cleanup();}
 }
 
 // Retain still-valid signed photo URLs during polling so existing images do

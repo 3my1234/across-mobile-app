@@ -21,7 +21,7 @@ const tick=ms=>{for(const[key,timer]of [...timers])if(timer.ms===ms){timers.dele
 const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 function reset(){effects.forEach(e=>e?.cleanup?.());cells=[];effects=[];timers.clear();index=0;}
 (async()=>{
- assert.deepEqual(Array.from(api.sponsoredCards([a,b,c,a],b),x=>x.id),['b','a'],'tapped ad opens first; kind isolation and duplicates');
+ assert.deepEqual(Array.from(api.sponsoredCards([a,b,c,a],b),x=>x.id),['b','a','c'],'tapped ad opens first; products and services share one feed; duplicates removed');
  assert.equal(api.sponsoredVideo({...a,video_urls:['file://private','http://media.test/v','https://media.test/good']}),'https://media.test/good');
  draw();await settle();nodes(tree).find(n=>n.props.onLayout).props.onLayout({nativeEvent:{layout:{width:400,height:800}}});draw();
  assert.equal(list().props.data.length,3);assert.equal(list().props.data[0].id,'a');assert.equal(list().props.getItemLayout(null,1).offset,800);
