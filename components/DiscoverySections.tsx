@@ -101,10 +101,12 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
   if(sourceID)rememberDiscoveryTopics(owner,topicsRef.current);
   const key=JSON.stringify(context),sameContext=dataContext.current===key;dataContext.current=key;
   const cached=cachedDiscoveryFeed(context);setData(previous=>cached||(sameContext?previous:null));setError('');
-  const load=(force=false)=>{if(AppState.currentState!=='active')return;void discoveryFeed(context,force).then(next=>{if(alive&&version===sequence.current){setData(next);setError('');}}).catch(()=>{if(alive&&version===sequence.current)setError('This did not load. Tap to try again.');});};
+  let tries=0,again:ReturnType<typeof setTimeout>|undefined;
+  // Retry a brief failure quietly before asking the person to tap.
+  const load=(force=false)=>{if(AppState.currentState!=='active')return;if(again)clearTimeout(again);void discoveryFeed(context,force).then(next=>{if(alive&&version===sequence.current){tries=0;setData(next);setError('');}}).catch(()=>{if(!alive||version!==sequence.current)return;if(tries<2){tries++;again=setTimeout(()=>load(force),1500*tries);}else{tries=0;setError('This did not load. Tap to try again.');}});};
   const delay=setTimeout(()=>load(retry>0),300),timer=setInterval(()=>load(),60000);
   const foreground=AppState.addEventListener('change',state=>{if(state==='active')load();});
-  return()=>{alive=false;clearTimeout(delay);clearInterval(timer);foreground.remove();};
+  return()=>{alive=false;clearTimeout(delay);if(again)clearTimeout(again);clearInterval(timer);foreground.remove();};
  },[owner,country,state,city,search,kind,sourceKind,sourceID,active,retry]);
  const cards=data?(sourceID?data.similar:data.promoted):[];
  return <View>{!data&&!error&&<ActivityIndicator accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{data&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd({cards,selected:card});}}}/>}{ad&&active&&<SponsoredViewer market={{country,state,city,search}} cards={ad.cards} selected={ad.selected} token={owner} active={active} onClose={()=>setAd(null)} onDetails={onOpen}/>}</View>;
