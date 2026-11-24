@@ -2,6 +2,16 @@ import { API_URL } from "./config";
 import { fetchJSONWithTimeout } from "./utils";
 import { prepareListingPhoto } from "./prepareListingPhoto";
 
+// The sender already has the photo on this phone. Show that copy instead of downloading
+// the same photo back from storage, which made the sender wait longer than the receiver.
+const sentPhotos=new Map<string,string>();
+export function sentChatPhoto(uri:string):string {
+  const path=uri.split('?')[0];
+  for(const [key,local] of sentPhotos)if(path.endsWith('/'+key))return local;
+  return '';
+}
+function rememberSentPhoto(key:string,uri:string) {sentPhotos.set(key,uri);if(sentPhotos.size>60)sentPhotos.delete(sentPhotos.keys().next().value!);}
+
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 
 // Chat photos are resized like listing photos (<= 2048px, usually < 1 MB) so they
@@ -29,7 +39,7 @@ export async function uploadChatImage(token: string, asset: {uri:string;mimeType
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
       try {
         const uploaded=await fetch(signed.upload_url,{method:"PUT",headers:{"Content-Type":mime},body:blob,signal:controller.signal});
-        if (uploaded.ok) return {key:signed.key,uri:asset.uri};
+        if (uploaded.ok) {rememberSentPhoto(signed.key,asset.uri);return {key:signed.key,uri:asset.uri};}
         // An expired or rejected link is replaced; storage errors are retried.
         if (uploaded.status===403) signed=null;
         lastError=new Error("The photo did not upload. Please try again.");

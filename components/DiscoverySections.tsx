@@ -79,7 +79,7 @@ function Rail({title,cards,active,onOpen,compact=false}:{title:string;cards:Disc
        <Text style={{fontSize:12,lineHeight:16,fontWeight:'700',textDecorationLine:'underline',color:c.accent}}>Watch ad {'\u2192'}</Text>
       </View>
      </View>:<>
-      <ResilientImage uri={card.image_urls[0]||''} style={{height:140,width:180}} resizeMode="cover"/>
+      <View><ResilientImage uri={card.image_urls[0]||''} style={{height:140,width:180}} resizeMode="cover"/>{card.placement==='promoted'&&<Text style={{position:'absolute',left:6,top:6,fontSize:10,lineHeight:14,fontWeight:'800',color:c.dark?'#08261D':'#FFFFFF',backgroundColor:c.accent,paddingHorizontal:5,paddingVertical:2,borderRadius:5}}>Sponsored</Text>}</View>
       <View style={{padding:10,gap:4}}><Text numberOfLines={2} style={{fontWeight:'600',fontSize:14,minHeight:36}}>{card.title}</Text><Text numberOfLines={1} style={{fontSize:12,color:c.muted}}>{card.kind==='product'?'Product':'Service'}{card.city?' - '+card.city:''}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{fontWeight:'700',fontSize:14,color:c.accent}}>{card.price===null?'Ask for the price':`${card.price_mode==='from'?'From ':''}${card.currency} ${Number(card.price).toLocaleString('en-NG')}`}</Text>{card.price!==null&&Number(card.compare_at_price)>Number(card.price)&&<Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:11,color:'#C62828',textDecorationLine:'line-through'}}>{card.currency} {Number(card.compare_at_price).toLocaleString('en-NG')}</Text>}</View>
      </>}
     </Pressable>
@@ -93,7 +93,7 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
  const listingKind=sourceID?sourceKind:kind, noun=listingKind==='product'?'Products':listingKind==='service'?'Services':'Listings';
  const [ad,setAd]=useState<{cards:DiscoveryCard[];selected:DiscoveryCard}|null>(null);
  useEffect(()=>setAd(null),[owner,country,state,city,search,kind,sourceID,active]);
- const c=useAccountDesign(),[data,setData]=useState<{similar:DiscoveryCard[];recommended:DiscoveryCard[];promoted:DiscoveryCard[]}|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),sequence=useRef(0),dataContext=useRef(''),topicsRef=useRef(topics);topicsRef.current=topics;
+ const c=useAccountDesign(),[data,setData]=useState<{similar:DiscoveryCard[];recommended:DiscoveryCard[];promoted:DiscoveryCard[]}|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[more,setMore]=useState<DiscoveryCard[]>([]),sequence=useRef(0),dataContext=useRef(''),topicsRef=useRef(topics);topicsRef.current=topics;
  useCatalogFreshness(()=>setRetry(n=>n+1),active);
  useEffect(()=>{
   const version=++sequence.current;if(!active)return;
@@ -108,6 +108,17 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
   const foreground=AppState.addEventListener('change',state=>{if(state==='active')load();});
   return()=>{alive=false;clearTimeout(delay);if(again)clearTimeout(again);clearInterval(timer);foreground.remove();};
  },[owner,country,state,city,search,kind,sourceKind,sourceID,active,retry]);
- const cards=data?(sourceID?data.similar:data.promoted):[];
+ // Paid related listings arrive in "promoted": leaving them out hid paying providers and
+ // often emptied this section. When few listings are related, fill up with the same kind
+ // of listing, which the server ranks by what this person opened and contacted.
+ const related=data&&sourceID?[...data.promoted,...data.similar]:[];
+ const short=!!data&&!!sourceID&&related.length<4;
+ useEffect(()=>{
+  setMore([]);if(!short||!active)return;
+  let alive=true;void discoveryFeed({owner,country,state,city,kind:listingKind}).then(feed=>{if(alive)setMore([...feed.promoted,...feed.recommended]);}).catch(()=>{/* the related listings stay */});
+  return()=>{alive=false;};
+ },[short,active,owner,country,state,city,listingKind,sourceID]);
+ const shown=new Set<string>([listingKind+':'+sourceID]);
+ const cards=!data?[]:!sourceID?data.promoted:[...related,...(short?more:[])].filter(card=>{const key=card.kind+':'+card.id;if(shown.has(key))return false;shown.add(key);return true;}).slice(0,8);
  return <View>{!data&&!error&&<ActivityIndicator accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{data&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd({cards,selected:card});}}}/>}{ad&&active&&<SponsoredViewer market={{country,state,city,search}} cards={ad.cards} selected={ad.selected} token={owner} active={active} onClose={()=>setAd(null)} onDetails={onOpen}/>}</View>;
 }
