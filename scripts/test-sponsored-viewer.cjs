@@ -31,7 +31,7 @@ function reset(){effects.forEach(e=>e?.cleanup?.());cells=[];effects=[];timers.c
  next.props.onError();draw();assert.ok(!nodes(page(1)).some(n=>n.type===api.AdVideo),'a failed early load is dropped');
  button('Turn sound off').props.onPress();draw();assert.equal(nodes(page(0)).find(n=>n.type===api.AdVideo).props.muted,true);button('Turn sound on').props.onPress();draw();assert.equal(nodes(page(0)).find(n=>n.type===api.AdVideo).props.muted,false);
  tick(1000);assert.equal(events.filter(e=>e[1]==='impression').length,1);
- list().props.onScroll({nativeEvent:{contentOffset:{y:800}}});draw();assert.ok(!nodes(page(0)).some(n=>n.type===api.AdVideo),'scroll stops current decoder immediately');tick(120);current=b;draw();assert.equal(nodes(page(1)).find(n=>n.type===api.AdVideo).props.muted,false,'each new ad starts with audio');
+ list().props.onScroll({nativeEvent:{contentOffset:{y:800}}});draw();assert.equal(nodes(page(0)).find(n=>n.type===api.AdVideo).props.playing,false,'a swipe pauses the current video at once');tick(120);current=b;draw();assert.ok(!nodes(page(0)).some(n=>n.type===api.AdVideo),'the old video closes when the swipe lands');assert.equal(nodes(page(1)).find(n=>n.type===api.AdVideo).props.muted,false,'each new ad starts with audio');
  foreground('background');draw();assert.ok(!nodes(page(1)).some(n=>n.type===api.AdVideo),'background stops playback');foreground('active');draw();
  button('Pause video').props.onPress();draw();assert.equal(nodes(page(1)).find(n=>n.type===api.AdVideo).props.playing,false);button('Play video').props.onPress();draw();
  own=true;draw();assert.equal(button('This is yours',page(1)).props.disabled,true);await button('This is yours',page(1)).props.onPress();assert.equal(fetches,0,'cannot contact own business');own=false;
@@ -42,6 +42,11 @@ function reset(){effects.forEach(e=>e?.cleanup?.());cells=[];effects=[];timers.c
  reset();selected=c;current=c;draw();await settle();nodes(tree).find(n=>n.props.onLayout).props.onLayout({nativeEvent:{layout:{width:400,height:800}}});draw();await button('Message provider',page(0)).props.onPress();await settle();draw();chat=nodes(tree).find(n=>n.type==='Chat');assert.equal(chat.props.service,true);assert.equal(chat.props.product.id,'c');reset();
  // Real player setup and cleanup, rather than a markup-only playback assertion.
  index=0;pending=[];api.AdVideo({uri:'https://media.test/a.mp4',muted:true,onError(){}});pending.forEach(fn=>fn());assert.equal(videoPlayer.muted,true);assert.equal(videoPlayer.staysActiveInBackground,false);assert.equal(videoPlayer.played,1);reset();assert.equal(videoPlayer.releases,1);assert.equal(videoPlayer.paused,undefined,'never call native player after its hook has released it');
+ // A failed video gets one fresh try before the photo is used.
+ reset();selected=a;current=a;draw();await settle();nodes(tree).find(n=>n.props.onLayout).props.onLayout({nativeEvent:{layout:{width:400,height:800}}});draw();
+ const open=()=>nodes(page(0)).find(n=>n.type===api.AdVideo),firstKey=open().props.key;open().props.onError();draw();assert.ok(open());assert.notEqual(open().props.key,firstKey,'reopened');open().props.onError();draw();assert.ok(!open(),'then the photo');assert.match(text(page(0)),/did not load/);
+ // A waiting video downloads without a decoder.
+ reset();videoPlayer={...videoPlayer,released:false,setup:false};index=0;pending=[];assert.equal(api.AdVideo({uri:'https://media.test/a.mp4',muted:true,playing:false,preload:true,onError(){}}),null);
  // After the first frame the photo must never come back while the video loads again.
  reset();videoPlayer={...videoPlayer,released:false,setup:false,releases:0,status:'loading',listeners:{},addListener(n,fn){this.listeners[n]=fn;return{remove(){}};}};
  const ad=()=>{index=0;pending=[];const n=api.AdVideo({uri:'https://media.test/a.m3u8',muted:false,onError(){}});pending.forEach(fn=>fn());return n;};

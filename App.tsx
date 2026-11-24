@@ -8,7 +8,7 @@ import {chooseLibraryMedia} from './components/mediaLibraryPicker';
 import {KeyboardScrollView as ScrollView} from './components/KeyboardScroll';
 import {DriverPresenceNotice,useDriverPresenceLifecycle} from './components/DriverPresenceNotice';
 import {DiscoverySections} from './components/DiscoverySections';
-import {CustomerEntryAds} from './components/CustomerEntryAds';
+import {CustomerEntryAds,CustomerEntryCover} from './components/CustomerEntryAds';
 import {subscribeRealtime} from './components/realtimeClient';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
@@ -2277,6 +2277,7 @@ function AcrossApp() {
           {token && <AccountDeletionRequest key={token} token={token} onOpenSupport={()=>{setProviderToolReturn(null);setShowSettings(false);setSelectedTicket(null);setTicketMessages([]);setSupportCursor('');setActiveTab('support');}}/>}
           <Pressable style={[accountDesign.action,{borderColor:accountColors.danger,backgroundColor:accountColors.dark?'#382329':'#FFF0F1'}]} onPress={()=>{setShowSettings(false);void logout();}}><Ionicons name="log-out-outline" size={21} color={accountColors.danger}/><Text style={{fontWeight:'700',color:accountColors.danger}}>Sign out</Text></Pressable>
         </ScrollView></View></Modal>
+      {token&&(providerWorkspaceVisible||showCustomerEntryAds)&&<CustomerEntryCover/>}
       {providerWorkspaceVisible&&token&&<ProviderWorkspace key={token} token={token} notificationUnreadCount={unreadCount} onNotificationReadAll={()=>{void loadNotifications(token);}} route={providerWorkspaceRoute} onOpenNotification={notification=>{void openNotification(notification);}} onClose={()=>{setProviderWorkspaceVisible(false);setActiveTab('home');setShowCustomerEntryAds(true);void loadProfile(token);}} onSignedOut={()=>void logout()} onOpenSettings={()=>{setProviderToolReturn({token,route:'view=more'});setProviderWorkspaceVisible(false);setActiveTab('account');setShowSettings(true);}} onOpenSupport={ticketId=>{setProviderToolReturn({token,route:'view=more'});void openNotification({notification_type:'ticket_reply',ticket_id:ticketId});}}/>}
       {!providerWorkspaceVisible&&token&&showCustomerEntryAds&&<CustomerEntryAds key={token} token={token} market={{country:catalogCountry,state:catalogState,city:catalogCity}} onClose={()=>setShowCustomerEntryAds(false)} onDetails={openDiscoveryCard}/>}
       {showReferrals&&token&&<NativeReferrals key={token} token={token} onClose={()=>setShowReferrals(false)} onOpenXP={()=>{setShowReferrals(false);void openNotification({notification_type:"xp_earned"});}}/>}

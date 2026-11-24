@@ -76,7 +76,9 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,cached=false,playing=tru
  // The opening frame behind shows only until the first video frame. After that the
  // backdrop stays solid, so a later pause to load never brings it back.
  // textureView keeps the video inside its own page while pages slide past each other.
- return <View style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{!preload&&(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
+ // A waiting ad only downloads; without a VideoView it uses no video decoder or surface.
+ if(preload)return null;
+ return <View style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
 export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
@@ -95,15 +97,17 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const autoplay=(item:DiscoveryCard)=>item.video_autoplay!==false||tapped.has(item.kind+':'+item.id);
  // Get the next ad's opening seconds ready once the current video is playing.
  const [startedID,setStartedID]=useState(''),[preloadFailed,setPreloadFailed]=useState(new Set<string>());
+ // Open a video that failed once more before showing its photo instead.
+ const [retried,setRetried]=useState(new Set<string>());
  const alive=useRef(true),busy=useRef(false),scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const inset=useSafeAreaInsets(),card=feed[index]||selected;
  const muted=sound.id===card.id?sound.muted:false;
  const access=useBusinessContact(token,card.provider_id);
- const visible=active&&foreground&&settled&&!chat&&!opening;
+ const onScreen=active&&foreground&&!chat&&!opening,visible=onScreen&&settled;
  const playing=visible&&!paused;
  const adKey=(item:DiscoveryCard)=>item.kind+':'+item.id;
  const currentReady=startedID===adKey(card)||!sponsoredVideo(card)||failed.has(card.id);
- const canPreload=(item:DiscoveryCard,row:number)=>row===index+1&&active&&foreground&&!chat&&!opening&&currentReady&&!preloadFailed.has(adKey(item));
+ const canPreload=(item:DiscoveryCard,row:number)=>row===index+1&&onScreen&&currentReady&&!preloadFailed.has(adKey(item));
  useEffect(()=>{alive.current=true;const subscription=AppState.addEventListener('change',state=>{setForeground(state==='active');if(state!=='active')setSound({id:'',muted:false});});return()=>{alive.current=false;subscription.remove();if(scrollTimer.current)clearTimeout(scrollTimer.current);};},[]);
  useEffect(()=>{setPaused(false);},[card.id]);
  useEffect(()=>{
@@ -143,13 +147,15 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed]} onScroll={event=>{
+   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed,retried]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
     <AdBackdrop card={item} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
-    {((row===index&&visible)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&!paused} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onError={()=>row===index?setFailed(previous=>new Set(previous).add(item.id)):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
+    {/* A swipe pauses the video instead of closing it: a half swipe resumes at once, and the
+        prepared next video is the same one that plays when the swipe lands. */}
+    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     <View style={[styles.caption,{bottom:inset.bottom+24}]}>
      <View style={{flex:1,gap:7}}>

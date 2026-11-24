@@ -26,5 +26,6 @@ const ad={id:'a',kind:'product',placement:'promoted'},ok=async()=>({promoted:[ad
  f=fixture(bad);await f.wait();assert.equal(f.timers,1);f.unmount();assert.equal(f.timers,0,'leaving cancels retries');
  f=fixture(ok);assert.ok(f.cover(),'Home is covered on the very first frame');assert.equal(f.back()(),true);assert.equal(f.closed,1,'the phone back button leaves the loading cover');
  f=fixture(ok);await f.wait();assert.ok(f.viewer());assert.ok(f.cover(),'Home stays covered while the adverts window opens');assert.equal(f.back(),null,'the viewer handles back itself');
+ const app=fs.readFileSync('App.tsx','utf8');assert.ok(app.includes('{token&&(providerWorkspaceVisible||showCustomerEntryAds)&&<CustomerEntryCover/>}'),'the cover is already drawn under the business screen');
  console.log('Customer entry adverts passed: retry, choice after failure, empty feed, off switch and cleanup.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
