@@ -38,7 +38,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
         }).catch(() => {
             if (live.current && version === epoch.current) {
                 setLimits(null);
-                setError('Job allowance could not load. Refresh before publishing.');
+                setError('We could not check how many jobs you can post. Refresh first.');
             }
         });
         try {
@@ -48,7 +48,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
                 setCursor(data.next_cursor || '');
             }
         } catch (e) {
-            if (live.current && version === epoch.current) setError(e instanceof Error ? e.message : 'Could not load jobs');
+            if (live.current && version === epoch.current) setError(e instanceof Error ? e.message : 'We could not load your jobs');
         } finally {
             if (live.current && version === epoch.current) setLoading(false);
         }
@@ -59,7 +59,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
         void load(); }); return () => sub.remove(); }, [load]);
     useEffect(() => { onNavigationGuard?.(action => { if (mutation.current)
         return; if (dirty)
-        Alert.alert('Unsaved job changes', 'Save your draft before leaving, or discard these changes.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard changes', style: 'destructive', onPress: action }]);
+        Alert.alert('You have not saved', 'Save before you leave, or lose what you changed.', [{ text: 'Stay here', style: 'cancel' }, { text: 'Leave and lose it', style: 'destructive', onPress: action }]);
     else
         action(); }); return () => onNavigationGuard?.(null); }, [dirty, onNavigationGuard]);
     const edit = (job: Job) => { setDraft(job); setStep(0); setDeadline(jobDeadlineInput(job.deadline)); setMin(job.pay_min == null ? '' : String(job.pay_min)); setMax(job.pay_max == null ? '' : String(job.pay_max)); setDirty(false); setError(''); setNotice(''); };
@@ -70,7 +70,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
     }
     catch (e) {
         if (live.current)
-            setError(e instanceof Error ? e.message : 'Could not complete this action. Refresh before retrying.');
+            setError(e instanceof Error ? e.message : 'That did not work. Refresh and try again.');
     }
     finally {
         mutation.current = false;
@@ -79,39 +79,39 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
     } };
     const recover = async (id: string) => { const saved = await jobsRequest(token, `/providers/me/jobs/${id}`); if (live.current) {
         edit(saved);
-        setNotice('Loaded the server copy. Check it before saving or publishing again.');
+        setNotice('This is the last saved copy. Check it before you save or post.');
     } return saved as Job; };
     const save = async () => {
         if (!draft)
             throw Error('Choose a job first.');
         const amount = (value: string) => { if (!value.trim())
             return null; if (!/^\d+(\.\d{1,2})?$/.test(value.trim()))
-            throw Error('Enter pay using numbers with up to two decimal places.'); return Number(value); };
+            throw Error('Enter the pay using numbers only.'); return Number(value); };
         const payload = { ...draft, deadline: deadline.trim() ? jobDeadlineISO(deadline.trim()) : null, pay_min: amount(min), pay_max: amount(max) };
         try {
             const saved = await jobsRequest(token, `/providers/me/jobs${draft.revision ? `/${draft.id}` : ''}`, { method: draft.revision ? 'PUT' : 'POST', body: JSON.stringify(payload) });
             if (live.current) {
                 setDraft(saved);
                 setDirty(false);
-                setNotice('Draft saved. Review the preview before publishing.');
+                setNotice('Saved. Check how it looks before you post it.');
             }
             await load();
             return saved as Job;
         }
         catch (e) {
-            setNotice('If the connection interrupted, load the server copy before retrying. Your job reference is unchanged.');
+            setNotice('If your internet stopped, tap "Load the last saved copy" before you try again.');
             throw e;
         }
     };
     const transition = async (status: string) => { if (!draft)
         return; if (dirty)
-        throw Error('Save your changes before changing job status.'); const result = await jobsRequest(token, `/providers/me/jobs/${draft.id}/status`, { method: 'POST', body: JSON.stringify({ status, revision: draft.revision }) }); if (live.current) {
+        throw Error('Save first.'); const result = await jobsRequest(token, `/providers/me/jobs/${draft.id}/status`, { method: 'POST', body: JSON.stringify({ status, revision: draft.revision }) }); if (live.current) {
         setDraft(result);
-        setNotice(status === 'published' ? 'Job published. It uses one of your active job places; product and service places are unchanged.' : 'Status updated; the listing remains in your history.');
+        setNotice(status === 'published' ? 'Your job is now posted. It uses one of your job places, not your product or service places.' : 'Done. You can still see this job under History.');
     } await load(); };
     const addPhoto=(camera=false)=>void run(async()=>{
-        if(!draft||!limits?.photos_supported)throw Error('Job photos are not available on this server yet.');
-        if((draft.image_urls||[]).length>=4)throw Error('A job supports up to 4 photos.');
+        if(!draft||!limits?.photos_supported)throw Error('You cannot add job photos yet.');
+        if((draft.image_urls||[]).length>=4)throw Error('You can add up to 4 photos.');
         const current=await save();
         const result=camera?await captureListingMedia(false):await chooseLibraryMedia({mediaTypes:['images'],quality:1,allowsEditing:false});
         if(result.canceled||!live.current)return;
@@ -119,7 +119,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
         try {
             const signed=await providerRequest(token,'/providers/me/uploads/presign',{method:'POST',body:JSON.stringify({filename:prepared.fileName,mime_type:prepared.mimeType,purpose:'listing',file_size:prepared.fileSize})});
             const processed=await putProviderPhoto(signed.upload_url,prepared.uri,prepared.mimeType,10*1024*1024,{token,key:signed.key,processing_required:signed.processing_required,active:()=>live.current&&AppState.currentState!=='background'});
-            if(live.current){setDraft({...current,image_urls:[...(current.image_urls||[]),processed?.url||signed.view_url]});setDirty(true);setNotice('Photo added. Save your changes to retain it.');}
+            if(live.current){setDraft({...current,image_urls:[...(current.image_urls||[]),processed?.url||signed.view_url]});setDirty(true);setNotice('Photo added. Save to keep it.');}
         }finally{prepared.cleanup();}
     });
     const button = (label: string, action: () => void, disabled = false, primary = false) => <Pressable accessibilityRole="button" disabled={busy || disabled} onPress={action} style={{ padding: 13, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: primary ? c.accent : c.soft, opacity: (busy || disabled) ? .5 : 1 }}><Text style={{ fontWeight: '700', color: primary ? (c.dark ? '#08251B' : '#FFF') : c.accent, textAlign: 'center' }}>{label}</Text></Pressable>;
@@ -127,7 +127,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
     const back = () => { if (busy)
         return; if (draft) {
         if (dirty)
-            Alert.alert('Discard unsaved changes?', 'Your last saved job stays in your workspace.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { setDraft(null); setDirty(false); } }]);
+            Alert.alert('Leave without saving?', 'The last copy you saved will stay.', [{ text: 'Stay here', style: 'cancel' }, { text: 'Leave', style: 'destructive', onPress: () => { setDraft(null); setDirty(false); } }]);
         else
             setDraft(null);
     }
@@ -135,14 +135,14 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
         onClose(); };
     return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14 }}>{button(draft ? 'Back to jobs' : 'Back to listings', back)}<Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: '800' }}>{draft ? 'Post a job' : 'Jobs'}</Text>
  {!!error && <Text accessibilityRole="alert" style={{ color: c.danger }}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{busy && <ActivityIndicator />}
- {limits && <View style={{ padding: 14, borderRadius: 12, borderWidth: 1, borderColor: c.line, gap: 6 }}><Text style={{ fontWeight: '700' }}>{limits.remaining} of {limits.limit} active job places remaining</Text><Text style={{ fontSize: 12, color: c.muted }}>{limits.note}</Text>{!limits.verified && <Text style={{ color: c.danger }}>Provider approval is required before publishing.</Text>}{limits.remaining === 0 && <Text style={{ color: c.danger }}>Your active job allowance is full. Close or fill an active job, or wait for its deadline, before publishing another. You can still save job drafts.</Text>}</View>}
- {!draft ? <>{button('Post a job', () => edit(newJob(Crypto.randomUUID())), false, true)}<View style={{ flexDirection: 'row', gap: 8 }}>{[['published', 'Active'], ['draft', 'Drafts'], ['history', 'History']].map(([value, label]) => <Pressable key={value} onPress={() => setTab(value)} accessibilityRole="tab" accessibilityState={{ selected: tab === value }} style={{ flex: 1, padding: 12, backgroundColor: tab === value ? c.soft : c.surface, borderRadius: 10 }}><Text>{label}</Text></Pressable>)}</View>{loading && <ActivityIndicator />}{!items.length && !loading && <Text>No jobs in this section.</Text>}{items.map(job => <View key={job.id} style={{ borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 16, gap: 8 }}><Text style={{ fontSize: 19, fontWeight: '700' }}>{job.title || 'Untitled draft'}</Text><Text>{job.city} {job.state}</Text><Text>{job.effective_status || job.status} · {job.deadline ? `Apply by ${new Date(job.deadline).toLocaleDateString()}` : 'No deadline yet'}</Text>{button(job.status === 'removed' ? 'View removed job' : 'Review / edit', () => edit(job))}</View>)}{!!cursor && button('Load more', () => void load(cursor), loading)}{button('Refresh jobs and allowance', () => void load(), loading)}</> : <>
+ {limits && <View style={{ padding: 14, borderRadius: 12, borderWidth: 1, borderColor: c.line, gap: 6 }}><Text style={{ fontWeight: '700' }}>{limits.remaining} of {limits.limit} job places left</Text><Text style={{ fontSize: 12, color: c.muted }}>{limits.note}</Text>{!limits.verified && <Text style={{ color: c.danger }}>Our team must approve your account before you can post a job.</Text>}{limits.remaining === 0 && <Text style={{ color: c.danger }}>You have used all your job places. Close one job, or wait for its last date, before you post another. You can still write a job and save it.</Text>}</View>}
+ {!draft ? <>{button('Post a job', () => edit(newJob(Crypto.randomUUID())), false, true)}<View style={{ flexDirection: 'row', gap: 8 }}>{[['published', 'Active'], ['draft', 'Drafts'], ['history', 'History']].map(([value, label]) => <Pressable key={value} onPress={() => setTab(value)} accessibilityRole="tab" accessibilityState={{ selected: tab === value }} style={{ flex: 1, padding: 12, backgroundColor: tab === value ? c.soft : c.surface, borderRadius: 10 }}><Text>{label}</Text></Pressable>)}</View>{loading && <ActivityIndicator />}{!items.length && !loading && <Text>No jobs here.</Text>}{items.map(job => <View key={job.id} style={{ borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 16, gap: 8 }}><Text style={{ fontSize: 19, fontWeight: '700' }}>{job.title || 'No name yet'}</Text><Text>{job.city} {job.state}</Text><Text>{job.effective_status || job.status} · {job.deadline ? `Apply by ${new Date(job.deadline).toLocaleDateString()}` : 'No deadline yet'}</Text>{button(job.status === 'removed' ? 'See removed job' : 'See or edit', () => edit(job))}</View>)}{!!cursor && button('Show more', () => void load(cursor), loading)}{button('Refresh', () => void load(), loading)}</> : <>
  {draft.status!=='removed'&&button(draft.status==='published'?'Save changes':'Save draft',()=>void run(async()=>{await save();}))}<Text>Step {step+1} of 4</Text>{draft.status === 'removed' ? <JobDetails job={draft}/> : <><View style={{ flexDirection: 'row', gap: 8 }}>{['Basics', 'How to apply', 'Job photos', 'Preview'].map((label, i) => <Pressable key={label} disabled={busy} onPress={() => setStep(i)} style={{ flex: 1, padding: 10, backgroundColor: step === i ? c.soft : c.surface, borderRadius: 8 }}><Text>{label}</Text></Pressable>)}</View>
- {step === 0 && <>{field('Job title', draft.title, v => patch('title', v), false, 160)}{field('City / area', draft.city, v => patch('city', v), false, 100)}{field('State', draft.state, v => patch('state', v), false, 100)}<Text style={{ fontWeight: '700' }}>Work type</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{jobWorkTypes.map(([value, label]) => <Pressable key={value} disabled={busy} onPress={() => patch('work_type', value)} style={{ padding: 10, borderWidth: 1, borderColor: draft.work_type === value ? c.accent : c.line, borderRadius: 10 }}><Text>{label}</Text></Pressable>)}</View>{field('Work duration (optional, e.g. one day or permanent)', draft.work_duration, v => patch('work_duration', v), false, 200)}{field('Application deadline (YYYY-MM-DD)', deadline, v => { setDeadline(v); setDirty(true); }, false, 10)}<Text style={{ fontSize: 12 }}>The deadline controls applications, not the duration of the work.</Text>{field('Description', draft.description, v => patch('description', v), true, 10000)}{field('Requirements', draft.requirements, v => patch('requirements', v), true, 6000)}{field('Minimum / fixed pay (optional)', min, v => { setMin(v); setDirty(true); }, false, 15)}{field('Maximum pay (optional)', max, v => { setMax(v); setDirty(true); }, false, 15)}{field('Currency code', draft.currency_code, v => patch('currency_code', v.toUpperCase()), false, 3)}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{['hour', 'day', 'week', 'month', 'year', 'project'].map(value => <Pressable key={value} disabled={busy} onPress={() => patch('pay_period', value)} style={{ padding: 10, borderWidth: 1, borderColor: draft.pay_period === value ? c.accent : c.line, borderRadius: 8 }}><Text>/{value}</Text></Pressable>)}</View>{button('Next: how candidates apply', () => setStep(1))}</>}
- {step === 1 && <>{(['external', 'email', 'chat'] as const).map(method => <Pressable key={method} disabled={busy} onPress={() => patch('application_method', method)} style={{ padding: 16, borderWidth: 1, borderRadius: 12, borderColor: method === draft.application_method ? c.accent : c.line }}><Text>{method === draft.application_method ? '● ' : '○ '}{method === 'external' ? 'External form or company website' : method === 'email' ? 'Email a CV' : 'Apply in ATL Xpres'}</Text></Pressable>)}{draft.application_method === 'external' && field('HTTPS application URL', draft.application_url, v => patch('application_url', v), false, 2048)}{draft.application_method === 'email' && field('Recruitment email', draft.application_email, v => patch('application_email', v), false, 254)}{field('Application instructions (optional)', draft.application_instructions, v => patch('application_instructions', v), true, 2000)}{button('Next: job photos',()=>setStep(2),false,true)}</>}
- {step===2&&<><Text style={{fontSize:23,fontWeight:'800'}}>Job photos (optional)</Text><Text>Show applicants where they will work. Up to 4 photos. The first photo is the cover.</Text>{!limits?.photos_supported&&<Text>Photos will be available after the server update. You can still preview and publish without photos.</Text>}{(draft.image_urls||[]).map((uri,i)=><View key={uri} style={{gap:8}}><ResilientImage uri={uri} resizeMode="cover" style={{width:'100%',height:i===0?230:130,borderRadius:16}}/><View style={{flexDirection:'row',gap:8}}>{i===0?<Text>Cover photo</Text>:button('Make cover',()=>patch('image_urls',[uri,...draft.image_urls!.filter(x=>x!==uri)]))}{button('Remove photo',()=>patch('image_urls',draft.image_urls!.filter(x=>x!==uri)))}</View></View>)}<View style={{flexDirection:'row',gap:10}}>{button('Choose photos',()=>addPhoto(false),!limits?.photos_supported||(draft.image_urls||[]).length>=4)}{button('Take photo',()=>addPhoto(true),!limits?.photos_supported||(draft.image_urls||[]).length>=4)}</View>{button('Save and preview job',()=>void run(async()=>{await save();if(live.current)setStep(3);}),false,true)}</>}
- {step === 3 && <><JobDetails job={draft} preview/>{dirty && <Text>Save changes to update this preview before publishing.</Text>}{button(draft.status === 'published' ? 'Published' : 'Publish job', () => void run(() => transition('published')), dirty || !draft.revision || !limits?.verified || limits.remaining < 1 || draft.status === 'published', true)}</>}
- {button('Save changes', () => void run(async () => { await save(); }))}{button('Load server copy', () => void run(async () => { await recover(draft.id); await load(); }))}{draft.status === 'published' && <>{button('Close applications', () => void run(() => transition('closed')), dirty)}{button('Mark as filled', () => void run(() => transition('filled')), dirty)}</>}
+ {step === 0 && <>{field('Job title', draft.title, v => patch('title', v), false, 160)}{field('City or area', draft.city, v => patch('city', v), false, 100)}{field('State', draft.state, v => patch('state', v), false, 100)}<Text style={{ fontWeight: '700' }}>Work type</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{jobWorkTypes.map(([value, label]) => <Pressable key={value} disabled={busy} onPress={() => patch('work_type', value)} style={{ padding: 10, borderWidth: 1, borderColor: draft.work_type === value ? c.accent : c.line, borderRadius: 10 }}><Text>{label}</Text></Pressable>)}</View>{field('How long is the work? (optional, for example: one day or permanent)', draft.work_duration, v => patch('work_duration', v), false, 200)}{field('Last day to apply (year-month-day, for example 2026-12-31)', deadline, v => { setDeadline(v); setDirty(true); }, false, 10)}<Text style={{ fontSize: 12 }}>This is the last day people can apply. It is not when the work ends.</Text>{field('What is the work?', draft.description, v => patch('description', v), true, 10000)}{field('What must the person have or know?', draft.requirements, v => patch('requirements', v), true, 6000)}{field('Pay, or lowest pay (optional)', min, v => { setMin(v); setDirty(true); }, false, 15)}{field('Highest pay (optional)', max, v => { setMax(v); setDirty(true); }, false, 15)}{field('Money type (type NGN for naira)', draft.currency_code, v => patch('currency_code', v.toUpperCase()), false, 3)}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{['hour', 'day', 'week', 'month', 'year', 'project'].map(value => <Pressable key={value} disabled={busy} onPress={() => patch('pay_period', value)} style={{ padding: 10, borderWidth: 1, borderColor: draft.pay_period === value ? c.accent : c.line, borderRadius: 8 }}><Text>/{value}</Text></Pressable>)}</View>{button('Next: how people will apply', () => setStep(1))}</>}
+ {step === 1 && <>{(['external', 'email', 'chat'] as const).map(method => <Pressable key={method} disabled={busy} onPress={() => patch('application_method', method)} style={{ padding: 16, borderWidth: 1, borderRadius: 12, borderColor: method === draft.application_method ? c.accent : c.line }}><Text>{method === draft.application_method ? '● ' : '○ '}{method === 'external' ? 'On our website or form' : method === 'email' ? 'Send a CV by email' : 'Apply in ATL Xpres'}</Text></Pressable>)}{draft.application_method === 'external' && field('HTTPS application URL', draft.application_url, v => patch('application_url', v), false, 2048)}{draft.application_method === 'email' && field('Email for applications', draft.application_email, v => patch('application_email', v), false, 254)}{field('Anything people should know before they apply? (optional)', draft.application_instructions, v => patch('application_instructions', v), true, 2000)}{button('Next: job photos',()=>setStep(2),false,true)}</>}
+ {step===2&&<><Text style={{fontSize:23,fontWeight:'800'}}>Job photos (optional)</Text><Text>Show where the work is. Up to 4 photos. People see the first photo first.</Text>{!limits?.photos_supported&&<Text>You cannot add photos yet. You can still post the job without photos.</Text>}{(draft.image_urls||[]).map((uri,i)=><View key={uri} style={{gap:8}}><ResilientImage uri={uri} resizeMode="cover" style={{width:'100%',height:i===0?230:130,borderRadius:16}}/><View style={{flexDirection:'row',gap:8}}>{i===0?<Text>Main photo</Text>:button('Make this the main photo',()=>patch('image_urls',[uri,...draft.image_urls!.filter(x=>x!==uri)]))}{button('Remove photo',()=>patch('image_urls',draft.image_urls!.filter(x=>x!==uri)))}</View></View>)}<View style={{flexDirection:'row',gap:10}}>{button('Choose photos',()=>addPhoto(false),!limits?.photos_supported||(draft.image_urls||[]).length>=4)}{button('Take photo',()=>addPhoto(true),!limits?.photos_supported||(draft.image_urls||[]).length>=4)}</View>{button('Save and check the job',()=>void run(async()=>{await save();if(live.current)setStep(3);}),false,true)}</>}
+ {step === 3 && <><JobDetails job={draft} preview/>{dirty && <Text>Save first to see your changes here before you post.</Text>}{button(draft.status === 'published' ? 'Published' : 'Post this job', () => void run(() => transition('published')), dirty || !draft.revision || !limits?.verified || limits.remaining < 1 || draft.status === 'published', true)}</>}
+ {button('Save changes', () => void run(async () => { await save(); }))}{button('Load the last saved copy', () => void run(async () => { await recover(draft.id); await load(); }))}{draft.status === 'published' && <>{button('Stop new applications', () => void run(() => transition('closed')), dirty)}{button('I have found someone', () => void run(() => transition('filled')), dirty)}</>}
  </>}
  </>}
  </ScrollView>;

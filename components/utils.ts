@@ -69,7 +69,7 @@ export async function fetchJSONWithTimeout(url: string, init?: RequestInit, time
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => { controller.abort(); reject(new Error("The server took too long to respond")); }, timeoutMs);
+    timer = setTimeout(() => { controller.abort(); reject(new Error("This is taking too long. Please try again")); }, timeoutMs);
   });
   try {
     return await Promise.race([deadline, (async () => {
@@ -131,10 +131,10 @@ export async function fetchHistoryJSON(url: string, init?: RequestInit): Promise
       return result;
     } catch {
       if (attempt === 0) { await sleep(300); continue; }
-      throw new Error("Unable to connect. Your conversations have not been removed. Pull down to try again.");
+      throw new Error("No connection. Your chats are safe. Pull down to try again.");
     }
   }
-  throw new Error("Conversation history unavailable");
+  throw new Error("Your chats did not load");
 }
 
 export async function uploadReviewImage(token: string, uri: string, mimeType: string, filename: string) {
@@ -144,11 +144,11 @@ export async function uploadReviewImage(token: string, uri: string, mimeType: st
     body: JSON.stringify({ filename, mimeType, scope: "reviews" })
   });
   const pj = await pr.json().catch(() => ({}));
-  if (!pr.ok) throw new Error(pj.message || pj.error || "Prep failed");
+  if (!pr.ok) throw new Error(pj.message || pj.error || "The photo did not upload");
   const fr = await fetch(uri);
   const blob = await fr.blob();
   const ur = await fetch(pj.uploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: blob });
-  if (!ur.ok) throw new Error("Upload failed");
+  if (!ur.ok) throw new Error("The photo did not upload");
   return pj.viewUrl || pj.publicUrl;
 }
 

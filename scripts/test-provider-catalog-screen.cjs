@@ -30,7 +30,7 @@ const modules = {
     if (path === '/providers/me/post-policy') return {post_limit: 20, max_images: 8, max_videos: 2, max_video_seconds: 60};
     return {items: [{id: 'synthetic-post', title: 'Existing business post', image_urls: photos, media_urls: photos.slice(0, 2), moderation_status: 'approved', status: 'approved'}]};
   }},
-  './providerPublishingPolicy': {}, './providerAddressSearch': {}, './nativeProviderPolicy': {}, './foregroundLocation': {},
+  './providerPublishingPolicy': {postStatusLabels: {}}, './providerAddressSearch': {}, './nativeProviderPolicy': {}, './foregroundLocation': {},
   './NativeProviderLocationPicker': {}, './NativeProviderAvailability': {}, './NativeProviderProductOptions': {}, './NativeProviderDeliveryOffer': {},
   './ResilientImage': {ResilientImage: 'Photo'}, './KeyboardFrame': {KeyboardFrame: 'Frame'},
   './ProviderPostImages': {ProviderPostImages: 'Gallery'},'./ProviderPostGrid':{ProviderPostGrid:'Grid'},'./providerListingSteps':{},
@@ -69,9 +69,9 @@ async function settle() {for (let i = 0; i < 6; i++) {await new Promise(resolve 
   const modal = nodes(tree).find(n => n.type === 'Modal'); assert.ok(modal);
   const full = nodes(modal).find(n => n.type === 'Photo'); assert.equal(full.props.uri, photos[7]); assert.equal(full.props.resizeMode, 'contain');
   assert.ok(nodes(tree).filter(n => n.type === 'Photo').every(n => n.props.fallbackUri === ''), 'never replace an actual product image with unrelated stock imagery');
-  full.props.onError(); tree=draw(photos);assert.match(text(tree),/Image unavailable/);
+  full.props.onError(); tree=draw(photos);assert.match(text(tree),/The photo did not load/);
   nodes(tree).find(n=>n.props.accessibilityLabel==='Retry Existing business post image').props.onPress();tree=draw(photos);assert.ok(!text(tree).includes('Image unavailable'),'explicit image retry clears failure and remounts image');
   modal.props.onRequestClose(); tree = draw(photos); assert.ok(!nodes(tree).some(n => n.type === 'Modal'), 'Android back closes the enlarged image');
-  reset(); assert.match(text(draw(undefined)), /No images uploaded/);
+  reset(); assert.match(text(draw(undefined)), /No photos yet/);
   console.log('Provider catalogue screen passed: owner product/service reads, existing photo mapping, eight-image gallery, enlargement, Android back and honest empty state.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

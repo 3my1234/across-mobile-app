@@ -14,7 +14,7 @@ export async function setAutomaticDriverAvailability(provider:string,enabled:boo
  const version=(versions.get(provider)||0)+1;versions.set(provider,version);
  if(enabled)disabled.delete(provider);else disabled.add(provider);
  try{await AsyncStorage.setItem(key(provider),enabled?'false':'true');}
- catch{if(enabled&&versions.get(provider)===version)disabled.add(provider);throw Error('Could not save nearby visibility. Please retry.');}
+ catch{if(enabled&&versions.get(provider)===version)disabled.add(provider);throw Error('We could not save this. Please try again.');}
 }
 // Uses existing permission only. It never prompts customers, runs in the
 // background, substitutes a business address for GPS, or bypasses backend checks.

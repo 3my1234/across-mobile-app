@@ -22,22 +22,22 @@ export function requiredDriverDocuments(provider: Pick<ProviderAccount, 'country
 }
 export type VerificationDocument = {id:string;document_type:string;status:string;review_notes?:string;expires_on?:string;created_at?:string};
 export const verificationChecklist = (driver:boolean,legacy=false) => (driver ? [
-  {kind:'drivers_license',label:'Driver licence / ID',group:'Identity',icon:'card-outline',help:'Required. Your current driver licence also counts as your government-issued ID; upload it once.'},
-  {kind:'driver_face',label:'Clear face photo',group:'Identity',icon:'person-outline',help:'Required. Your own unobstructed, passport-style face photo. Shown to customers after approval.'},
-  {kind:'driver_vehicle',label:'Vehicle photo',group:'Vehicle',icon:'car-outline',help:'Required. The exact car or bike you will use. Shown to customers after approval.'},
-  {kind:'driver_plate',label:'Plate number',group:'Vehicle',icon:'ellipsis-horizontal-circle-outline',help:'Required. Upload a clear photo of the number plate. Shown to customers after approval.'},
-  {kind:'vehicle_registration',label:'Vehicle registration',group:'Vehicle',icon:'document-text-outline',help:'Required. Registration must match the vehicle and plate. Visible only to authorized reviewers.'},
-] : [{kind:'government_id',label:'Government-issued ID',group:'Identity',icon:'card-outline',help:'Required. Upload a clear government-issued ID, such as a national ID, passport, voter card or driver licence.'}]).filter(row=>!driver||!legacy||['drivers_license','driver_vehicle','driver_plate'].includes(row.kind));
+  {kind:'drivers_license',label:'Driver licence',group:'Identity',icon:'card-outline',help:'Must upload. Your driver licence also counts as your ID, so upload it once. It must not be expired.'},
+  {kind:'driver_face',label:'Photo of your face',group:'Identity',icon:'person-outline',help:'Must upload. A clear photo of your own face, like a passport photo (no sunglasses or face cover). Customers will see it after approval.'},
+  {kind:'driver_vehicle',label:'Photo of your car or motorcycle',group:'Vehicle',icon:'car-outline',help:'Must upload. The exact car or motorcycle you will use. Customers will see it after approval.'},
+  {kind:'driver_plate',label:'Photo of your plate number',group:'Vehicle',icon:'ellipsis-horizontal-circle-outline',help:'Must upload. A clear photo of the number plate. Customers will see it after approval.'},
+  {kind:'vehicle_registration',label:'Vehicle papers (registration)',group:'Vehicle',icon:'document-text-outline',help:'Must upload. The registration papers for the same vehicle and plate. Only our team sees this.'},
+] : [{kind:'government_id',label:'Government ID',group:'Identity',icon:'card-outline',help:'Must upload. A clear photo of your NIN slip, international passport, voter card or driver licence. Only our team sees this.'}]).filter(row=>!driver||!legacy||['drivers_license','driver_vehicle','driver_plate'].includes(row.kind));
 export function latestVerificationDocument(documents:VerificationDocument[],kind:string) {
   return documents.filter(document=>document.document_type===kind).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'') || (a.created_at&&b.created_at?b.id.localeCompare(a.id):0))[0];
 }
 export function verificationDocumentStatus(document:VerificationDocument|undefined,kind:string,now=Date.now(),legacy=false) {
-  if(!document)return {label:'Required',tone:'danger' as const,submitted:false};
+  if(!document)return {label:'Not uploaded yet',tone:'danger' as const,submitted:false};
   const expired=!legacy&&!!document.expires_on && document.expires_on<new Date(now).toISOString().slice(0,10);
-  if(expired || (!legacy&&kind==='drivers_license'&&document.status==='approved'&&!document.expires_on))return {label:expired?'Expired':'Needs replacement',tone:'danger' as const,submitted:false};
+  if(expired || (!legacy&&kind==='drivers_license'&&document.status==='approved'&&!document.expires_on))return {label:expired?'Expired - upload a new one':'Please upload again',tone:'danger' as const,submitted:false};
   if(document.status==='approved')return {label:'Approved',tone:'success' as const,submitted:true};
-  if(document.status==='pending')return {label:'Under review',tone:'pending' as const,submitted:true};
-  return {label:'Needs replacement',tone:'danger' as const,submitted:false};
+  if(document.status==='pending')return {label:'Being checked',tone:'pending' as const,submitted:true};
+  return {label:'Please upload again',tone:'danger' as const,submitted:false};
 }
 export function identityVerificationDocument(documents:VerificationDocument[]) {
   const choices=['government_id','drivers_license'].map(kind=>latestVerificationDocument(documents,kind)).filter((document):document is VerificationDocument=>!!document);

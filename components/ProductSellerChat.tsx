@@ -31,7 +31,7 @@ export function ProductSellerChat({product,token,onClose,service=false}:{product
   try {
    if(!conversation.current) {
     const {response,body}=await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations?${service?'listing_id':'product_id'}=${encodeURIComponent(product.id)}`,{headers});
-    if(!response.ok)throw new Error(body.message || "Conversation could not be loaded");
+    if(!response.ok)throw new Error(body.message || "The chat did not load");
     if(!alive.current || version!==sequence.current)return;
     const thread=body.items?.[0];
     conversation.current=thread?.id || "";setPaused(!!thread && (!thread.subscription_active || thread.status!=="open"));
@@ -39,9 +39,9 @@ export function ProductSellerChat({product,token,onClose,service=false}:{product
    if(conversation.current) {
     const {response,body}=await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations/${conversation.current}/messages?limit=50&mark_read=false${earlier?`&cursor=${encodeURIComponent(earlier)}`:""}`,{headers:{...headers,...(quiet && etag.current?{"If-None-Match":etag.current}:{})}});
     if(response.status===304)return;
-    if(!response.ok)throw new Error(body.message || "Messages could not be loaded");
+    if(!response.ok)throw new Error(body.message || "The messages did not load");
     if(!alive.current || version!==sequence.current)return;
-    const caught=earlier?{items:body.items||[],cursor:body.next_cursor||'',bridged:true}:await catchUpChat(body.items||[],body.next_cursor||'',cached.current?.messages||[],async cursor=>{const result=await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations/${conversation.current}/messages?limit=50&mark_read=false&cursor=${encodeURIComponent(cursor)}`,{headers});if(!result.response.ok)throw new Error(result.body.message||'Messages could not be loaded');return {items:result.body.items||[],next_cursor:result.body.next_cursor};});
+    const caught=earlier?{items:body.items||[],cursor:body.next_cursor||'',bridged:true}:await catchUpChat(body.items||[],body.next_cursor||'',cached.current?.messages||[],async cursor=>{const result=await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations/${conversation.current}/messages?limit=50&mark_read=false&cursor=${encodeURIComponent(cursor)}`,{headers});if(!result.response.ok)throw new Error(result.body.message||'The messages did not load');return {items:result.body.items||[],next_cursor:result.body.next_cursor};});
     if(!alive.current || version!==sequence.current)return;
     const tag=response.headers?.get("ETag");if(tag)etag.current=tag;
     if(earlier || !cached.current?.messages.length || !caught.bridged){setCursor(caught.cursor);cached.current={messages:cached.current?.messages||[],cursor:caught.cursor,saved:Date.now()};}
@@ -71,12 +71,12 @@ export function ProductSellerChat({product,token,onClose,service=false}:{product
    const existing=conversation.current;
    const endpoint=existing?`/marketplace/conversations/${existing}/messages`:`/marketplace/${service?'listings':'products'}/${product.id}/conversations`;
    const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1${endpoint}`,{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({message:text,media_keys:mediaKeys,location,client_message_id:clientID})});
-   if(!response.ok)throw new Error(body.message || "Message could not be sent");
+   if(!response.ok)throw new Error(body.message || "Message did not send");
    if(!alive.current)return;
-   if(!(existing?body.id:body.message_id)||!body.created_at)throw new Error('The server did not confirm your message. Please retry.');
+   if(!(existing?body.id:body.message_id)||!body.created_at)throw new Error('Your message did not send. Please try again.');
    invalidate();etag.current='';conversation.current=existing || body.id;
    merge([{id:existing?body.id:body.message_id,sender_type:"buyer",body:body.body || text,created_at:body.created_at,media_urls:body.media_urls || [],location:body.location||location}]);
-  }catch(problem){if(alive.current)setError(problem instanceof Error?problem.message:"Message could not be sent");throw problem;}
+  }catch(problem){if(alive.current)setError(problem instanceof Error?problem.message:"Message did not send");throw problem;}
   finally{sending.current=false;if(alive.current)setBusy(false);}
  }
  return <ProviderConversation customerSafety receiptContext={{channel:'business',conversationId:conversation.current}} token={token} title={product.title} provider={product.provider_name || "Seller"} identity={product.provider_identity} messages={messages} busy={busy} loading={loading} paused={paused} error={error} hasEarlier={!!cursor} bottomInset={inset.bottom} onClose={onClose} onSend={send} onEarlier={()=>void load(cursor)} onRefresh={()=>void load()}/>;

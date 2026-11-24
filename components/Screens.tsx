@@ -39,7 +39,7 @@ export function LaunchScreen({ label }: { label?: string }) {
     <SafeAreaView style={s.launch}>
       <Image source={LOGO} style={s.launchLogo} resizeMode="contain" />
       <ActivityIndicator size="small" color={theme.color("#12805F")} />
-      <Text style={s.loadingText}>{label || "Checking your session"}</Text>
+      <Text style={s.loadingText}>{label || "Please wait"}</Text>
     </SafeAreaView>
   );
 }
@@ -116,10 +116,10 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
   }, []);
 
   async function submit() {
-    if (mode === 'signup' && workspaceIntent === 'auto') {Alert.alert('Choose how to get started', 'Choose Customer or Provider. You can use both with the same account.'); return;}
-    if (mode === 'signup' && (!fullName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {Alert.alert('Check your details', 'Enter your full name and a valid email address.'); return;}
-    if (mode === 'signup' && workspaceIntent === 'provider' && !phone.trim()) {Alert.alert('Phone required', 'Enter your phone number to register as a provider.'); return;}
-    if(mode==='signup'&&(password.length<8||password.length>72||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(password))){Alert.alert('Choose a stronger password','Use at least 8 characters, including an uppercase letter, a lowercase letter and a special character such as !@#$.');return;}
+    if (mode === 'signup' && workspaceIntent === 'auto') {Alert.alert('Are you buying or selling?', 'Choose Customer to buy, or Provider to sell. You can do both with one account.'); return;}
+    if (mode === 'signup' && (!fullName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))) {Alert.alert('Please check your details', 'Enter your full name and a correct email address.'); return;}
+    if (mode === 'signup' && workspaceIntent === 'provider' && !phone.trim()) {Alert.alert('Enter your phone number', 'We need your phone number so you can sell or offer services.'); return;}
+    if(mode==='signup'&&(password.length<8||password.length>72||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/.test(password))){Alert.alert('Your password is too easy','Use 8 letters or more. Add one BIG letter, one small letter and one sign like ! @ # or $.');return;}
     if (mode === "signin") await onSubmit("/api/v1/auth/login", { email, password });
     else if (mode === "signup") await onSubmit("/api/v1/auth/signup", { full_name: fullName, email, phone, password, ...(workspaceIntent === 'provider' ? {registration_context: 'provider'} : {}), ...(referralCode.trim() ? {referral_code: referralCode.trim().toUpperCase()} : {}) });
   }
@@ -142,7 +142,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
             {isWelcome ? (
               <>
                 <View style={s.authHero}>
-                  <Text style={s.authWelcomeTitle} maxFontSizeMultiplier={1.2}>Discover local and international products, connect with nearby providers, pay securely, and track every order in one place.</Text>
+                  <Text style={s.authWelcomeTitle} maxFontSizeMultiplier={1.2}>Buy products, find people who can do work for you, and chat with them - all in one place.</Text>
                 </View>
                 <View style={s.authPanel}>
                 {!!noticeText && (
@@ -155,7 +155,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                   <Text style={s.primaryButtonText}>Create free account</Text>
                   <Ionicons name="arrow-forward" size={18} color={theme.color("#FFFFFF")} />
                 </Pressable>
-                <TextInput accessibilityLabel="Referral code (optional)" placeholder="Referral code (optional)" value={referralCode} onChangeText={onReferralCode} autoCapitalize="characters" maxLength={20} style={s.input}/>
+                <TextInput accessibilityLabel="Invite code (optional)" placeholder="Invite code (optional)" value={referralCode} onChangeText={onReferralCode} autoCapitalize="characters" maxLength={20} style={s.input}/>
                 <View style={s.authDivider}>
                   <View style={s.authDividerLine} />
                   <Text style={s.authDividerText}>or continue with</Text>
@@ -165,16 +165,16 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                   style={[s.gmailButton, googleBusy && s.disabled]}
                   onPress={onGoogle}
                   disabled={googleBusy || busy || (!googleReady && !googleTimedOut)}
-                  accessibilityLabel={googleReady ? "Sign in with Google" : googleTimedOut ? "Retry Google sign-in" : "Google sign-in is loading"}
+                  accessibilityLabel={googleReady ? "Sign in with Google" : googleTimedOut ? "Try Google again" : "Google is loading"}
                   accessibilityState={{ disabled: googleBusy || busy || (!googleReady && !googleTimedOut), busy: (!googleReady && !googleTimedOut) || googleBusy }}
                 >
                   {(!googleReady && !googleTimedOut) || googleBusy ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name={googleReady ? "logo-google" : "refresh"} size={18} color={theme.color("#101817")} />}
-                  <Text style={s.gmailButtonText}>{googleBusy ? (busy ? "Completing sign-in..." : "Opening Google…") : googleReady ? "Sign in with Google" : googleTimedOut ? "Retry Google sign-in" : "Connecting Google sign-in…"}</Text>
+                  <Text style={s.gmailButtonText}>{googleBusy ? (busy ? "Signing you in..." : "Opening Google…") : googleReady ? "Sign in with Google" : googleTimedOut ? "Try Google again" : "Google is loading…"}</Text>
                 </Pressable>
                 {!googleReady && googleTimedOut && (
                   <View style={s.authInlineMessage}>
                     <Ionicons name="information-circle-outline" size={17} color={theme.color("#667085")} />
-                    <Text style={s.authInlineMessageText}>Google is taking longer than expected. Retry, or sign in securely with email.</Text>
+                    <Text style={s.authInlineMessageText}>Google is slow now. Try again, or sign in with your email.</Text>
                   </View>
                 )}
                 <Pressable style={s.authEmailButton} onPress={() => onModeChange("signin")}>
@@ -187,24 +187,24 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
             ) : (
               <View style={s.authPanel}>
                 <Text style={s.authTitle}>{title}</Text>
-                <Text style={s.authFormCopy}>{mode === "signin" ? "Sign in with your existing customer or provider account. Your workspace opens automatically." : "How would you like to use Atlantic Express? You can use both experiences with one account."}</Text>
-                {mode === 'signup' && <View style={{gap: 10, marginBottom: 16}}>{([['customer', 'Customer', 'Shop products, book services and create Town Hall requests.'], ['provider', 'Provider', 'Sell products, offer services and manage your business.']] as const).map(([value, label, copy]) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{checked: workspaceIntent === value, disabled: busy}} disabled={busy || googleBusy} onPress={() => onWorkspaceIntent(value)} style={[s.secondaryButton, {alignItems: 'flex-start', borderColor: theme.color(workspaceIntent === value ? COLORS.primary : '#D0D5DD', 'borderColor'), borderWidth: workspaceIntent === value ? 2 : 1}]}><Text style={s.secondaryButtonText}>{label}{workspaceIntent === value ? ' - selected' : ''}</Text><Text style={s.authFormCopy}>{copy}</Text></Pressable>)}</View>}
+                <Text style={s.authFormCopy}>{mode === "signin" ? "Use the email and password you registered with." : "What do you want to do? You can do both with one account."}</Text>
+                {mode === 'signup' && <View style={{gap: 10, marginBottom: 16}}>{([['customer', 'Customer', 'I want to buy things or find someone to do work for me.'], ['provider', 'Provider', 'I want to sell, offer a service, drive or deliver.']] as const).map(([value, label, copy]) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{checked: workspaceIntent === value, disabled: busy}} disabled={busy || googleBusy} onPress={() => onWorkspaceIntent(value)} style={[s.secondaryButton, {alignItems: 'flex-start', borderColor: theme.color(workspaceIntent === value ? COLORS.primary : '#D0D5DD', 'borderColor'), borderWidth: workspaceIntent === value ? 2 : 1}]}><Text style={s.secondaryButtonText}>{label}{workspaceIntent === value ? ' - selected' : ''}</Text><Text style={s.authFormCopy}>{copy}</Text></Pressable>)}</View>}
                 {(mode !== 'signup' || workspaceIntent !== 'auto') && <>
-                {mode === 'signup' && <Text style={s.authFormCopy}>One account for shopping and business. Continue with Google or register below with email and password. Provider approval still requires your business details and documents.</Text>}
-                {mode === 'signup' && workspaceIntent !== 'auto' && <Pressable accessibilityRole="button" disabled={busy || googleBusy || !googleReady} onPress={onGoogle} style={s.gmailButton}><Text style={s.gmailButtonText}>{googleBusy ? (busy ? 'Completing sign-in...' : 'Opening Google…') : 'Sign in with Google'}</Text></Pressable>}
+                {mode === 'signup' && <Text style={s.authFormCopy}>One account works for buying and selling. Use Google, or fill in your details below. To sell, you will also add your business details and documents after this.</Text>}
+                {mode === 'signup' && workspaceIntent !== 'auto' && <Pressable accessibilityRole="button" disabled={busy || googleBusy || !googleReady} onPress={onGoogle} style={s.gmailButton}><Text style={s.gmailButtonText}>{googleBusy ? (busy ? 'Signing you in...' : 'Opening Google…') : 'Sign in with Google'}</Text></Pressable>}
                 {mode === "signup" && !!noticeText && <Text style={s.authFormCopy}>{noticeText}</Text>}
-                {mode === "signup" && <><Text style={s.authFormCopy}>{workspaceIntent === "provider" ? "Your country" : "Delivery country and checkout currency"}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>{buyerMarkets.map(market => <Pressable key={market.country_code} onPress={() => onCountryChange(market.country_code)} style={[s.secondaryButton, { marginRight: 8, borderColor: theme.color(countryCode === market.country_code ? COLORS.primary : "#D0D5DD", "borderColor") }]}><Text style={s.secondaryButtonText}>{market.country_code} · {market.currency_code}</Text></Pressable>)}</ScrollView></>}
+                {mode === "signup" && <><Text style={s.authFormCopy}>{workspaceIntent === "provider" ? "Your country" : "Country where you want delivery"}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>{buyerMarkets.map(market => <Pressable key={market.country_code} onPress={() => onCountryChange(market.country_code)} style={[s.secondaryButton, { marginRight: 8, borderColor: theme.color(countryCode === market.country_code ? COLORS.primary : "#D0D5DD", "borderColor") }]}><Text style={s.secondaryButtonText}>{market.country_code} · {market.currency_code}</Text></Pressable>)}</ScrollView></>}
                 {mode !== "signin" && <TextInput value={fullName} onChangeText={setFullName} onFocus={event => revealAuthForm(event.nativeEvent.target)} placeholder="Full name" autoCapitalize="words" style={s.input} />}
                 <TextInput editable={!busy && !googleBusy} value={email} onChangeText={setEmail} onFocus={event => revealAuthForm(event.nativeEvent.target)} placeholder="Email" keyboardType="email-address" autoCapitalize="none" style={s.input} />
                 {mode === "signup" && <TextInput value={phone} onChangeText={setPhone} onFocus={event => revealAuthForm(event.nativeEvent.target)} placeholder="Phone" keyboardType="phone-pad" style={s.input} />}
-                {mode === "signup" && <TextInput accessibilityLabel="Referral code (optional)" placeholder="Referral code (optional)" value={referralCode} onChangeText={onReferralCode} autoCapitalize="characters" maxLength={20} style={s.input}/>}
+                {mode === "signup" && <TextInput accessibilityLabel="Invite code (optional)" placeholder="Invite code (optional)" value={referralCode} onChangeText={onReferralCode} autoCapitalize="characters" maxLength={20} style={s.input}/>}
                 <View style={s.passwordWrap}><TextInput editable={!busy && !googleBusy} value={password} onChangeText={setPassword} onFocus={event => revealAuthForm(event.nativeEvent.target)} placeholder="Password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!showPassword} style={s.passwordInput} /><Pressable accessibilityRole="button" accessibilityLabel={showPassword?'Hide password':'Show password'} style={s.passwordToggle} onPress={() => setShowPassword(v => !v)}><Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={theme.color("#30423D")} /></Pressable></View>
-                {mode==='signup'&&<Text style={s.authFormCopy}>At least 8 characters, with uppercase, lowercase and a special character such as !@#$.</Text>}
+                {mode==='signup'&&<Text style={s.authFormCopy}>8 letters or more, with one BIG letter, one small letter and one sign like ! @ # or $.</Text>}
                 {mode === 'signin' && !!loginNotice && <Text accessibilityLiveRegion="polite" style={s.authFormCopy}>{loginNotice}</Text>}
                 <Pressable style={[s.primaryButton, busy && s.disabled]} disabled={busy || googleBusy} onPress={submit}><Text style={s.primaryButtonText}>{busy ? "Please wait..." : mode === "signin" ? "Sign In" : "Continue"}</Text></Pressable>
                 {mode === 'signin' && busy && !!loginNotice && <Pressable accessibilityRole="button" accessibilityLabel="Cancel sign-in" onPress={onCancelLogin} style={s.textButton}><Text style={s.textButtonText}>Cancel sign-in</Text></Pressable>}
                 {mode === "signin" && <Pressable style={s.textButton} disabled={busy || googleBusy} onPress={() => onForgotPassword(email)}><Text style={s.textButtonText}>Forgot password?</Text></Pressable>}
-                {mode === "signin" && <Pressable style={s.textButton} disabled={busy || googleBusy} onPress={() => onResend(email)}><Text style={s.textButtonText}>Resend verification email</Text></Pressable>}
+                {mode === "signin" && <Pressable style={s.textButton} disabled={busy || googleBusy} onPress={() => onResend(email)}><Text style={s.textButtonText}>Send the confirmation email again</Text></Pressable>}
                 </>}
                 <Pressable disabled={(busy || googleBusy) && !loginNotice} style={s.textButton} onPress={() => onModeChange("welcome")}><Text style={s.textButtonText}>Back</Text></Pressable>
               </View>
@@ -237,7 +237,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
   const styles = useThemedStyles(baseStyles);
   const [sellerChat,setSellerChat]=useState(false);
   const contactAccess=useBusinessContact(token,initialProduct.provider_id||initialProduct.provider_identity?.id);
-  const contactLabel=contactAccess.checking?'Checking access...':contactAccess.error?'Retry messaging access':contactAccess.own?(contactAccess.canManage&&onManageListing?'Manage listing':'Your business listing'):'Message seller';
+  const contactLabel=contactAccess.checking?'Please wait...':contactAccess.error?'Try again':contactAccess.own?(contactAccess.canManage&&onManageListing?'Manage my item':'This is your item'):'Message seller';
   const contactDisabled=contactAccess.checking || contactAccess.own&&(!contactAccess.canManage||!onManageListing);
   const contactSeller=()=>{
    if(contactAccess.checking)return;
@@ -323,7 +323,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
     const response = await fetchWithTimeout(force ? freshCatalogURL(url) : url, { headers: force ? { "Cache-Control": "no-cache" } : undefined });
     if (request !== snapshotRequest.current) return;
     if (response.status === 404) { onClose(); return; }
-    if (!response.ok) throw new Error("Product details are temporarily unavailable");
+    if (!response.ok) throw new Error("This product did not load");
     const data = await response.json();
     if (request !== snapshotRequest.current || !data.product) return;
     const mapped = mapProduct(data.product);
@@ -347,7 +347,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       const rr = await fetchWithTimeout(`${API_URL}/api/v1/products/${initialProduct.id}/reviews?limit=25&fresh=${Date.now()}`, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Cache-Control": "no-cache" }
       });
-      if (!rr.ok) throw new Error("Reviews are temporarily unavailable");
+      if (!rr.ok) throw new Error("The reviews did not load");
       if (rr.ok) {
         const d = await rr.json();
         if (request !== reviewRequest.current) return;
@@ -358,7 +358,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       }
     })().catch(error => {
       if (request !== reviewRequest.current) return;
-      setReviewError(error instanceof Error && !/^(aborted|aborterror)$/i.test(error.message) ? error.message : "Reviews could not load. Check your connection and try again.");
+      setReviewError(error instanceof Error && !/^(aborted|aborterror)$/i.test(error.message) ? error.message : "The reviews did not load. Check your internet and try again.");
     }).finally(() => { if (request === reviewRequest.current) setLoading(false); });
     const myReviewTask = (async () => {
       if (token) {
@@ -387,7 +387,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       const params = new URLSearchParams({ limit: "25", cursor: reviewCursor });
       params.set("fresh", String(Date.now()));
       const response = await fetchWithTimeout(`${API_URL}/api/v1/products/${initialProduct.id}/reviews?${params.toString()}`, { headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Cache-Control": "no-cache" } });
-      if (!response.ok) throw new Error("Could not load more reviews");
+      if (!response.ok) throw new Error("We could not load more reviews");
       const data = await response.json();
       if (request !== reviewRequest.current) return;
       const incoming: Review[] = data.reviews ?? [];
@@ -414,7 +414,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       const asset = res.assets[0];
       const url = await uploadReviewImage(token, asset.uri, asset.mimeType || "image/jpeg", asset.fileName || "review.jpg");
       setReviewImages(items => [...items, url]);
-    } catch (e) { Alert.alert("Upload failed", e instanceof Error ? e.message : ""); } finally { setReviewBusy(false); }
+    } catch (e) { Alert.alert("The photo did not upload", e instanceof Error ? e.message : ""); } finally { setReviewBusy(false); }
   }
 
   async function saveReview() {
@@ -438,8 +438,8 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       setCanReview(true);
       setHasExistingReview(true);
       Alert.alert(
-        wasUpdating ? "Review updated" : "Review published",
-        d.review_reward_claimed ? "Thanks! You earned 10 XP. Use it against Atlantic Express service fees on eligible NGN product orders; seller prices, delivery and gateway charges remain payable." : wasUpdating ? "Your changes are now live." : "Your verified review is now live."
+        wasUpdating ? "Review changed" : "Review posted",
+        d.review_reward_claimed ? "Thank you! Your reward has been added to your XP. You can withdraw cash from 1,000 XP." : wasUpdating ? "People can now see your changes." : "People can now see your review."
       );
     } catch (e) { if (request === reviewRequest.current) Alert.alert("Review confirmation", e instanceof Error ? e.message : ""); } finally { reviewSaving.current = false; if (request === reviewRequest.current) setReviewBusy(false); }
   }
@@ -468,14 +468,14 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
         <View style={styles.detailHeader}>
           <Pressable style={styles.detailBackButton} accessibilityLabel="Back to products" onPress={onClose}><Ionicons name="chevron-back" size={23} color={theme.color("#191919")} /></Pressable>
           <View style={styles.sectionTabs}>
-            {(["overview", "reviews", "recommended"] as const).map(section=><Pressable key={section} accessibilityRole="tab" accessibilityState={{selected:activeSection===section}} style={styles.sectionTab} onPress={()=>scrollToSection(section)}><Text maxFontSizeMultiplier={1.2} style={[styles.sectionTabText,activeSection===section && styles.sectionTabActive]}>{section === "overview" ? "Overview" : section === "reviews" ? "Reviews" : "Similar Listings"}</Text>{activeSection===section && <View style={styles.sectionUnderline}/>}</Pressable>)}
+            {(["overview", "reviews", "recommended"] as const).map(section=><Pressable key={section} accessibilityRole="tab" accessibilityState={{selected:activeSection===section}} style={styles.sectionTab} onPress={()=>scrollToSection(section)}><Text maxFontSizeMultiplier={1.2} style={[styles.sectionTabText,activeSection===section && styles.sectionTabActive]}>{section === "overview" ? "Overview" : section === "reviews" ? "Reviews" : "Similar items"}</Text>{activeSection===section && <View style={styles.sectionUnderline}/>}</Pressable>)}
           </View>
           <Pressable style={styles.detailBackButton} accessibilityLabel="Share product" onPress={()=>void Share.share({message:`${product.title} — ${money(product.price,product.currency)}. Find it in Atlantic Express: https://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={21} color={theme.color("#191919")} /></Pressable>
         </View>
         <ScrollView ref={detailScrollRef} scrollEventThrottle={100} onScrollBeginDrag={()=>{sectionJump.current=false;}} onScroll={event=>{if(sectionJump.current)return;const y=event.nativeEvent.contentOffset.y+48-sectionOffsets.current.overview;const section=y>=sectionOffsets.current.recommended && sectionOffsets.current.recommended>0 ? "recommended" : y>=sectionOffsets.current.reviews && sectionOffsets.current.reviews>0 ? "reviews" : "overview";setActiveSection(section);}} contentContainerStyle={[styles.detailScroll, { paddingBottom: keyboardVisible ? 180 : actionBarHeight + 24 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void loadDetail(true); }} tintColor="#FF4747" />}>
           <ListingMediaGallery images={images} videos={product.video_urls} active={!sellerChat&&!galleryOpen} width={windowWidth} onImage={index=>{setGalleryIndex(index);setGalleryPhotos(null);setGalleryOpen(true);}}/>
           <View style={styles.detailBody} onLayout={event => { sectionOffsets.current.overview = event.nativeEvent.layout.y; }}>
-            <Text style={styles.productHub}>{isLocalMerchantProduct ? "Available locally from seller" : isCrossBorderMerchantProduct ? "International seller" : "Seller fulfilment unavailable"}</Text>
+            <Text style={styles.productHub}>{isLocalMerchantProduct ? "The seller is in your country" : isCrossBorderMerchantProduct ? "The seller is in another country" : "The seller cannot deliver this now"}</Text>
             <Text style={styles.detailTitle}>{product.title}</Text>
               <ProviderProfileHeader identity={product.provider_identity} animate/>
             <View style={styles.productSocialRow}><Text style={styles.productSocialText}>{Number(product.sold_count || 0).toLocaleString()} sold</Text><Pressable accessibilityLabel="Read customer reviews" onPress={()=>scrollToSection("reviews")} style={styles.productRating}><Text style={styles.productSocialText}>{product.review_count>0 ? product.average_rating.toFixed(1) : "New"}</Text><ReviewStars rating={product.average_rating} size={13}/><Text style={styles.productSocialText}>({product.review_count})</Text></Pressable></View>
@@ -483,24 +483,24 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
               <Text style={styles.detailPrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{priceMoney(product.price, product.currency)}</Text>
               {!!product.compare_at_price && product.compare_at_price > (product.price) && <CrossedPrice style={styles.detailComparePrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{priceMoney(product.compare_at_price, product.currency)}</CrossedPrice>}
             </View>
-            {!!product.delivery_fee && <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Price breakdown</Text><Text style={styles.detailMetaValue}>{money((product.price) - product.delivery_fee, product.currency)} product + {money(product.delivery_fee, product.currency)} delivery</Text></View>}
-            <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Ships from</Text><Text style={styles.detailMetaValue}>{originLabel}</Text></View>
-            {deliveryAreaLabel ? <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Delivers to</Text><Text style={styles.detailMetaValue}>{deliveryAreaLabel}</Text></View> : null}
+            {!!product.delivery_fee && <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>How the price is made up</Text><Text style={styles.detailMetaValue}>{money((product.price) - product.delivery_fee, product.currency)} product + {money(product.delivery_fee, product.currency)} delivery</Text></View>}
+            <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Comes from</Text><Text style={styles.detailMetaValue}>{originLabel}</Text></View>
+            {deliveryAreaLabel ? <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Can be sent to</Text><Text style={styles.detailMetaValue}>{deliveryAreaLabel}</Text></View> : null}
             <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Stock</Text><Text style={styles.detailMetaValue}>{outOfStock ? "Out" : `${product.inventory_count} units`}</Text></View>
 
 
             {!!product.inventory_location && (
-              <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Dispatch location</Text><Text style={styles.detailMetaValue}>{product.inventory_location}</Text></View>
+              <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Sent from</Text><Text style={styles.detailMetaValue}>{product.inventory_location}</Text></View>
             )}
             {!!product.delivery_max_days && (
-              <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>Delivery estimate</Text><Text style={styles.detailMetaValue}>{product.delivery_min_days || 0}-{product.delivery_max_days} days after processing</Text></View>
+              <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>How long it takes</Text><Text style={styles.detailMetaValue}>{product.delivery_min_days || 0}-{product.delivery_max_days} days after the seller gets it ready</Text></View>
             )}
             <View style={styles.detailDescriptionBlock}>
               <Text style={styles.detailSectionTitle}>How to buy</Text>
-              {allowsCheckout && <Text style={styles.detailDescription}>Pay securely through Flutterwave. Choose card or bank transfer at checkout where available. Your payment is confirmed first; the seller&apos;s bank payout usually takes one business day for local payments or five business days for international payments, and can take longer. This payout timing is separate from delivery.</Text>}
+              {allowsCheckout && <Text style={styles.detailDescription}>Pay by card or bank transfer through Flutterwave. We confirm your payment first. The seller usually gets the money in one working day (five for payments from abroad), sometimes longer. This is different from how long delivery takes.</Text>}
               {!!contactAccess.error&&<Pressable onPress={contactAccess.retry}><Text accessibilityRole="alert" style={{color:'#C62828'}}>{contactAccess.error}</Text></Pressable>}
-              {contactAccess.own&&<Text style={styles.detailDescription}>Your business listing. You cannot message your own business.</Text>}
-              {allowsContact && <><Text style={styles.detailDescription}>Message the seller to agree payment and delivery. Atlantic Express does not collect product payments. Payments and delivery are agreed directly with the seller.</Text><Pressable accessibilityRole="button" disabled={contactDisabled} style={[styles.photoExpand,contactDisabled&&styles.disabled]} onPress={contactSeller}><Text style={styles.secondaryButtonText}>{contactLabel}</Text></Pressable></>}
+              {contactAccess.own&&<Text style={styles.detailDescription}>This is your own item, so you cannot message yourself.</Text>}
+              {allowsContact && <><Text style={styles.detailDescription}>Message the seller to agree on payment and delivery. You pay the seller, not Atlantic Express.</Text><Pressable accessibilityRole="button" disabled={contactDisabled} style={[styles.photoExpand,contactDisabled&&styles.disabled]} onPress={contactSeller}><Text style={styles.secondaryButtonText}>{contactLabel}</Text></Pressable></>}
             </View>
             <View style={styles.detailDescriptionBlock} onLayout={event => { sectionOffsets.current.reviews = event.nativeEvent.layout.y; }}>
               <Text style={styles.detailSectionTitle}>Reviews</Text>
@@ -509,38 +509,38 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
                 <ReviewStars rating={summary.average_rating} size={18}/>
                 <Text style={styles.reviewSummaryText}>({summary.count.toLocaleString()})</Text>
               </View>
-              {summary.count>0 && <View style={styles.verifiedBanner}><Ionicons name="shield-checkmark" size={17} color={theme.color("#12805F")}/><Text style={styles.verifiedBannerText}>Reviews from verified purchases</Text></View>}
+              {summary.count>0 && <View style={styles.verifiedBanner}><Ionicons name="shield-checkmark" size={17} color={theme.color("#12805F")}/><Text style={styles.verifiedBannerText}>Reviews from people who bought it</Text></View>}
               {loading ? <ActivityIndicator color={theme.color("#FF4747")} style={{marginTop:12}}/> : reviews.map(r=><View key={r.id} style={styles.reviewCard}>
                 <View style={styles.reviewCardHead}><View style={styles.reviewAvatar}><Text style={styles.reviewAvatarText}>{(r.author || "Buyer").trim().charAt(0).toUpperCase()}</Text></View><Text style={styles.reviewAuthor}>{r.is_mine ? "Your review" : r.author}</Text><Text style={styles.reviewDate}>{new Date(r.created_at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</Text></View>
-                <View style={styles.reviewRatingLine}><ReviewStars rating={r.rating} size={15}/><Text style={styles.verifiedText}>Verified purchase</Text></View>
+                <View style={styles.reviewRatingLine}><ReviewStars rating={r.rating} size={15}/><Text style={styles.verifiedText}>Bought it here</Text></View>
                 {!!r.review_text && <Text style={styles.reviewText}>{r.review_text}</Text>}
                 {!!r.media_urls?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.reviewMediaRow}>{r.media_urls.map((uri,index)=><Pressable key={`${r.id}-${index}`} accessibilityLabel={`View review photo ${index+1}`} onPress={()=>{setGalleryPhotos(r.media_urls);setGalleryIndex(index);setGalleryOpen(true);}}><ResilientImage uri={uri} style={styles.reviewMedia} resizeMode="cover"/></Pressable>)}</ScrollView>}
                 <Pressable accessibilityLabel="Share this review" style={styles.reviewShare} onPress={()=>void Share.share({message:`${r.author} rated ${product.title} ${r.rating}/5 on Atlantic Express. ${r.review_text}\nhttps://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={15} color={theme.color("#595959")}/><Text style={styles.reviewShareText}>Share</Text></Pressable>
               </View>)}
-              {!loading && !reviewError && reviews.length===0 && <Text style={styles.reviewText}>No reviews yet. Verified buyers can share their experience after delivery.</Text>}
+              {!loading && !reviewError && reviews.length===0 && <Text style={styles.reviewText}>No reviews yet. People who buy it can write a review after they get it.</Text>}
               {!loading && !!reviewError && <Text style={styles.reviewError}>{reviewError}</Text>}
-              {reviewHasMore && <Pressable style={[styles.reviewMoreButton, reviewLoadingMore && styles.disabled]} disabled={reviewLoadingMore} onPress={loadMoreReviews}><Text style={styles.secondaryButtonText}>{reviewLoadingMore ? "Loading..." : "Load more reviews"}</Text></Pressable>}
+              {reviewHasMore && <Pressable style={[styles.reviewMoreButton, reviewLoadingMore && styles.disabled]} disabled={reviewLoadingMore} onPress={loadMoreReviews}><Text style={styles.secondaryButtonText}>{reviewLoadingMore ? "Loading..." : "Show more reviews"}</Text></Pressable>}
             </View>
             {canReview && (
               <View style={styles.reviewForm}>
-                <Text style={styles.detailSectionTitle}>{hasExistingReview ? "Update your review" : "Your review"}</Text>
-                <Text style={styles.muted}>{hasExistingReview ? "Revise your rating, comment, or photos whenever your experience changes." : "Earn 1 XP for your first verified review after delivery. Request a cash withdrawal from 1,000 XP."}</Text>
+                <Text style={styles.detailSectionTitle}>{hasExistingReview ? "Change your review" : "Your review"}</Text>
+                <Text style={styles.muted}>{hasExistingReview ? "You can change your stars, words or photos any time." : "Your first review after delivery gives you 1 XP. You can withdraw cash from 1,000 XP."}</Text>
                 <View style={styles.starRow}><ReviewStars rating={reviewRating} size={32} disabled={reviewBusy} onChange={setReviewRating} /></View>
-                <TextInput ref={reviewInputRef} editable={!reviewBusy} style={styles.reviewInput} value={reviewText} onChangeText={setReviewText} onFocus={revealReviewEditor} placeholder="Share your experience" multiline textAlignVertical="top" />
-                <View style={styles.reviewActionRow}><Pressable style={[styles.reviewSecondaryButton, reviewBusy && styles.disabled]} onPress={pickReviewImage} disabled={reviewBusy}><Text style={styles.secondaryButtonText}>Add photo</Text></Pressable><Pressable style={[styles.detailCartButton, reviewBusy && styles.disabled]} onPress={saveReview} disabled={reviewBusy}><Text style={styles.primaryButtonText}>{reviewBusy ? "Saving..." : hasExistingReview ? "Update review" : "Post review"}</Text></Pressable></View>
+                <TextInput ref={reviewInputRef} editable={!reviewBusy} style={styles.reviewInput} value={reviewText} onChangeText={setReviewText} onFocus={revealReviewEditor} placeholder="Tell people what you think" multiline textAlignVertical="top" />
+                <View style={styles.reviewActionRow}><Pressable style={[styles.reviewSecondaryButton, reviewBusy && styles.disabled]} onPress={pickReviewImage} disabled={reviewBusy}><Text style={styles.secondaryButtonText}>Add photo</Text></Pressable><Pressable style={[styles.detailCartButton, reviewBusy && styles.disabled]} onPress={saveReview} disabled={reviewBusy}><Text style={styles.primaryButtonText}>{reviewBusy ? "Saving..." : hasExistingReview ? "Save changes" : "Post review"}</Text></Pressable></View>
               </View>
             )}
             <View style={styles.productDetailsSection}>
               <Text style={styles.detailSectionTitle}>Product details</Text>
               {!!product.category_path?.length && <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Category</Text><Text style={styles.specValue}>{product.category_path.join(" / ")}</Text></View>}
-              <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Product code</Text><Text style={styles.specValue}>{product.sku}</Text></View>
+              <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Item number</Text><Text style={styles.specValue}>{product.sku}</Text></View>
               {!!product.description && <Text style={styles.detailDescription}>{product.description}</Text>}
             </View>
             <View style={styles.productPhotoStack}>
               {(showAllPhotos ? images : images.slice(0,3)).map((uri,index)=><Pressable key={`description-${product.id}-${index}`} accessibilityLabel={`View product photo ${index+1}`} onPress={()=>{setGalleryPhotos(null);setGalleryIndex(index);setGalleryOpen(true);}}><ProductPhoto uri={uri}/></Pressable>)}
               {images.length>3 && <Pressable style={styles.photoExpand} onPress={()=>setShowAllPhotos(value=>!value)}><Text style={styles.sectionTabText}>{showAllPhotos ? "Show fewer photos" : `See all ${images.length} photos`}</Text><Ionicons name={showAllPhotos ? "chevron-up" : "chevron-down"} size={16}/></Pressable>}
             </View>
-            <View style={styles.recommendationSection} onLayout={event => { sectionOffsets.current.recommended = event.nativeEvent.layout.y; }}><DiscoverySections owner={token} country={destination.country_code} state={destination.state} city={destination.city} sourceKind="product" sourceID={product.id} topics={product.category_path} active={!sellerChat&&!galleryOpen} onOpen={card=>{void openDiscovery(card,{country:destination.country_code,state:destination.state,city:destination.city},onSelectProduct,id=>onOpenService?.(id)).catch(error=>Alert.alert('Listing unavailable',error.message));}}/></View>
+            <View style={styles.recommendationSection} onLayout={event => { sectionOffsets.current.recommended = event.nativeEvent.layout.y; }}><DiscoverySections owner={token} country={destination.country_code} state={destination.state} city={destination.city} sourceKind="product" sourceID={product.id} topics={product.category_path} active={!sellerChat&&!galleryOpen} onOpen={card=>{void openDiscovery(card,{country:destination.country_code,state:destination.state,city:destination.city},onSelectProduct,id=>onOpenService?.(id)).catch(error=>Alert.alert('Not available now',error.message));}}/></View>
           </View>
         </ScrollView>
         {!keyboardVisible && <View onLayout={event => setActionBarHeight(event.nativeEvent.layout.height)} style={[styles.detailActions, { paddingBottom: bottomInset + 12 }]}>
@@ -550,13 +550,13 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             <Pressable style={[styles.quantityButton, (outOfStock || atMax) && styles.disabled]} onPress={() => onAdd(product)} disabled={outOfStock || atMax}><Ionicons name="add" size={20} color={theme.color("#101817")} /></Pressable>
           </View>}
           {allowsCheckout && product.payment_mode==="both" && <Pressable accessibilityLabel="Message seller" onPress={contactSeller} style={{minHeight:44,minWidth:44,alignItems:"center",justifyContent:"center"}}><Ionicons name="chatbubble-outline" size={24} color={theme.color("#191919")}/></Pressable>}
-          <Pressable style={[styles.detailCartButton,allowsCheckout && outOfStock && styles.disabled]} onPress={()=>{if(!allowsCheckout){contactSeller();return;}if(outOfStock)return;if(cartQuantity===0)onAdd(product);else onClose();}} disabled={allowsCheckout ? outOfStock : contactDisabled}><Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Out of stock" : cartQuantity>0 ? "Added · Keep shopping" : "Add to cart"}</Text></Pressable>
+          <Pressable style={[styles.detailCartButton,allowsCheckout && outOfStock && styles.disabled]} onPress={()=>{if(!allowsCheckout){contactSeller();return;}if(outOfStock)return;if(cartQuantity===0)onAdd(product);else onClose();}} disabled={allowsCheckout ? outOfStock : contactDisabled}><Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Sold out" : cartQuantity>0 ? "Added · Keep shopping" : "Add to cart"}</Text></Pressable>
         </View>}
       </KeyboardFrame>
       <Modal visible={galleryOpen} animationType="fade" transparent={false} statusBarTranslucent onRequestClose={() => setGalleryOpen(false)}>
         <View style={[styles.galleryModal, { paddingTop: insets.top, paddingBottom: bottomInset }]}>
           <View style={styles.galleryModalHeader}>
-            <Pressable style={styles.galleryClose} onPress={() => setGalleryOpen(false)} accessibilityLabel="Close image gallery"><Ionicons name="close" size={26} color={theme.color("#FFFFFF")} /></Pressable>
+            <Pressable style={styles.galleryClose} onPress={() => setGalleryOpen(false)} accessibilityLabel="Close photos"><Ionicons name="close" size={26} color={theme.color("#FFFFFF")} /></Pressable>
             <Text style={styles.galleryModalCount}>{galleryIndex + 1}/{(galleryPhotos || images).length}</Text>
             <View style={styles.galleryHeaderSpacer} />
           </View>
@@ -570,7 +570,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             {(galleryPhotos || images).map((uri, index) => <ResilientImage key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} resizeMode="contain" />)}
           </ScrollView>
           <Pressable style={styles.galleryAddButton} onPress={() => { setGalleryOpen(false); if(!allowsCheckout){contactSeller();return;} if (cartQuantity === 0 && !outOfStock) onAdd(product); }} disabled={allowsCheckout ? outOfStock : contactDisabled}>
-            <Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Out of stock" : cartQuantity > 0 ? "Already in cart" : "Add to cart"}</Text>
+            <Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Sold out" : cartQuantity > 0 ? "Already in cart" : "Add to cart"}</Text>
           </Pressable>
         </View>
       </Modal>

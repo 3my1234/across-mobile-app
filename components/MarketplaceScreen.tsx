@@ -173,7 +173,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const contactAccess=useBusinessContact(token,active ? selected?.provider_id||selected?.provider_identity?.id : undefined);
  const initialListingHandled=useRef(''),initialConversationHandled=useRef('');
  const discoveryListingRead=useRef(0),discoveryVisible=useRef(discoveryActive);discoveryVisible.current=discoveryActive;
- async function openDiscoveryService(id:string){const request=++discoveryListingRead.current,actor=token;try{const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(id)}`);if(request!==discoveryListingRead.current||chatActor.current!==actor||!discoveryVisible.current)return;if(!response.ok||body.id!==id)throw Error('Service unavailable');await openListing(body);}catch{if(request===discoveryListingRead.current&&chatActor.current===actor)Alert.alert('Service unavailable','Refresh and choose another listing.');}}
+ async function openDiscoveryService(id:string){const request=++discoveryListingRead.current,actor=token;try{const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(id)}`);if(request!==discoveryListingRead.current||chatActor.current!==actor||!discoveryVisible.current)return;if(!response.ok||body.id!==id)throw Error('This service is not available');await openListing(body);}catch{if(request===discoveryListingRead.current&&chatActor.current===actor)Alert.alert('This service is not available','Refresh and choose another one.');}}
  useEffect(()=>{if(!active)return;if(initialListingId && initialListingId!==initialListingHandled.current){initialListingHandled.current=initialListingId;void openDiscoveryService(initialListingId);}if(!initialListingId)initialListingHandled.current='';return()=>{discoveryListingRead.current++;};},[active,initialListingId,token]);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [type, setType] = useState("");
@@ -221,10 +221,10 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
     if (!permission.granted) {
       const permanentlyDenied = !permission.canAskAgain;
       Alert.alert(
-        "Location permission required",
+        "Please allow location",
         permanentlyDenied
-          ? "Enable location permission in your phone settings to find verified services near you."
-          : "Allow location while using Atlantic Express to find verified services near you.",
+          ? "Open your phone settings and allow location, so we can find services near you."
+          : "Allow location so we can find services near you.",
         permanentlyDenied
           ? [{ text: "Not now", style: "cancel" }, { text: "Open settings", onPress: () => void Linking.openSettings() }]
           : [{ text: "OK" }]
@@ -238,14 +238,14 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         await Location.enableNetworkProviderAsync();
       } catch {
         Alert.alert(
-          "Turn on phone location",
-          "Location services are off. Turn them on, then select Find services near me again.",
+          "Turn on location",
+          "Location is off on your phone. Turn it on, then tap Find services near me again.",
           [{ text: "OK" }]
         );
         return null;
       }
     } else if (!servicesEnabled) {
-      Alert.alert("Turn on phone location", "Location services are off. Turn them on, then try again.");
+      Alert.alert("Turn on location", "Location is off on your phone. Turn it on and try again.");
       return null;
     }
 
@@ -254,7 +254,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
     }
     const accuracy = position.coords.accuracy ?? undefined;
-    if (accuracy == null || accuracy > 10000) throw new Error("Your phone could not get a reliable location. Move outdoors or near a window, disable any VPN, and retry.");
+    if (accuracy == null || accuracy > 10000) throw new Error("Your phone could not find where you are. Go outside or near a window, turn off any VPN, and try again.");
     let label = "";
     try {
       const places = await Location.reverseGeocodeAsync({ latitude: position.coords.latitude, longitude: position.coords.longitude });
@@ -282,8 +282,8 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       const response = await fetchWithTimeout(freshCatalogURL(`${API_URL}/api/v1/marketplace/${endpoint}?${query.toString()}`), { headers: { "Cache-Control": "no-cache" } });
       const body = await response.json().catch(() => ({}));
       if (request !== listingRequest.current || listingQueryRef.current !== queryKey) return;
-      if (response.status >= 400 && response.status < 500) { setError(apiMessage(body, "Services are unavailable for this search")); setListingFeed({key:queryKey,status:"error"}); return; }
-      if (!response.ok) throw new Error(apiMessage(body, "Services are temporarily unavailable"));
+      if (response.status >= 400 && response.status < 500) { setError(apiMessage(body, "We could not load services for this search")); setListingFeed({key:queryKey,status:"error"}); return; }
+      if (!response.ok) throw new Error(apiMessage(body, "The services did not load"));
       const incoming: Listing[] = Array.isArray(body.items) ? body.items : [];
       onlineListingsLoaded.current = true;
       setListingFeed({key:queryKey,status:"ready"});
@@ -309,7 +309,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         setCacheNotice(`Offline results saved ${new Date(snapshot.fetchedAt).toLocaleString()}`);
         setError("");
       } else {
-        setError(loadError instanceof Error ? loadError.message : "Services are temporarily unavailable");
+        setError(loadError instanceof Error ? loadError.message : "The services did not load");
         setListingFeed({key:queryKey,status:"error"});
       }
     } finally {
@@ -327,7 +327,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       const position = await readNearbyPosition();
       if (position) setNearby(position);
     } catch (locationError) {
-      Alert.alert("Nearby services", locationError instanceof Error ? locationError.message : "Your location could not be read.");
+      Alert.alert("Nearby services", locationError instanceof Error ? locationError.message : "We could not find where you are.");
     } finally {
       setLoading(false);
     }
@@ -367,14 +367,14 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       if (cursor) query.set("cursor", cursor);
       const response = await fetchWithTimeout(`${API_URL}/api/v1/marketplace/requests?${query.toString()}`, { headers: authHeaders });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(apiMessage(body, "Your requests could not be loaded"));
+      if (!response.ok) throw new Error(apiMessage(body, "Your requests did not load"));
       if (generation !== requestsGeneration.current || actor !== chatActor.current) return;
       const incoming: BuyerRequest[] = Array.isArray(body.items) ? body.items : [];
       setRequests(current => cursor ? [...current, ...incoming.filter(item => !current.some(existing => existing.id === item.id))] : incoming);
       setRequestCursor(String(body.next_cursor || ""));
     } catch (loadError) {
       if (generation !== requestsGeneration.current || actor !== chatActor.current) return;
-      setError(loadError instanceof Error ? loadError.message : "Your requests could not be loaded");
+      setError(loadError instanceof Error ? loadError.message : "Your requests did not load");
     } finally {
       if (generation === requestsGeneration.current && actor === chatActor.current) {
       setLoading(false);
@@ -392,7 +392,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
     setError("");
     try {
       const {response,body} = await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { headers: authHeaders });
-      if (!response.ok) throw new Error(apiMessage(body, "Your messages could not be loaded"));
+      if (!response.ok) throw new Error(apiMessage(body, "Your messages did not load"));
       if (generation !== conversationsGeneration.current || actor !== chatActor.current) return;
       const hadHistory = conversationsRef.current.length > 0;
       setConversations(current => {
@@ -402,7 +402,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       if (cursor || !hadHistory) setConversationListCursor(body.next_cursor || "");
     } catch (loadError) {
       if (generation !== conversationsGeneration.current || actor !== chatActor.current) return;
-      setError(loadError instanceof Error ? loadError.message : "Your messages could not be loaded");
+      setError(loadError instanceof Error ? loadError.message : "Your messages did not load");
     } finally {
       if (conversationsRead.current?.generation === generation) conversationsRead.current = null;
       if (generation === conversationsGeneration.current && actor === chatActor.current) {
@@ -435,7 +435,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       setItems(current => current.filter(item => item.id !== id));
       return;
     }
-    if (!response.ok) throw new Error("Service details are temporarily unavailable");
+    if (!response.ok) throw new Error("This service did not load");
     const updated = await response.json();
     if (request !== detailRequest.current) return;
     setSelected(current => current?.id === id ? updated : current);
@@ -453,12 +453,12 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
     setOpeningChat(true);
     try {
       const { response, body } = await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations?listing_id=${encodeURIComponent(listing.id)}`, {headers:authHeaders});
-      if (!response.ok) throw new Error(apiMessage(body, "Could not open provider chat"));
+      if (!response.ok) throw new Error(apiMessage(body, "The chat did not open"));
       if (chatActor.current !== actor || selectedRef.current?.id !== listing.id) return;
       const existing = (body.items || []).find((item: Conversation)=>item.listing_id === listing.id);
       const conversation: Conversation = existing || {id:"",listing_id:listing.id,listing_title:listing.title,counterpart_name:listing.provider_name,provider_identity:listing.provider_identity,status:"open",last_message:"",last_message_at:"",unread_count:0,subscription_active:listing.contact_available !== false};
       await openConversation(conversation);
-    } catch (messageError) { if(chatActor.current===actor && selectedRef.current?.id===listing.id) Alert.alert("Unable to open messages", messageError instanceof Error ? messageError.message : "Please try again."); }
+    } catch (messageError) { if(chatActor.current===actor && selectedRef.current?.id===listing.id) Alert.alert("The chat did not open", messageError instanceof Error ? messageError.message : "Please try again."); }
     finally { if(chatActor.current===actor){chatOpening.current=false;setOpeningChat(false);} }
   }
 
@@ -471,7 +471,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       const query=new URLSearchParams({limit:"50",mark_read:"false"});if(cursor)query.set("cursor",cursor);
       const {response,body}=await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations/${conversation.id}/messages?${query}`,{headers:{...authHeaders,...(quiet && threadETags.current.has(conversation.id)?{"If-None-Match":threadETags.current.get(conversation.id)!}:{})}});
       if(response.status===304)return;
-      if(!response.ok)throw new Error(apiMessage(body,"Messages could not be loaded"));
+      if(!response.ok)throw new Error(apiMessage(body,"The messages did not load"));
       if(request!==threadRequest.current || actor!==chatActor.current || conversationRef.current?.id!==conversation.id)return;
       const etag=response.headers?.get("ETag");if(etag)threadETags.current.set(conversation.id,etag);
       const incoming: ConversationMessage[]=Array.isArray(body.items)?body.items:[];
@@ -493,7 +493,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         }catch{threadETags.current.delete(conversation.id);}
       }
       setChatError("");
-    } catch(messageError){if(request===threadRequest.current&&actor===chatActor.current)setChatError(messageError instanceof Error?messageError.message:"Messages could not be loaded");}
+    } catch(messageError){if(request===threadRequest.current&&actor===chatActor.current)setChatError(messageError instanceof Error?messageError.message:"The messages did not load");}
     finally{if(request===threadRequest.current){threadInFlight.current=false;setChatLoading(false);}}
   }
 
@@ -513,8 +513,8 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
     try {
       const endpoint=conversation.id?`/marketplace/conversations/${conversation.id}/messages`:`/marketplace/listings/${conversation.listing_id}/conversations`;
       const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1${endpoint}`,{method:"POST",headers:{...authHeaders,"Content-Type":"application/json"},body:JSON.stringify({message:text.trim(),media_keys:mediaKeys,location,client_message_id:clientID})});
-      if(!response.ok)throw new Error(apiMessage(body,"Message could not be sent"));
-      if(!(conversation.id?body.id:body.message_id)||!body.created_at)throw new Error('The server did not confirm your message. Please retry.');
+      if(!response.ok)throw new Error(apiMessage(body,"Message did not send"));
+      if(!(conversation.id?body.id:body.message_id)||!body.created_at)throw new Error('Your message did not send. Please try again.');
       if(actor!==chatActor.current)return;
       if((conversationRef.current?.id || conversationRef.current?.listing_id) !== (conversation.id || conversation.listing_id)){void loadConversations(true);return;}
       const active={...conversation,id:conversation.id || body.id};
@@ -525,7 +525,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         void loadConversationMessages(active,"",true);
       } else await loadConversationMessages(active);
       void loadConversations(true);
-    } catch(messageError){if(actor===chatActor.current)setChatError(messageError instanceof Error?messageError.message:"Message could not be sent");throw messageError;}
+    } catch(messageError){if(actor===chatActor.current)setChatError(messageError instanceof Error?messageError.message:"Message did not send");throw messageError;}
     finally{if(actor===chatActor.current){chatBusy.current=false;setChatSending(false);}}
   }
 
@@ -543,9 +543,9 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         const {response,body}=await fetchHistoryJSON(`${API_URL}/api/v1/marketplace/conversations?conversation_id=${encodeURIComponent(jobConversation||initialConversationId)}&limit=1`,{headers:authHeaders});
         if(cancelled || actor!==chatActor.current)return;
         const conversation=(body.items || []).find((item:Conversation)=>item.id===(jobConversation||initialConversationId));
-        if(!response.ok || !conversation)throw Error("This conversation is unavailable. Refresh your provider chats or contact Support.");
+        if(!response.ok || !conversation)throw Error("This chat did not load. Refresh your chats or contact Support.");
         await openConversation(conversation);
-      }catch(error){if(!cancelled && actor===chatActor.current){setError(error instanceof Error?error.message:"Conversation could not open. Please retry.");setChatLoading(false);}}
+      }catch(error){if(!cancelled && actor===chatActor.current){setError(error instanceof Error?error.message:"The chat did not open. Please try again.");setChatLoading(false);}}
     })();
     return()=>{cancelled=true;threadRequest.current++;};
   },[active,token,initialConversationId,jobConversation]);
@@ -590,18 +590,18 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         body: JSON.stringify({ safety_acknowledged: safetyAcknowledged })
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(apiMessage(body, "Contact unavailable"));
+      if (!response.ok) throw new Error(apiMessage(body, "Contact is not available"));
       setContact(body);
       await writeCachedContact(selected.id, body);
     } catch (contactError) {
-      Alert.alert("Contact unavailable", contactError instanceof Error ? contactError.message : "Please try again.");
+      Alert.alert("Contact is not available", contactError instanceof Error ? contactError.message : "Please try again.");
     }
   }
 
   async function submitRequest() {
     if (!selected) return;
     if (!selected.direct_booking && !safetyAcknowledged) {
-      Alert.alert("Safety acknowledgement required", "Read and accept the safety notice before sending an enquiry.");
+      Alert.alert("Please read the safety notice", "Read the safety notice and switch it on before you send a message.");
       return;
     }
     setLoading(true);
@@ -621,14 +621,14 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         })
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(apiMessage(body, "Request could not be sent"));
+      if (!response.ok) throw new Error(apiMessage(body, "Your request did not send"));
       setRequestMessage("");
       Alert.alert("Request sent", selected.direct_booking
-        ? "The provider will review and confirm your request."
-        : "The provider will respond to your enquiry.");
+        ? "The provider will check it and reply to you."
+        : "The provider will reply to you.");
       void loadRequests();
     } catch (requestError) {
-      Alert.alert("Unable to send", requestError instanceof Error ? requestError.message : "Please try again.");
+      Alert.alert("It did not send", requestError instanceof Error ? requestError.message : "Please try again.");
     } finally {
       setLoading(false);
     }
@@ -645,17 +645,17 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         body: JSON.stringify({ request_id: request.id, rating, review_text: text.trim() })
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(apiMessage(body, "Review could not be saved"));
+      if (!response.ok) throw new Error(apiMessage(body, "Your review did not save"));
       setReviewedRequests(current => ({ ...current, [request.id]: rating }));
       setRequests(current => current.map(item => item.id === request.id ? { ...item, review_rating: rating, review_text: text.trim() } : item));
       setReviewDrafts(current => { const next = { ...current }; delete next[request.id]; return next; });
       void loadListings(true);
       Alert.alert(
         "Thank you",
-        body.xp_awarded ? `Your review helps other customers. You earned ${body.xp_awarded} XP. Use it to reduce only Atlantic Express service fees on eligible NGN product orders; seller prices, delivery and gateway charges remain payable.` : "Your updated review has been saved."
+        body.xp_awarded ? `Your review helps other customers. You earned ${body.xp_awarded} XP. You can withdraw cash from 1,000 XP.` : "Your review has been changed."
       );
     } catch (reviewError) {
-      Alert.alert("Review unavailable", reviewError instanceof Error ? reviewError.message : "Please try again.");
+      Alert.alert("Your review did not save", reviewError instanceof Error ? reviewError.message : "Please try again.");
     } finally {
       reviewSubmitBusy.current = false;
       setSavingReview(null);
@@ -690,7 +690,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
           </View>
           <ListingMediaGallery key={selected.id} images={selected.media_urls||[]} videos={selected.attributes?.video_urls} width={viewportWidth} height={320}/>
           <View style={styles.section}>
-            <Text style={styles.kicker}>{selected.listing_type.replaceAll("_", " ")} · verified provider</Text>
+            <Text style={styles.kicker}>{selected.listing_type.replaceAll("_", " ")} · approved provider</Text>
             <Text style={styles.title}>{selected.title}</Text>
             <ProviderProfileHeader identity={selected.provider_identity} animate/>
             <Text style={styles.price}>{servicePriceLabel(selected)}{selected.price != null && selected.pricing_unit ? ` / ${selected.pricing_unit}` : ""}</Text>
@@ -707,25 +707,25 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             <View style={styles.warning}>
               <Ionicons name="warning" size={22} color={theme.color("#9A5B00")} />
               <View style={styles.grow}>
-                <Text style={styles.warningTitle}>Inspect and verify before you pay</Text>
-                <Text style={styles.warningText}>{selected.safety_warning || "Inspect the property in person and verify the provider's authority to offer it. Do not make advance payments before verification."}</Text>
+                <Text style={styles.warningTitle}>Check before you pay</Text>
+                <Text style={styles.warningText}>{selected.safety_warning || "Go and see the property yourself. Check that this person has the right to rent or sell it. Do not pay before you check."}</Text>
                 <Pressable style={styles.checkRow} onPress={() => setSafetyAcknowledged(value => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: safetyAcknowledged }}>
                   <Ionicons name={safetyAcknowledged ? "checkbox" : "square-outline"} size={23} color={theme.color("#FF4747")} />
-                  <Text style={styles.grow}>I understand this safety notice.</Text>
+                  <Text style={styles.grow}>I have read and understood this.</Text>
                 </Pressable>
               </View>
             </View>
           )}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Chat with this provider</Text>
-            <Text style={styles.meta}>Discuss what you need, availability and payment directly in your chat.</Text>
-            {contactAccess.own&&<Text style={styles.fieldHelp}>Your business listing. You cannot message your own business.</Text>}
+            <Text style={styles.meta}>Talk about what you need, the time and the payment in chat.</Text>
+            {contactAccess.own&&<Text style={styles.fieldHelp}>This is your own service, so you cannot message yourself.</Text>}
             {!!contactAccess.error&&<Text accessibilityRole="alert" style={{color:'#C62828'}}>{contactAccess.error}</Text>}
             <Pressable disabled={openingChat||contactAccess.checking||contactAccess.own&&(!contactAccess.canManage||!onManageListing)} style={[styles.primary, (openingChat||contactAccess.checking||contactAccess.own&&!contactAccess.canManage) && styles.disabled]} onPress={() => void startConversation()}>
-              <Text style={styles.primaryText}>{contactAccess.checking?"Checking access...":contactAccess.error?"Retry messaging access":contactAccess.own?(contactAccess.canManage&&onManageListing?"Manage listing":"Your business listing"):openingChat ? "Opening chat..." : "Message provider"}</Text>
+              <Text style={styles.primaryText}>{contactAccess.checking?"Please wait...":contactAccess.error?"Try again":contactAccess.own?(contactAccess.canManage&&onManageListing?"Manage my service":"This is your service"):openingChat ? "Opening chat..." : "Message provider"}</Text>
             </Pressable>
             <Pressable disabled={requiresSafetyAcknowledgement && !safetyAcknowledged} style={[styles.secondary, requiresSafetyAcknowledgement && !safetyAcknowledged && styles.disabled]} onPress={revealContact}>
-              <Text style={styles.secondaryText}>View verified provider contact</Text>
+              <Text style={styles.secondaryText}>See phone and email</Text>
             </Pressable>
             {contact && (
               <View style={styles.contact}>
@@ -735,14 +735,14 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
               </View>
             )}
           </View>
-          <DiscoverySections owner={token} country={selected.country_code||country} city={selected.city} active={discoveryActive} sourceKind="service" sourceID={selected.id} topics={[selected.category]} onOpen={card=>{void openDiscovery(card,{country:selected.country_code||country,city:selected.city},product=>onOpenProduct?.(product),id=>{void openDiscoveryService(id);}).catch(error=>Alert.alert('Listing unavailable',error.message));}}/>
+          <DiscoverySections owner={token} country={selected.country_code||country} city={selected.city} active={discoveryActive} sourceKind="service" sourceID={selected.id} topics={[selected.category]} onOpen={card=>{void openDiscovery(card,{country:selected.country_code||country,city:selected.city},product=>onOpenProduct?.(product),id=>{void openDiscoveryService(id);}).catch(error=>Alert.alert('Not available now',error.message));}}/>
         </ScrollView>
       </KeyboardFrame>
     );
   }
 
   if(showJobs)return <JobsScreen token={token||''} active={active&&discoveryActive} initialJobId={jobLinkTarget} onClose={()=>{setShowJobs(false);setJobLinkTarget('');}} onConversation={id=>{setShowJobs(false);setJobConversation(id);}}/>;
-  if(showDrivers)return <NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{setShowDrivers(false);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver service is no longer available.');await openListing(await response.json());}catch(error){Alert.alert('Driver unavailable',error instanceof Error?error.message:'Please refresh.');}})();}}/>;
+  if(showDrivers)return <NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{setShowDrivers(false);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver is no longer available.');await openListing(await response.json());}catch(error){Alert.alert('Driver not available',error instanceof Error?error.message:'Please refresh the page.');}})();}}/>;
   return (
     <View style={styles.fill}>
       <View style={styles.modeBar}>
@@ -753,14 +753,14 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       </View>
       {mode === "explore" ? (
         <>
-          <Pressable accessibilityLabel="Find available drivers and couriers nearby" onPress={()=>{if(!token){Alert.alert("Sign in","Sign in to find nearby drivers.");return;}setShowDrivers(true);}} style={{padding:12,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16,marginHorizontal:12,marginTop:8}}><Text style={{fontWeight:"700"}}>🚗 Drivers nearby · Find a ride</Text></Pressable>
+          <Pressable accessibilityLabel="Find drivers and delivery riders near you" onPress={()=>{if(!token){Alert.alert("Sign in","Sign in to find nearby drivers.");return;}setShowDrivers(true);}} style={{padding:12,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16,marginHorizontal:12,marginTop:8}}><Text style={{fontWeight:"700"}}>🚗 Drivers nearby · Find a ride</Text></Pressable>
           <View style={styles.searchTools}>
             <View style={styles.search}><Ionicons name="search" size={18} color={theme.color("#777")} /><TextInput value={search} onChangeText={setSearch} placeholder="Search services" style={styles.searchInput} returnKeyType="search" /></View>
             <Pressable hitSlop={4} accessibilityLabel={nearby ? "Refresh my location" : "Find services near me"} style={[styles.nearbyButton, nearby && styles.nearbyButtonActive]} onPress={() => void refreshNearby()}><Ionicons name={nearby ? "refresh" : "location-outline"} size={16} color={theme.color(nearby ? "#FFFFFF" : "#FF4747")} /><Text maxFontSizeMultiplier={1.2} style={[styles.nearbyText, nearby && styles.nearbyTextActive]}>Near me</Text></Pressable>
           </View>
-          {(nearby || cacheNotice) && <View style={styles.locationStrip}><Text numberOfLines={1} style={styles.locationSummary}>{nearby ? `${nearby.label || "Current location"} · 100 km` : "All locations"}{cacheNotice ? ` · ${cacheNotice}` : ""}</Text>{nearby && <Pressable hitSlop={8} onPress={() => setNearby(null)}><Text style={styles.showAllText}>Show all</Text></Pressable>}</View>}
+          {(nearby || cacheNotice) && <View style={styles.locationStrip}><Text numberOfLines={1} style={styles.locationSummary}>{nearby ? `${nearby.label || "Current location"} · 100 km` : "Everywhere"}{cacheNotice ? ` · ${cacheNotice}` : ""}</Text>{nearby && <Pressable hitSlop={8} onPress={() => setNearby(null)}><Text style={styles.showAllText}>Show all</Text></Pressable>}</View>}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroller} contentContainerStyle={styles.chips}>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: highlyRated }} accessibilityLabel="Filter services rated four stars and above" onPress={() => setHighlyRated(value => !value)} style={[styles.chip, highlyRated && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, highlyRated && styles.chipTextActive]}>4+ stars</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: highlyRated }} accessibilityLabel="Show only 4 stars and above" onPress={() => setHighlyRated(value => !value)} style={[styles.chip, highlyRated && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, highlyRated && styles.chipTextActive]}>4+ stars</Text></Pressable>
             {LISTING_TYPES.map(item => <Pressable key={item.key} onPress={() => setType(item.key)} style={[styles.chip, type === item.key && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, type === item.key && styles.chipTextActive]}>{item.label}</Text></Pressable>)}
           </ScrollView>
           {listingPending && !items.length ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.loader} /> : (
@@ -768,7 +768,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
               style={styles.results}
               data={items}
               keyExtractor={item => item.id}
-              ListHeaderComponent={<><DiscoverySections kind="service" owner={token} country={country} state={destinationState} city={destinationCity} search={search || type} active={active&&discoveryActive&&!selected&&!selectedConversation} onOpen={card=>{void openDiscovery(card,{country,state:destinationState,city:destinationCity},product=>onOpenProduct?.(product),id=>{void openDiscoveryService(id);}).catch(error=>Alert.alert('Listing unavailable',error.message));}}/><View style={styles.listHeading}><Text style={styles.sectionTitle}>{heading}</Text><Text style={styles.meta}>{listingPending ? "Loading services..." : `${items.length} verified listings`}</Text></View></>}
+              ListHeaderComponent={<><DiscoverySections kind="service" owner={token} country={country} state={destinationState} city={destinationCity} search={search || type} active={active&&discoveryActive&&!selected&&!selectedConversation} onOpen={card=>{void openDiscovery(card,{country,state:destinationState,city:destinationCity},product=>onOpenProduct?.(product),id=>{void openDiscoveryService(id);}).catch(error=>Alert.alert('Not available now',error.message));}}/><View style={styles.listHeading}><Text style={styles.sectionTitle}>{heading}</Text><Text style={styles.meta}>{listingPending ? "Loading services..." : `${items.length} services`}</Text></View></>}
               numColumns={2}
               initialNumToRender={2}
               maxToRenderPerBatch={2}
@@ -793,7 +793,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
                   </View>
                 </Pressable>
               )}
-              ListEmptyComponent={<EmptyState icon="business-outline" title={error ? "Could not load services" : "No matching verified listings"} message={error || (nearby ? "No approved services were found within 100 km of the location shown above. Refresh your location or select Show all." : "Try another search or category.")} />}
+              ListEmptyComponent={<EmptyState icon="business-outline" title={error ? "The services did not load" : "Nothing found"} message={error || (nearby ? "We found no services within 100 km of you. Refresh your location or tap Show all." : "Try another word or another type.")} />}
               ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.pageLoader} /> : null}
             />
           )}
@@ -815,16 +815,16 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
               {!!item.message && <Text style={styles.body}>{item.message}</Text>}
               {item.status === "completed" && (
                 <View style={styles.reviewRow}>
-                  <Text style={styles.reviewLabel}>{(reviewedRequests[item.id] || item.review_rating) ? "Your rating" : "Rate this provider - earn 10 XP"}</Text>
+                  <Text style={styles.reviewLabel}>{(reviewedRequests[item.id] || item.review_rating) ? "Your rating" : "Rate this provider"}</Text>
                   <ReviewStars rating={reviewDrafts[item.id]?.rating || reviewedRequests[item.id] || item.review_rating || 0} size={28} disabled={!!savingReview} onChange={rating => setReviewDrafts(current => ({ ...current, [item.id]: { ...current[item.id], rating } }))} />
-                  <Text style={styles.meta}>1 XP for your first verified review. Request a cash withdrawal from 1,000 XP.</Text>
-                  <TextInput accessibilityLabel="Your service review" editable={!savingReview} multiline maxLength={1000} placeholder="Tell other customers about your experience (optional)" value={reviewDrafts[item.id]?.text ?? item.review_text ?? ""} onChangeText={text => setReviewDrafts(current => ({ ...current, [item.id]: { ...current[item.id], text } }))} style={[styles.input, styles.textarea]} />
-                  <Pressable disabled={!!savingReview || !(reviewDrafts[item.id]?.rating || reviewedRequests[item.id] || item.review_rating)} style={[styles.primary, (!!savingReview || !(reviewDrafts[item.id]?.rating || reviewedRequests[item.id] || item.review_rating)) && styles.disabled]} onPress={() => void submitReview(item, reviewDrafts[item.id]?.rating || reviewedRequests[item.id] || item.review_rating || 0, reviewDrafts[item.id]?.text ?? item.review_text ?? "")}><Text style={styles.primaryText}>{savingReview === item.id ? "Saving review…" : item.review_rating ? "Update review" : "Submit review"}</Text></Pressable>
+                  <Text style={styles.meta}>Your first review gives you 1 XP. You can withdraw cash from 1,000 XP.</Text>
+                  <TextInput accessibilityLabel="Your service review" editable={!savingReview} multiline maxLength={1000} placeholder="Tell other people how it was (optional)" value={reviewDrafts[item.id]?.text ?? item.review_text ?? ""} onChangeText={text => setReviewDrafts(current => ({ ...current, [item.id]: { ...current[item.id], text } }))} style={[styles.input, styles.textarea]} />
+                  <Pressable disabled={!!savingReview || !(reviewDrafts[item.id]?.rating || reviewedRequests[item.id] || item.review_rating)} style={[styles.primary, (!!savingReview || !(reviewDrafts[item.id]?.rating || reviewedRequests[item.id] || item.review_rating)) && styles.disabled]} onPress={() => void submitReview(item, reviewDrafts[item.id]?.rating || reviewedRequests[item.id] || item.review_rating || 0, reviewDrafts[item.id]?.text ?? item.review_text ?? "")}><Text style={styles.primaryText}>{savingReview === item.id ? "Saving review…" : item.review_rating ? "Save changes" : "Post review"}</Text></Pressable>
                 </View>
               )}
             </View>
           )}
-          ListEmptyComponent={<EmptyState icon="calendar-outline" title="No requests yet" message={error || "Bookings and enquiries you send will appear here."} />}
+          ListEmptyComponent={<EmptyState icon="calendar-outline" title="No requests yet" message={error || "What you ask for will show here."} />}
           ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.pageLoader} /> : null}
         />
       )) : loading && !conversations.length ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.loader} /> : (
@@ -842,11 +842,11 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
               </View>
               <ProviderIdentity identity={item.provider_identity || {name:item.counterpart_name,verified:false}}/><Text style={styles.meta}>{new Date(item.last_message_at).toLocaleString()}</Text>
               <Text style={styles.body} numberOfLines={2}>{item.last_message}</Text>
-              {!item.subscription_active && <Text style={styles.subscriptionPaused}>Provider subscription inactive — messaging paused</Text>}
+              {!item.subscription_active && <Text style={styles.subscriptionPaused}>You cannot message this provider right now</Text>}
             </Pressable>
           )}
-          ListFooterComponent={<View>{!!error && <Pressable disabled={loading || refreshing} onPress={() => void loadConversations(true)} style={styles.secondary}><Text style={styles.secondaryText}>Try again</Text></Pressable>}{!!conversationListCursor && <Pressable disabled={loading || refreshing} onPress={() => void loadConversations(true, conversationListCursor)} style={styles.secondary}><Text style={styles.secondaryText}>Load earlier conversations</Text></Pressable>}</View>}
-          ListEmptyComponent={<EmptyState icon="chatbubbles-outline" title={error ? "Conversations could not be loaded" : "No provider chats yet"} message={error || "Your seller messages, bookings and enquiries appear here. Open a service and tap Message provider to start chatting. For Atlantic Express help, open Support."} />}
+          ListFooterComponent={<View>{!!error && <Pressable disabled={loading || refreshing} onPress={() => void loadConversations(true)} style={styles.secondary}><Text style={styles.secondaryText}>Try again</Text></Pressable>}{!!conversationListCursor && <Pressable disabled={loading || refreshing} onPress={() => void loadConversations(true, conversationListCursor)} style={styles.secondary}><Text style={styles.secondaryText}>Show older chats</Text></Pressable>}</View>}
+          ListEmptyComponent={<EmptyState icon="chatbubbles-outline" title={error ? "Your chats did not load" : "No provider chats yet"} message={error || "Your chats with sellers show here. Open a service and tap Message provider to start. If you need help from us, open Support."} />}
         />
       )}
     </View>

@@ -3,10 +3,10 @@ export async function waitForProviderVideo(initial:VideoState,key:string,read:(p
  let state=initial;
  for(let attempt=0;attempt<maxAttempts;attempt++){
   if(state.url)return state;
-  if(state.status==='failed')throw Error(state.message||'This video could not be processed. Please upload it again.');
-  if(!active())throw Error('Video processing continues. Reopen your provider account to check it.');
+  if(state.status==='failed')throw Error(state.message||'This video did not work. Please upload it again.');
+  if(!active())throw Error('Your video is still being worked on. Open this page again later to check it.');
   await sleep(Math.min(2000+attempt*500,6000));
   state=await read(`/providers/me/videos/status?key=${encodeURIComponent(key)}`);
  }
- throw Error('Your video is still processing. Check its status before uploading it again.');
+ throw Error('Your video is still being worked on. Please check it before you upload it again.');
 }

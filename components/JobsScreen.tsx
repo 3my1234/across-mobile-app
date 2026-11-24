@@ -42,7 +42,7 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
     }
     catch (e) {
         if (live.current && version === epoch.current)
-            setError(e instanceof Error ? e.message : 'Could not load jobs');
+            setError(e instanceof Error ? e.message : 'The jobs did not load');
     }
     finally {
         if (live.current && version === epoch.current)
@@ -60,7 +60,7 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
     }
     catch (e) {
         if (live.current && version === epoch.current)
-            setError(e instanceof Error ? e.message : 'Job unavailable');
+            setError(e instanceof Error ? e.message : 'This job is not available');
     }
     finally {
         if (live.current && version === epoch.current)
@@ -91,7 +91,7 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
     }
     catch (e) {
         if (live.current)
-            setError(e instanceof Error ? e.message : 'Request interrupted. Check status before retrying.');
+            setError(e instanceof Error ? e.message : 'It stopped halfway. Tap "Check my application" before you try again.');
     }
     finally {
         flight.current = false;
@@ -99,27 +99,27 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
             setBusy(false);
     } };
     const button = (label: string, action: () => void, disabled = false, primary = false) => <Pressable accessibilityRole="button" disabled={busy || disabled} onPress={action} style={{ padding: 14, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: primary ? c.accent : c.soft, opacity: (busy || disabled) ? .5 : 1 }}><Text style={{ fontWeight: '700', color: primary ? (c.dark ? '#08251B' : '#FFF') : c.accent, textAlign: 'center' }}>{label}</Text></Pressable>;
-    const input = (label: string, value: string, set: (v: string) => void, multiline = false, maxLength = 160) => <Input accessibilityLabel={label} placeholder={label} value={value} onChangeText={set} editable={!busy&&!(label==='Message to employer'&&application.current)} multiline={multiline} maxLength={maxLength} style={{ padding: 12, minHeight: multiline ? 110 : 46, borderWidth: 1, borderColor: c.line, borderRadius: 12, textAlignVertical: multiline ? 'top' : 'center' }}/>;
+    const input = (label: string, value: string, set: (v: string) => void, multiline = false, maxLength = 160) => <Input accessibilityLabel={label} placeholder={label} value={value} onChangeText={set} editable={!busy&&!(label==='Message to the employer'&&application.current)} multiline={multiline} maxLength={maxLength} style={{ padding: 12, minHeight: multiline ? 110 : 46, borderWidth: 1, borderColor: c.line, borderRadius: 12, textAlignVertical: multiline ? 'top' : 'center' }}/>;
     const confirmed = (receipt: {
         status: string;
         conversation_id?: string;
     }) => { if (receipt.conversation_id && ['received', 'already_received'].includes(receipt.status)) {
-        setNotice('Your application message was received.');
+        setNotice('Your application was sent.');
         setDialog(null);
         onConversation(receipt.conversation_id);
         return true;
     } return false; };
     const recover = async () => { if (!job)
         return; const result = await jobsRequest(token, `/jobs/${job.id}/application`); if (live.current && visible.current && !confirmed(result))
-        setNotice('No application is recorded yet. Your message is retained; you may retry sending it.'); };
+        setNotice('Your application has not been sent yet. Your message is still here. You can send it again.'); };
     const apply = async (copy = false) => {
         if (!job || !jobIsAvailable(job))
-            throw Error('Applications are no longer available. Refresh this job.');
+            throw Error('You can no longer apply. Refresh this job.');
         if (!token)
             throw Error('Sign in to apply.');
         if (job.application_method === 'chat') {
             if (!message.trim())
-                throw Error('Enter your application message.');
+                throw Error('Write your message first.');
             if (application.current?.job !== job.id)
                 application.current = { job: job.id, id: Crypto.randomUUID(),message };
             try {
@@ -128,7 +128,7 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
                     confirmed(receipt);
             }
             catch (e) {
-                setNotice('Delivery is unconfirmed. Use Check application status before retrying.');
+                setNotice('We are not sure if it was sent. Tap "Check my application" before you try again.');
                 throw e;
             }
             return;
@@ -138,20 +138,20 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
             return;
         if (job.application_method === 'external') {
             if (!jobDomain(receipt.application_url) || jobDomain(receipt.application_url) !== jobDomain(job.application_url))
-                throw Error('The application destination changed. Reload the job.');
+                throw Error('The place to apply has changed. Refresh the job.');
             await Linking.openURL(receipt.application_url);
-            setNotice('Website opened. Complete your application there; ATL has not confirmed submission.');
+            setNotice('The website is open. Finish your application there. We cannot confirm it for you.');
         }
         else {
             if (receipt.application_email !== job.application_email)
-                throw Error('The recruitment address changed. Reload the job.');
+                throw Error('The email address has changed. Refresh the job.');
             if (copy) {
                 await Clipboard.setStringAsync(receipt.application_email);
-                setNotice('Email address copied. No application has been sent.');
+                setNotice('Email address copied. You have not applied yet.');
             }
             else {
                 await Linking.openURL(jobMailURL(receipt.application_email, receipt.title));
-                setNotice('Email app opened. Compose and send there; ATL cannot confirm delivery.');
+                setNotice('Your email app is open. Write and send it there. We cannot confirm that it arrived.');
             }
         }
         setDialog(null);
@@ -161,14 +161,14 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
         void load();
     }
     else
-        onClose(); })}<Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800' }}>Jobs</Text>{!!error && <><Text accessibilityRole="alert" style={{ color: c.danger }}>{/aborted|too long|network request failed/i.test(error)?'Could not load the latest job information. Check your connection and try again.':error}</Text>{button('Try again',()=>{if(failedJob.current)void open(failedJob.current,true);else void load();},loading)}</>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{loading && <ActivityIndicator />}
- {job ? <><JobDetails job={job} busy={busy} onApply={() => { setError(''); setDialog('apply'); }} onReport={() => { setReport(''); setDialog('report'); }}/>{button('Refresh job status', () => void open(job.id), loading)}</> : <>{input('Search jobs or employers', search, setSearch)}<View style={{flexDirection:'row',gap:10}}>{button(location||'Location',()=>setFilter(filter==='location'?null:'location'))}{button(jobWorkTypes.find(([v])=>v===work)?.[1]||'Work type',()=>setFilter(filter==='work'?null:'work'))}</View>{filter==='location'&&input('City or state', location, setLocation)}{filter==='work'&&<View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[['', 'All work types'], ...jobWorkTypes].map(([value, label]) => <Pressable key={value} onPress={() => setWork(value)} style={{ padding: 10, borderRadius: 10, borderWidth: 1, borderColor: value === work ? c.accent : c.line }}><Text>{label}</Text></Pressable>)}</View>}{button('Search jobs', () => setQuery({ search: search.trim(), location: location.trim(), work }), loading, true)}{!items.length && !loading && <Text>No active jobs match these filters.</Text>}{items.filter(j => !j.deadline || Date.parse(j.deadline) > now).map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => void open(item.id)} style={{ padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 18, gap: 12,flexDirection:'row',alignItems:'center' }}>{item.image_urls?.[0]?<ResilientImage uri={item.image_urls[0]} resizeMode="cover" style={{width:88,height:100,borderRadius:12}}/>:<View style={{width:88,height:100,borderRadius:12,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'}}><Ionicons name="briefcase-outline" size={32} color={c.accent}/></View>}<View style={{flex:1,gap:5}}><Text style={{ fontSize: 21, fontWeight: '800' }}>{item.title}</Text><Text>{item.provider_name}</Text><Text>{[item.city, item.state].filter(Boolean).join(', ')} · {jobWorkTypes.find(([v]) => v === item.work_type)?.[1]}</Text><Text style={{ fontWeight: '700' }}>{jobPay(item)}</Text><Text>Apply by {item.deadline ? new Date(item.deadline).toLocaleDateString() : ''}</Text></View></Pressable>)}{!!cursor && button('Load more jobs', () => void load(cursor), loading)}</>}
+        onClose(); })}<Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800' }}>Jobs</Text>{!!error && <><Text accessibilityRole="alert" style={{ color: c.danger }}>{/aborted|too long|network request failed/i.test(error)?'The jobs did not load. Check your internet and try again.':error}</Text>{button('Try again',()=>{if(failedJob.current)void open(failedJob.current,true);else void load();},loading)}</>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{loading && <ActivityIndicator />}
+ {job ? <><JobDetails job={job} busy={busy} onApply={() => { setError(''); setDialog('apply'); }} onReport={() => { setReport(''); setDialog('report'); }}/>{button('Refresh', () => void open(job.id), loading)}</> : <>{input('Search for a job', search, setSearch)}<View style={{flexDirection:'row',gap:10}}>{button(location||'Location',()=>setFilter(filter==='location'?null:'location'))}{button(jobWorkTypes.find(([v])=>v===work)?.[1]||'Work type',()=>setFilter(filter==='work'?null:'work'))}</View>{filter==='location'&&input('City or state', location, setLocation)}{filter==='work'&&<View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[['', 'All types of work'], ...jobWorkTypes].map(([value, label]) => <Pressable key={value} onPress={() => setWork(value)} style={{ padding: 10, borderRadius: 10, borderWidth: 1, borderColor: value === work ? c.accent : c.line }}><Text>{label}</Text></Pressable>)}</View>}{button('Search jobs', () => setQuery({ search: search.trim(), location: location.trim(), work }), loading, true)}{!items.length && !loading && <Text>No jobs found. Try another search.</Text>}{items.filter(j => !j.deadline || Date.parse(j.deadline) > now).map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => void open(item.id)} style={{ padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 18, gap: 12,flexDirection:'row',alignItems:'center' }}>{item.image_urls?.[0]?<ResilientImage uri={item.image_urls[0]} resizeMode="cover" style={{width:88,height:100,borderRadius:12}}/>:<View style={{width:88,height:100,borderRadius:12,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'}}><Ionicons name="briefcase-outline" size={32} color={c.accent}/></View>}<View style={{flex:1,gap:5}}><Text style={{ fontSize: 21, fontWeight: '800' }}>{item.title}</Text><Text>{item.provider_name}</Text><Text>{[item.city, item.state].filter(Boolean).join(', ')} · {jobWorkTypes.find(([v]) => v === item.work_type)?.[1]}</Text><Text style={{ fontWeight: '700' }}>{jobPay(item)}</Text><Text>Apply by {item.deadline ? new Date(item.deadline).toLocaleDateString() : ''}</Text></View></Pressable>)}{!!cursor && button('Show more jobs', () => void load(cursor), loading)}</>}
  </ScrollView><Modal visible={active && !!dialog} transparent animationType="slide" onRequestClose={() => { if (!busy)
         setDialog(null); }}><View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, gap: 15, backgroundColor: c.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>
- {dialog === 'report' ? <><Text style={{ fontSize: 22, fontWeight: '700' }}>Report job</Text>{input('Describe your concern', report, setReport, true, 1000)}{button('Submit report', () => void run(async () => { if (!job)
+ {dialog === 'report' ? <><Text style={{ fontSize: 22, fontWeight: '700' }}>Report job</Text>{input('Tell us what is wrong', report, setReport, true, 1000)}{button('Send report', () => void run(async () => { if (!job)
         return; await jobsRequest(token, `/jobs/${job.id}/reports`, { method: 'POST', body: JSON.stringify({ reason: report }) }); if (live.current) {
-        setNotice('Report submitted for moderation.');
+        setNotice('Report sent. Our team will look at it.');
         setDialog(null);
-    } }), report.trim().length < 3 || !token, true)}</> : job && <><Text style={{ fontSize: 22, fontWeight: '700' }}>{job.application_method === 'external' ? 'Continue to external website?' : job.application_method === 'email' ? 'Apply by email' : 'Your application message'}</Text>{!token&&<Text>Sign in to apply or report a job. Browsing and applying are free.</Text>}{job.application_method === 'external' ? <Text>Destination: {jobDomain(job.application_url)}. Applications are submitted on the external website.</Text> : job.application_method === 'email' ? <><Text>{job.application_email}</Text><Text>{job.application_instructions}</Text><Text>ATL records this as a click, not a received application.</Text></> : input('Message to employer', message, setMessage, true, 1500)}{!!error && <Text accessibilityRole="alert" style={{ color: c.danger }}>{error}</Text>}{!!notice && <Text>{notice}</Text>}{button(job.application_method === 'chat' ? 'Send application message' : job.application_method === 'email' ? 'Open email app' : 'Open website', () => void run(() => apply()), !jobIsAvailable(job) || !token, true)}{job.application_method === 'email' && button('Copy email address', () => void run(() => apply(true)), !jobIsAvailable(job) || !token)}{job.application_method === 'chat' && button('Check application status', () => void run(recover))}</>}
+    } }), report.trim().length < 3 || !token, true)}</> : job && <><Text style={{ fontSize: 22, fontWeight: '700' }}>{job.application_method === 'external' ? 'Go to their website?' : job.application_method === 'email' ? 'Apply by email' : 'Your application message'}</Text>{!token&&<Text>Sign in to apply or report a job. It is free.</Text>}{job.application_method === 'external' ? <Text>Website: {jobDomain(job.application_url)}. You will apply on their website.</Text> : job.application_method === 'email' ? <><Text>{job.application_email}</Text><Text>{job.application_instructions}</Text><Text>We only know that you opened it, not that you applied.</Text></> : input('Message to the employer', message, setMessage, true, 1500)}{!!error && <Text accessibilityRole="alert" style={{ color: c.danger }}>{error}</Text>}{!!notice && <Text>{notice}</Text>}{button(job.application_method === 'chat' ? 'Send my application' : job.application_method === 'email' ? 'Open email app' : 'Open website', () => void run(() => apply()), !jobIsAvailable(job) || !token, true)}{job.application_method === 'email' && button('Copy email address', () => void run(() => apply(true)), !jobIsAvailable(job) || !token)}{job.application_method === 'chat' && button('Check my application', () => void run(recover))}</>}
  {button('Cancel', () => setDialog(null))}</ScrollView></View></Modal></View>;
 }

@@ -7,7 +7,7 @@ const reader = {exports: {}, AbortController, setTimeout, clearTimeout, fetch: a
   calls.push({url, init}); const code = url.endsWith('/profile') || url.includes('/notifications') ? 200 : status;
   return {ok: code >= 200 && code < 300, status: code, headers: {get: () => null}, json: async () => {
     if (plain && code !== 200) throw new SyntaxError('Unexpected token p: provider profile not found');
-    if (url.endsWith('/profile')) return {email: profile}; return code === 200 ? {id: 'existing-business'} : {message: 'Unavailable'};
+    if (url.endsWith('/profile')) return {email: profile}; return code === 200 ? {id: 'existing-business'} : {message: 'Not loaded'};
   }};
 }};
 vm.runInNewContext(compile(readerCode), reader);
@@ -43,6 +43,6 @@ const text = node => typeof node === 'string' ? node : node?.children?.map(text)
   reset(); pending = false; status = 500; render(); await settle(); assert.deepEqual(resolved, []); assert.match(text(tree), /could not check/); assert.ok(!text(tree).includes('Unexpected token'));
   reset(); status = 401; render(); await settle(); assert.deepEqual(resolved, [], 'unauthorized is not silently treated as a customer');
   await api.exports.providerRequest(actor, '/notifications'); await api.exports.providerRequest(actor, '/notifications/read-all', {method: 'PATCH'});
-  await assert.rejects(api.exports.providerRequest(actor, '/profile', {method: 'PUT'}), /Unsupported/);
+  await assert.rejects(api.exports.providerRequest(actor, '/profile', {method: 'PUT'}), /not available/);
   console.log('Real workspace request pipeline passed: provider→customer with text404, correct new token, scoped profile/inbox routes and preserved401/500 errors.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

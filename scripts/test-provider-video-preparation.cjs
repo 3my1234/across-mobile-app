@@ -12,9 +12,9 @@ const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
  assert.equal(prepared.fileSize,outputSize);assert.equal(prepared.mimeType,'video/mp4');assert.equal(prepared.uri,encoded);assert.ok(progress.includes(50));assert.equal(deleted.length,0);prepared.cleanup();assert.deepEqual(deleted,[encoded]);assert.ok(!deleted.includes(original.uri));
  await assert.rejects(prepare({...original,duration:180001},limits,new AbortController().signal),/180 seconds/);assert.equal(calls.length,1,'over-duration source rejected before encoding');
  sourceDuration=181;await assert.rejects(prepare({...original,duration:null},limits,new AbortController().signal),/180 seconds/);sourceDuration=180;
- outputSize=51*1024*1024;await assert.rejects(prepare(original,limits,new AbortController().signal),/larger than 50 MiB/);assert.equal(deleted.at(-1),encoded);outputSize=30*1024*1024;
- outputDuration=181;await assert.rejects(prepare(original,limits,new AbortController().signal),/up to 180/);outputDuration=180;
- let release;held=new Promise(resolve=>release=resolve);const controller=new AbortController();const pending=prepare(original,limits,controller.signal);await settle();controller.abort();await assert.rejects(pending,/cancelled/);assert.equal(calls.at(-1).cancel,'cancel-id');await assert.rejects(prepare(original,limits,new AbortController().signal),/still being prepared/);release();await settle();held=null;assert.equal(deleted.at(-1),encoded,'late cancelled output is removed');
+ outputSize=51*1024*1024;await assert.rejects(prepare(original,limits,new AbortController().signal),/more than 50 MB/);assert.equal(deleted.at(-1),encoded);outputSize=30*1024*1024;
+ outputDuration=181;await assert.rejects(prepare(original,limits,new AbortController().signal),/180 seconds or less/);outputDuration=180;
+ let release;held=new Promise(resolve=>release=resolve);const controller=new AbortController();const pending=prepare(original,limits,controller.signal);await settle();controller.abort();await assert.rejects(pending,/stopped/);assert.equal(calls.at(-1).cancel,'cancel-id');await assert.rejects(prepare(original,limits,new AbortController().signal),/still being worked on/);release();await settle();held=null;assert.equal(deleted.at(-1),encoded,'late cancelled output is removed');
  const recovered=await prepare(original,limits,new AbortController().signal);recovered.cleanup();
  sourceDuration=20;outputDuration=20;const short=await prepare({...original,duration:20000},limits,new AbortController().signal);short.cleanup();assert.equal(calls.at(-1).options.maxSize,1920);assert.equal(calls.at(-1).options.bitrate,4000000);sourceDuration=180;outputDuration=180;
 
@@ -49,7 +49,7 @@ const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
  assert.equal(flightBusy,false,'video upload never holds the editor lock');
  requests=[];draftState={...draftState,video_urls:[]};compressFail=true;await ui.exports.addVideo();assert.ok(!requests.some(r=>r.options?.method==='POST'),'cancelled preparation does not reserve/upload a file');assert.match(fieldErrors.videos,/cancelled/);compressFail=false;
  // Cancelling while the server checks the video releases the editor immediately.
- let releaseWait;waitHold=new Promise(r=>releaseWait=r);fieldErrors={};const pendingVideo=ui.exports.addVideo();await settle();await settle();assert.equal(tasks.filter(Boolean).at(-1).phase,'processing');ui.exports.cancelVideo();assert.equal(tasks.at(-1),null);assert.equal(ui.videoPreparation.current,null,'a new video can be chosen at once');releaseWait();await pendingVideo;waitHold=null;assert.match(notice,/Check uploaded videos/);assert.deepEqual([...draftState.video_urls],[]);
+ let releaseWait;waitHold=new Promise(r=>releaseWait=r);fieldErrors={};const pendingVideo=ui.exports.addVideo();await settle();await settle();assert.equal(tasks.filter(Boolean).at(-1).phase,'processing');ui.exports.cancelVideo();assert.equal(tasks.at(-1),null);assert.equal(ui.videoPreparation.current,null,'a new video can be chosen at once');releaseWait();await pendingVideo;waitHold=null;assert.match(notice,/See my uploaded videos/);assert.deepEqual([...draftState.video_urls],[]);
  // Stream mode: original goes to Cloudflare through tus, never to S3 presign; longer server wait.
  streamMode=true;requests=[];streamed=[];draftState={id:'owned',image_urls:[],video_urls:[]};fieldErrors={};
  await ui.exports.addVideo();
@@ -66,6 +66,6 @@ const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
  assert.deepEqual([...draftState.image_urls],['https://cdn.test/existing.jpg','https://cdn.test/p1.jpg','https://cdn.test/p2.jpg','https://cdn.test/p3.jpg']);assert.match(notice,/2 were not added/);
  // One failed photo keeps the others.
  draftState={id:'owned',image_urls:[],video_urls:[]};maxImages=12;failPhoto=1;await ui.exports.addPhotos();assert.equal(draftState.image_urls.length,4);assert.ok(!draftState.image_urls.includes('https://cdn.test/p2.jpg'));assert.match(notice,/4 of 5 photos were added/);failPhoto=-1;
- maxImages=1;draftState={id:'owned',image_urls:['x'],video_urls:[]};await assert.rejects(ui.exports.addPhotos(),/image limit/);
+ maxImages=1;draftState={id:'owned',image_urls:['x'],video_urls:[]};await assert.rejects(ui.exports.addPhotos(),/all the photos your plan allows/);
  console.log('Phone video preparation passed: 500MiB MOV→bounded MP4, 180s gates, output-size recheck, progress/cancel, single encoder, late cleanup, original preservation, streamed compressed-only upload, lock-free video with cancel at every phase, and multi-photo selection within plan limits with partial-failure retention.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

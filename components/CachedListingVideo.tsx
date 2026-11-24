@@ -15,10 +15,10 @@ function Player({uri,cached,muted}:{uri:string;cached:boolean;muted:boolean}) {
  // this Activity avoids AppState background tearing down that Activity's player.
  // Exactly one VideoView is attached at a time; the player/position stay alive.
  const video=<View style={{flex:1,backgroundColor:'#07110D'}}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{enable:false}} surfaceType="textureView" allowsPictureInPicture={false}/>{(state==='loading'||state==='idle')&&<ActivityIndicator pointerEvents="none" color="#75FFCB" style={StyleSheet.absoluteFill}/>}
-  {state==='error'&&<Text style={{color:'#FFF',padding:20}}>Video unavailable. Check your connection and reopen it.</Text>}</View>;
+  {state==='error'&&<Text style={{color:'#FFF',padding:20}}>The video did not load. Check your internet and open it again.</Text>}</View>;
  const controls=<View style={{flexDirection:'row',justifyContent:'space-between',backgroundColor:'#07110D',paddingHorizontal:12}}>
-  <Pressable accessibilityRole="button" accessibilityLabel={silent?'Unmute video':'Mute video'} onPress={()=>setSilent(!silent)} style={styles.button}><Text style={styles.label}>{silent?'Unmute':'Mute'}</Text></Pressable>
-  <Pressable accessibilityRole="button" accessibilityLabel={fullscreen?'Exit fullscreen':'Expand video'} onPress={()=>setFullscreen(!fullscreen)} style={styles.button}><Text style={styles.label}>{fullscreen?'Exit fullscreen':'Full screen'}</Text></Pressable>
+  <Pressable accessibilityRole="button" accessibilityLabel={silent?'Turn sound on':'Turn sound off'} onPress={()=>setSilent(!silent)} style={styles.button}><Text style={styles.label}>{silent?'Sound on':'Sound off'}</Text></Pressable>
+  <Pressable accessibilityRole="button" accessibilityLabel={fullscreen?'Exit fullscreen':'Make video bigger'} onPress={()=>setFullscreen(!fullscreen)} style={styles.button}><Text style={styles.label}>{fullscreen?'Exit fullscreen':'Full screen'}</Text></Pressable>
  </View>;
  return fullscreen?<Modal visible presentationStyle="fullScreen" supportedOrientations={['portrait','landscape-left','landscape-right']} onRequestClose={()=>setFullscreen(false)}><SafeAreaProvider><SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:'#07110D'}}>{video}{controls}</SafeAreaView></SafeAreaProvider></Modal>:<View style={{flex:1}}>{video}{controls}</View>;
 }

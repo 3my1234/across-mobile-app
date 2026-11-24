@@ -18,12 +18,12 @@ function compile(code, globals = {}) {
   const service = policy.makeServiceDraft({contact_email: 'example@example.test'});
   Object.assign(service, {title: 'Repair', description: 'Repair work', category: 'Repair', city: 'Test city', state: 'Test state', media_urls: ['https://storage.test/one'], latitude: 9, longitude: 7});
   policy.validatePostDraft('listings', service, limits, true);
-  assert.throws(() => policy.validatePostDraft('listings', service, limits, false), /confirm/);
+  assert.throws(() => policy.validatePostDraft('listings', service, limits, false), /switch on/);
   const editing = {...service, id: 'service'}; delete editing.contact_phone;
-  assert.throws(() => policy.validatePostDraft('listings', editing, limits, true), /complete editable/);
-  assert.throws(() => policy.editablePostSnapshot('listings', editing, 'service'), /complete editable/);
-  assert.throws(() => policy.editablePostSnapshot('listings', {...service, id: 'another'}, 'service'), /different post/);
-  assert.throws(() => policy.editablePostSnapshot('listings', {...service, id: 'service', status: 'archived'}, 'service'), /archived/);
+  assert.throws(() => policy.validatePostDraft('listings', editing, limits, true), /could not load all the details/);
+  assert.throws(() => policy.editablePostSnapshot('listings', editing, 'service'), /could not load all the details/);
+  assert.throws(() => policy.editablePostSnapshot('listings', {...service, id: 'another'}, 'service'), /Refresh your list, then edit again/);
+  assert.throws(() => policy.editablePostSnapshot('listings', {...service, id: 'service', status: 'archived'}, 'service'), /already removed/);
   assert.equal(policy.editablePostSnapshot('listings', {...service, id: 'service', price: 500, attributes: {}}, 'service').attributes.price_mode, 'fixed', 'legacy priced services have a clear pricing choice');
   assert.equal(policy.editablePostSnapshot('listings', {...service, id: 'service', price: null, attributes: {}}, 'service').attributes.price_mode, 'quote');
   const snapshot = policy.editablePostSnapshot('listings', {...service, id: 'service', attributes: {custom: {keep: true}}}, 'service');
@@ -44,7 +44,7 @@ function compile(code, globals = {}) {
   const offer = {country: ' gh ', state: ' Greater   Accra ', city: 'Accra', currency: 'NGN', fee: '200', itemPrice: '', primary: true, confirmed: false};
   const area = policy.deliveryAreaPayload(offer, product);
   assert.equal(area.country_code, 'GH'); assert.equal(area.state, 'greater accra'); assert.equal(area.delivered_price, 1200); assert.equal(area.uses_primary_price, true);
-  assert.throws(() => policy.deliveryAreaPayload(offer, {...product, delivery_areas: [area]}), /already exists/);
+  assert.throws(() => policy.deliveryAreaPayload(offer, {...product, delivery_areas: [area]}), /already added/);
   const independent = policy.deliveryAreaPayload({...offer, currency: 'GHS', primary: false, confirmed: true, itemPrice: '150', fee: '10'}, product);
   assert.equal(independent.delivered_price, 160); assert.equal(independent.independent_price_confirmed, true);
   for (const changes of [{currency: 'GHS'}, {state: '', city: 'Accra'}, {country: 'Ghana'}, {fee: '-1'}, {primary: false, itemPrice: '150', confirmed: false}]) assert.throws(() => policy.deliveryAreaPayload({...offer, ...changes}, product));
@@ -52,7 +52,7 @@ function compile(code, globals = {}) {
   const patch = policy.postPayload('products', {...product, title: 'New title'});
   for (const key of ['delivery_areas', 'category_path', 'video_urls', 'compare_at_price', 'sku', 'inventory_latitude', 'delivery_methods', 'stock_state']) assert.deepEqual(JSON.parse(JSON.stringify(patch[key])), JSON.parse(JSON.stringify(product[key])), key+' preserved by full PATCH');
   const retired=policy.postPayload('products',{...product,is_flash_sale:true,flash_sale_price:100});assert.equal(retired.is_flash_sale,false);assert.equal(retired.flash_sale_price,null);
-  assert.throws(() => policy.validatePostDraft('products', {...product, delivery_max_days: -1}, limits, true), /delivery times/);
+  assert.throws(() => policy.validatePostDraft('products', {...product, delivery_max_days: -1}, limits, true), /delivery days/);
   // Exercise the real shared timeout reader against 204 rather than mocking a JSON body.
   const utils = fs.readFileSync('components/utils.ts', 'utf8');
   const reader = utils.slice(utils.indexOf('export async function fetchJSONWithTimeout'), utils.indexOf('// Only history reads'));

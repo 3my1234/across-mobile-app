@@ -15,5 +15,5 @@ assert.equal(payload.capacity, 2); assert.equal(payload.status, 'open');
 assert.equal(new Date(payload.starts_at).getHours(), 9, 'entered local times must be converted to UTC without shifting the appointment');
 assert.equal(new Date(payload.ends_at) - new Date(payload.starts_at), 3600000);
 for (const changes of [{startDate: '2027-02-30'}, {startTime: '24:00'}, {endTime: '08:00'}, {startDate: '22/02/2027'}, {capacity: '0'}, {capacity: '1.5'}, {capacity: '2e2'}, {capacity: '2147483648'}]) assert.throws(() => policy.availabilityPayload({...form, ...changes}, 0));
-assert.throws(() => policy.availabilityPayload(form, new Date(2027, 2, 1).getTime()), /future/);
+assert.throws(() => policy.availabilityPayload(form, new Date(2027, 2, 1).getTime()), /later than now/);
 console.log('Provider bookings passed: permitted transitions only, valid resource identity, local-time conversion, impossible dates, future slots and bounded whole-number capacity.');

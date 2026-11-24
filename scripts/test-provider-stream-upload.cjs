@@ -17,8 +17,8 @@ const upload=scope.exports.uploadVideoToStream;
  await assert.rejects(pending,/upload stopped/);
  // Cancel: aborts the transfer at once.
  const controller=new AbortController();pending=upload('https://upload.videodelivery.net/tus/ghi',file,1000,controller.signal);controller.abort();
- await assert.rejects(pending,/cancelled/);assert.ok(uploads[2].aborted);
+ await assert.rejects(pending,/stopped/);assert.ok(uploads[2].aborted);
  // Unsafe URL never starts.
- await assert.rejects(upload('http://upload.example/tus/x',file,1000,new AbortController().signal),/invalid/);assert.equal(uploads.length,3);
+ await assert.rejects(upload('http://upload.example/tus/x',file,1000,new AbortController().signal),/did not start/);assert.equal(uploads.length,3);
  console.log('Stream upload passed: reserved tus URL, Stream-compatible chunks, bounded retries, progress, failure message, instant cancel and HTTPS-only links.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

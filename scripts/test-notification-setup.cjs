@@ -58,7 +58,7 @@ async function main() {
   assert.equal(posts.at(-1).expo_project_id,'project');
   muted=true;
   assert.equal(await context.registerPushNotifications('buyer',undefined,true),true);
-  assert.match(status,/Phone settings silence/,'report an OS-muted channel without claiming it is fixed');
+  assert.match(status,/turned off the notification sound/,'report an OS-muted channel without claiming it is fixed');
   const first=context.registerPushNotifications('buyer',true,true);
   await new Promise(resolve=>setTimeout(resolve,1));
   state.soundPreferenceVersion.current++;
@@ -102,8 +102,8 @@ async function main() {
   };
   const testOne=context.sendNotificationTest(),testTwo=context.sendNotificationTest();
   await new Promise(resolve=>setTimeout(resolve,20));assert.equal(testPosts,1,'double taps must queue only one test for the registered phone');assert.equal(testBusy,true);
-  releaseTest();await Promise.all([testOne,testTwo]);assert.equal(testBusy,false);assert.match(status,/Queued does not confirm delivery or sound/);
-  context.notificationSoundEnabled=false;await context.sendNotificationTest();assert.equal(testPosts,1,'muted test cannot queue a notification');assert.match(status,/Turn notification sound on/);
+  releaseTest();await Promise.all([testOne,testTwo]);assert.equal(testBusy,false);assert.match(status,/Wait for the notification on this phone/);
+  context.notificationSoundEnabled=false;await context.sendNotificationTest();assert.equal(testPosts,1,'muted test cannot queue a notification');assert.match(status,/Turn the notification sound on/);
   console.log('Whole/fractional prices, push-registration retries, muted-channel diagnostics, serialized preferences and stale-session regressions passed.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

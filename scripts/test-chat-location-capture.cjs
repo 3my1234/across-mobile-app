@@ -18,6 +18,6 @@ let requested;const capture=load('components/chatLocationCapture.ts',{'expo-loca
  await helper.currentForegroundLocation(undefined,{accuracy:4,timeoutMs:20000});assert.equal(reads[1].accuracy,4);assert.equal(timers.size,0);
  const cachedReads=reads.length;await helper.currentForegroundLocation(async()=>position);assert.equal(reads.length,cachedReads,'existing driver callback contract is preserved');
  granted=false;await assert.rejects(()=>helper.currentForegroundLocation(),e=>e.status===403);assert.equal(reads.length,cachedReads);assert.equal(timers.size,0);
- granted=true;held=true;const timeout=helper.currentForegroundLocation(undefined,{accuracy:4,timeoutMs:20000});for(let i=0;i<12;i++)await Promise.resolve();const timer=[...timers.values()].find(t=>t.ms===20000);assert.ok(timer);timer.fn();await assert.rejects(timeout,/timed out/);assert.equal(timers.size,0);
+ granted=true;held=true;const timeout=helper.currentForegroundLocation(undefined,{accuracy:4,timeoutMs:20000});for(let i=0;i<12;i++)await Promise.resolve();const timer=[...timers.values()].find(t=>t.ms===20000);assert.ok(timer);timer.fn();await assert.rejects(timeout,/could not find where you are/);assert.equal(timers.size,0);
  console.log('Chat GPS capture passed: fresh accurate fixes, high accuracy, bounded timeout/permission refusal, manual point, stale draft policy, unchanged driver defaults and wire compatibility.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -16,8 +16,8 @@ export async function chooseLibraryMedia(options: ImagePicker.ImagePickerOptions
       const photosOnly = Array.isArray(options.mediaTypes) && options.mediaTypes.every(type => type === 'images');
       const videosOnly = Array.isArray(options.mediaTypes) && options.mediaTypes.length > 0 && options.mediaTypes.every(type => type === 'videos');
       const source = await new Promise<'photos' | 'other' | null>(resolve => {
-        Alert.alert(photosOnly ? 'Choose photo source' : videosOnly ? 'Choose video source' : 'Choose media source',
-          'If the first source shows no items, close it and try Gallery or Files. Only files you select are shared with ATL Xpress.', [
+        Alert.alert(photosOnly ? 'Where is the photo?' : videosOnly ? 'Where is the video?' : 'Where is the photo or video?',
+          'If you do not see anything, go back and try the other choice. We only see what you choose.', [
             {text: 'Cancel', style: 'cancel', onPress: () => resolve(null)},
             {text: 'Gallery or Files', onPress: () => resolve('other')},
             {text: photosOnly ? 'Photos' : videosOnly ? 'Videos' : 'Photos / videos', onPress: () => resolve('photos')},
@@ -34,7 +34,7 @@ export async function chooseLibraryMedia(options: ImagePicker.ImagePickerOptions
       : selectedOptions;
     try {
       const result = await ImagePicker.launchImageLibraryAsync(portableImages);
-      if (!result.canceled && !result.assets?.length) throw new Error('No selected photo could be read');
+      if (!result.canceled && !result.assets?.length) throw new Error('We could not open the photo');
       return result;
     } catch (failure) {
       const code = String((failure as {code?: string})?.code || '');
@@ -44,11 +44,11 @@ export async function chooseLibraryMedia(options: ImagePicker.ImagePickerOptions
       // reopen a picker after cancellation or an unrelated processing error.
       if (Platform.OS !== 'android' || selectedOptions.legacy || !/missing_activity|failed_to_pick_media/i.test(code) && !/resolve activity|parse PhotoPicker result/i.test(message)) throw failure;
       const fallback = await ImagePicker.launchImageLibraryAsync({...options, legacy: true, allowsEditing: false});
-      if (!fallback.canceled && !fallback.assets?.length) throw new Error('No selected photo could be read');
+      if (!fallback.canceled && !fallback.assets?.length) throw new Error('We could not open the photo');
       return fallback;
     }
   } catch {
-    Alert.alert('Could not open media', 'Please try again. If the problem continues, check that Photos, Gallery or Files is enabled on your phone, then reopen ATL Xpress.');
+    Alert.alert('Could not open your photos', 'Please try again. If it still does not work, close ATL Xpress and open it again.');
     return cancelled;
   } finally {
     choosing = false;
@@ -63,7 +63,7 @@ export async function chooseUploadDocument(options: DocumentPicker.DocumentPicke
   choosing = true;
   try {
     const source = await new Promise<'gallery' | 'files' | null>(resolve => {
-      Alert.alert('Choose document or photo', 'Use Gallery for a saved photo, or Files for a PDF or image. If one source is empty, cancel it and try the other.', [
+      Alert.alert('Choose document or photo', 'Tap Gallery for a photo, or Files for a PDF. If you do not see anything, go back and try the other one.', [
         {text:'Cancel',style:'cancel',onPress:()=>resolve(null)},
         {text:'Gallery / Photos',onPress:()=>resolve('gallery')},
         {text:'Files',onPress:()=>resolve('files')},
@@ -72,16 +72,16 @@ export async function chooseUploadDocument(options: DocumentPicker.DocumentPicke
     if (!source) return cancelled;
     if (source === 'files') {
       const result = await DocumentPicker.getDocumentAsync(options);
-      if (!result.canceled && !result.assets?.length) throw Error('No selected document could be read');
+      if (!result.canceled && !result.assets?.length) throw Error('We could not open the document');
       return result;
     }
     const result = await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1,allowsEditing:false,
       ...(Platform.OS === 'android' ? {legacy:true} : {preferredAssetRepresentationMode:ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible})});
     if (result.canceled) return cancelled;
-    if (!result.assets?.length) throw Error('No selected photo could be read');
+    if (!result.assets?.length) throw Error('We could not open the photo');
     return {canceled:false,assets:result.assets.map(asset=>({uri:asset.uri,name:asset.fileName || 'verification.jpg',mimeType:asset.mimeType || '',size:asset.fileSize,lastModified:Date.now()}))};
   } catch {
-    Alert.alert('Could not open document or photo', 'Please try the other source. Check that Photos, Gallery or Files is enabled on your phone.');
+    Alert.alert('Could not open document or photo', 'Please try the other choice (Gallery or Files).');
     return cancelled;
   } finally {choosing=false;}
 }
@@ -91,8 +91,8 @@ export async function captureListingMedia(video=false,seconds=180):Promise<Image
  if(choosing)return cancelled;choosing=true;
  try {
   const permission=await ImagePicker.requestCameraPermissionsAsync();
-  if(!permission.granted){Alert.alert('Camera permission needed','Allow camera access in your phone settings to take a photo or record a video. Gallery and Files remain available.');return cancelled;}
+  if(!permission.granted){Alert.alert('Please allow the camera','Open your phone settings and allow ATL Xpress to use the camera. You can still choose from Gallery or Files.');return cancelled;}
   return await ImagePicker.launchCameraAsync({mediaTypes:video?['videos']:['images'],allowsEditing:false,quality:1,videoMaxDuration:Math.min(600,seconds),videoQuality:ImagePicker.UIImagePickerControllerQualityType.High});
- }catch{Alert.alert('Camera unavailable','Please record in your camera app, then choose the file from Gallery. Your saved listing can be resumed.');return cancelled;}
+ }catch{Alert.alert('The camera did not open','Take it with your phone camera, then come back and choose it from Gallery. Your work is saved.');return cancelled;}
  finally{choosing=false;}
 }

@@ -21,14 +21,14 @@ function render(){index=0;effects=[];changed=false;tree=context.exports.NativeNo
 async function settle(){for(let i=0;i<7;i++){await new Promise(resolve=>setImmediate(resolve));if(changed)render();}}
 const button=()=>{const n=nodes(tree).find(n=>n.type==='Button');assert.ok(n);return n;};
 (async()=>{
- render();await settle();assert.match(text(tree),/Queued: waiting/);assert.equal(calls[0].options.headers.Authorization,'Bearer owner');assert.equal(calls[0].options.cache,'no-store');assert.equal(calls[0].timeout,10000);
- for(const [value,message] of [['sent',/Push gateway accepted/],['delivered',/does not confirm display or sound/],['retry',/Retry scheduled/],['failed',/Delivery failed/],['disabled',/registration is disabled/]]){status=value;button().props.onPress();await settle();assert.match(text(tree),message);}
+ render();await settle();assert.match(text(tree),/Waiting to be sent/);assert.equal(calls[0].options.headers.Authorization,'Bearer owner');assert.equal(calls[0].options.cache,'no-store');assert.equal(calls[0].timeout,10000);
+ for(const [value,message] of [['sent',/Sent. Waiting for your phone/],['delivered',/Check if it showed and made a sound/],['retry',/We will try again/],['failed',/did not arrive/],['disabled',/Notifications are off for this phone/]]){status=value;button().props.onPress();await settle();assert.match(text(tree),message);}
  received=true;render();assert.match(text(tree),/app received the test/);
- fail=404;button().props.onPress();await settle();assert.match(text(tree),/tracking is not available/);
- fail=503;button().props.onPress();await settle();assert.match(text(tree),/Retry when connected/);
- fail=0;status='unknown';button().props.onPress();await settle();assert.match(text(tree),/unknown delivery state/);
+ fail=404;button().props.onPress();await settle();assert.match(text(tree),/cannot check this test/);
+ fail=503;button().props.onPress();await settle();assert.match(text(tree),/Check your internet/);
+ fail=0;status='unknown';button().props.onPress();await settle();assert.match(text(tree),/Refresh or contact Support/);
  status='delivered';held=new Promise(resolve=>{release=resolve;});const count=calls.length;button().props.onPress();button().props.onPress();await settle();assert.equal(calls.length,count+1,'no duplicate refreshes');assert.equal(button().props.disabled,true);
- actor='other-owner';notification='different-test';status='pending';render();release();held=null;await settle();assert.match(text(tree),/Queued: waiting/);assert.doesNotMatch(text(tree),/Phone push service accepted/,'old account response must not appear');
+ actor='other-owner';notification='different-test';status='pending';render();release();held=null;await settle();assert.match(text(tree),/Waiting to be sent/);assert.doesNotMatch(text(tree),/Phone push service accepted/,'old account response must not appear');
  assert.equal(calls.at(-1).options.headers.Authorization,'Bearer other-owner');hooks.forEach(h=>h?.cleanup?.());
  console.log('Native delivery diagnostics: owned authenticated read, truthful states, no-store, unavailable/failed recovery, no overlap and stale-account protection passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -31,10 +31,10 @@ const point=(longitude,latitude)=>({geometry:{type:'Point',coordinates:[longitud
  assert.deepEqual(Array.from(node('Pin').props.coordinate),[3,6]);assert.equal(node('Pin').props.draggable,true);
  node('Pin').props.onDragEnd(point(4,7));await settle();assert.deepEqual(Array.from(node('Pin').props.coordinate),[4,7]);
  node('Map').props.onPress(point(500,8));await settle();assert.deepEqual(Array.from(node('Pin').props.coordinate),[4,7],'invalid events cannot replace selected location');
- node('Map').props.onDidFailLoadingMap();await settle();assert.match(text(tree),/manual coordinates/);button('Retry map').props.onPress();await settle();
- lookup=new Promise(resolve=>{release=resolve;});node('Input').props.onChangeText('Synthetic city');await settle();button('Search address').props.onPress();button('Search address').props.onPress();await settle();assert.equal(searchCalls,1);
+ node('Map').props.onDidFailLoadingMap();await settle();assert.match(text(tree),/use where you are now/);button('Try again').props.onPress();await settle();
+ lookup=new Promise(resolve=>{release=resolve;});node('Input').props.onChangeText('Synthetic city');await settle();button('Search').props.onPress();button('Search').props.onPress();await settle();assert.equal(searchCalls,1);
  button('Cancel').props.onPress();release([{latitude:9,longitude:5}]);await settle();assert.equal(closed,1);assert.equal(chosen.length,0,'cancelled async search cannot commit');
- hooks.forEach(h=>h?.cleanup?.());hooks=[];render();button('Use GPS').props.onPress();await settle();assert.deepEqual(Array.from(node('Pin').props.coordinate),[4,7]);
+ hooks.forEach(h=>h?.cleanup?.());hooks=[];render();button('Use where I am now').props.onPress();await settle();assert.deepEqual(Array.from(node('Pin').props.coordinate),[4,7]);
  button('Use this location').props.onPress();button('Use this location').props.onPress();assert.equal(chosen.length,1,'confirmation emits one result');assert.equal(chosen[0].latitude,7);assert.equal(chosen[0].longitude,4);
  hooks.forEach(h=>h?.cleanup?.());console.log('Native map component: explicit selection, validated tap/drag, attribution, retry, GPS, single-flight search, cancellation and single confirmation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

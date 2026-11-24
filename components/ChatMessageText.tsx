@@ -4,9 +4,9 @@ import * as Clipboard from 'expo-clipboard';
 import {ThemedText as Text,useTheme} from './ThemeProvider';
 import {chatTextParts} from './chatLinks';
 
-async function copy(text:string){try{await Clipboard.setStringAsync(text);}catch{Alert.alert('Copy unavailable','Please select the message text and copy it.');}}
-async function share(text:string){try{await Share.share({message:text});}catch{Alert.alert('Sharing unavailable','Please try again.');}}
-async function open(url:string){try{await Linking.openURL(url);}catch{Alert.alert('Could not open link','You can copy the link and open it in your browser.');}}
+async function copy(text:string){try{await Clipboard.setStringAsync(text);}catch{Alert.alert('Could not copy','Hold the message and copy it.');}}
+async function share(text:string){try{await Share.share({message:text});}catch{Alert.alert('Could not share','Please try again.');}}
+async function open(url:string){try{await Linking.openURL(url);}catch{Alert.alert('The link did not open','Copy the link and open it in your browser.');}}
 export function ChatMessageText({text,prefix,onReply,...props}:TextProps&{text:string;prefix?:React.ReactNode;onReply?:()=>void}){
  const {dark}=useTheme();
  const actions=()=>Alert.alert('Message',undefined,[...(onReply?[{text:'Reply',onPress:onReply}]:[]),{text:'Copy message',onPress:()=>void copy(text)},{text:'Share message',onPress:()=>void share(text)},{text:'Cancel',style:'cancel'}]);

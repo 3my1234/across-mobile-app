@@ -4,11 +4,11 @@ export const LOGIN_MAX_ATTEMPTS = 6;
 export const LOGIN_BUDGET_MS = 30_000;
 
 export class LoginCancelled extends Error {
-  constructor() { super('Sign-in cancelled.'); this.name = 'LoginCancelled'; }
+  constructor() { super('You stopped signing in.'); this.name = 'LoginCancelled'; }
 }
 export class LoginTemporarilyBusy extends Error {
   constructor() {
-    super('Sign-in is temporarily busy. Please wait a moment, then try again.');
+    super('Many people are signing in now. Please wait a little and try again.');
     this.name = 'LoginTemporarilyBusy';
   }
 }

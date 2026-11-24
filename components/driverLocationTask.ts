@@ -25,13 +25,13 @@ export async function publishDriverLocation(token:string,payload:DriverPresenceP
  const lease=current,previous=flight;
  const work=(async()=>{
   try{await previous;}catch{}
-  if(lease&&current!==lease)throw Error('Driver availability has stopped.');
-  if(lease&&lease.token!==token)throw Error('Driver account changed.');
+  if(lease&&current!==lease)throw Error('You are now offline.');
+  if(lease&&lease.token!==token)throw Error('You changed to another account.');
   if(lease&&Date.now()-lease.last<13000)return {acknowledgedAt:lease.last}; // Existing fresh presence; do not queue a duplicate heartbeat.
-  if(lease&&current!==lease)throw Error('Driver availability has stopped.');
+  if(lease&&current!==lease)throw Error('You are now offline.');
   recordDriverEvent(token,'location_request_sent');
   const body=await providerRequest(token,'/providers/me/driver-availability',{method:'PUT',body:JSON.stringify(payload)},meta=>recordDriverEvent(token,'location_response',meta));
-  if(body.online!==true)throw Error('Server did not confirm driver availability.');
+  if(body.online!==true)throw Error('We could not confirm that you are online.');
   const acknowledgedAt=Date.now();recordDriverEvent(token,'location_acknowledged',{acknowledgedAt});
   if(lease&&current===lease){lease.last=acknowledgedAt;await storage(()=>SecureStore.setItemAsync(KEY,JSON.stringify(lease)));}
   return {acknowledgedAt};
@@ -46,7 +46,7 @@ export async function startMinimizedDriverLocation(token:string,provider:string,
   recordDriverEvent(token,'service_start');
   await storage(()=>SecureStore.setItemAsync(KEY,JSON.stringify(lease)));
   if(current!==lease)return false;
-  await Location.startLocationUpdatesAsync(DRIVER_LOCATION_TASK,{accuracy:Location.Accuracy.Balanced,timeInterval:30000,distanceInterval:0,deferredUpdatesInterval:30000,foregroundService:{notificationTitle:'ATL Xpress: available nearby',notificationBody:'Customers can find your driving service. Open ATL Xpress to go offline.',notificationColor:'#12805F',killServiceOnDestroy:true}});
+  await Location.startLocationUpdatesAsync(DRIVER_LOCATION_TASK,{accuracy:Location.Accuracy.Balanced,timeInterval:30000,distanceInterval:0,deferredUpdatesInterval:30000,foregroundService:{notificationTitle:'ATL Xpress: you are online',notificationBody:'Customers can find you. Open ATL Xpress to go offline.',notificationColor:'#12805F',killServiceOnDestroy:true}});
   if(current!==lease){await Location.stopLocationUpdatesAsync(DRIVER_LOCATION_TASK);return false;}
   recordDriverEvent(token,'service_ready');return true;
  }catch(error){if(current===lease){current=null;await storage(()=>SecureStore.deleteItemAsync(KEY));}recordDriverEvent(token,'service_start_failed');throw error;}})();registration=starting;try{return await starting;}finally{if(registration===starting)registration=null;}

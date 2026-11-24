@@ -24,14 +24,14 @@ export function ServiceReviews({ listingId }: { listingId: string }) {
       const query = new URLSearchParams({ limit: "10" });
       if (next) query.set("cursor", next);
       const response = await fetchWithTimeout(freshCatalogURL(`${API_URL}/api/v1/marketplace/listings/${listingId}/reviews?${query}`), { headers: { "Cache-Control": "no-cache" } });
-      if (!response.ok) throw new Error("Customer reviews could not be loaded.");
+      if (!response.ok) throw new Error("The reviews did not load.");
       const body = await response.json();
       if (request !== generation.current) return;
       const incoming: Review[] = Array.isArray(body.items) ? body.items : [];
       setItems(current => next ? [...current, ...incoming.filter(item => !current.some(old => old.id === item.id))] : incoming);
       setCursor(body.next_cursor || "");
     } catch (failure) {
-      if (request === generation.current) setError(failure instanceof Error ? failure.message : "Reviews unavailable");
+      if (request === generation.current) setError(failure instanceof Error ? failure.message : "The reviews did not load");
     } finally { if (request === generation.current) setBusy(false); }
   }, [listingId]);
   useEffect(() => {
@@ -41,16 +41,16 @@ export function ServiceReviews({ listingId }: { listingId: string }) {
   useCatalogFreshness(() => load());
   return <View style={styles.section}>
     <Text style={styles.title}>Customer reviews</Text>
-    <Text style={styles.help}>Reviews from customers with completed service requests.</Text>
+    <Text style={styles.help}>Reviews from customers whose work was finished.</Text>
     {items.map(item => <View key={item.id} style={styles.review}>
       <View style={styles.row}><Text style={styles.name}>{item.reviewer_name}</Text><ReviewStars rating={item.rating} size={13} /><Text style={styles.score}>{item.rating}/5</Text></View>
       {!!item.review_text && <Text style={styles.body}>{item.review_text}</Text>}
       <Text style={styles.date}>{new Date(item.created_at).toLocaleDateString()}</Text>
     </View>)}
-    {!busy && !error && !items.length && <Text style={styles.body}>No reviews yet. After your service is completed, open My requests to share your experience.</Text>}
-    {!!error && <><Text style={styles.error}>{error}</Text><Pressable disabled={busy} onPress={() => void load()} style={styles.button}><Text style={styles.score}>Retry reviews</Text></Pressable></>}
+    {!busy && !error && !items.length && <Text style={styles.body}>No reviews yet. After your work is finished, open My requests to write a review.</Text>}
+    {!!error && <><Text style={styles.error}>{error}</Text><Pressable disabled={busy} onPress={() => void load()} style={styles.button}><Text style={styles.score}>Try again</Text></Pressable></>}
     {busy && <ActivityIndicator color={theme.color("#FF4747")} />}
-    {!!cursor && !error && <Pressable disabled={busy} onPress={() => void load(cursor)} style={styles.button}><Text style={styles.score}>More reviews</Text></Pressable>}
+    {!!cursor && !error && <Pressable disabled={busy} onPress={() => void load(cursor)} style={styles.button}><Text style={styles.score}>Show more reviews</Text></Pressable>}
   </View>;
 }
 const baseStyles = StyleSheet.create({

@@ -12,7 +12,7 @@ async function main(){
  assert.equal(uploaded.key,'private/image');assert.equal(uploads[1].options.headers.Authorization,'Bearer buyer');assert.equal(uploads[2].options.headers.Authorization,undefined);assert.equal(uploads[2].options.headers['Content-Type'],'image/png');
  assert.equal(prepared[0],'file://photo','chat photos are resized before upload');assert.equal(uploads[0].url,'file://photo-resized');assert.equal(cleaned,1);
  // A 6 MB camera photo is resized, not rejected; a 41 MB file is refused.
- uploads=[];await helpers.uploadChatImage('buyer',{uri:'file://large',fileSize:6*1024*1024});await assert.rejects(helpers.uploadChatImage('buyer',{uri:'file://huge',fileSize:41*1024*1024}),/too large/);
+ uploads=[];await helpers.uploadChatImage('buyer',{uri:'file://large',fileSize:6*1024*1024});await assert.rejects(helpers.uploadChatImage('buyer',{uri:'file://huge',fileSize:41*1024*1024}),/too big/);
  // A dropped connection and an expired link are retried; the photo still attaches.
  uploads=[];putFailures=['network',403];const retried=await helpers.uploadChatImage('buyer',{uri:'file://flaky',mimeType:'image/jpeg'});
  assert.equal(retried.key,'private/image');assert.equal(uploads.filter(u=>u.options?.method==='PUT').length,3);assert.equal(uploads.filter(u=>String(u.url).includes('presign')).length,2,'expired link replaced once');

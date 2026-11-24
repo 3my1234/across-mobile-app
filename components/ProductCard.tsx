@@ -48,7 +48,7 @@ export function ProductCard({ product, cartQuantity, onPress, onAdd }: Props) {
           <View style={styles.priceCopy}>
             <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{priceMoney(currentPrice, product.currency)}</Text>
             {comparePrice > currentPrice && <CrossedPrice style={styles.compare} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{priceMoney(comparePrice, product.currency)}</CrossedPrice>}
-            {!!product.delivery_fee && <Text style={styles.metaText}>Delivered price</Text>}
+            {!!product.delivery_fee && <Text style={styles.metaText}>Price with delivery</Text>}
           </View>
           <Pressable hitSlop={6} accessibilityLabel={`Message seller about ${product.title}`} onPress={event=>{event.stopPropagation();onPress();}} style={styles.cartButton}><Ionicons name="chatbubble-outline" size={19} color={theme.color("#191919")}/></Pressable>
         </View>
@@ -57,7 +57,7 @@ export function ProductCard({ product, cartQuantity, onPress, onAdd }: Props) {
         </View>}
         <View style={styles.metaRow}>
           {soldCount > 0 && <Text style={styles.metaText}>{soldCount.toLocaleString()} sold</Text>}
-          {product.inventory_count <= 5 && <Text style={styles.metaText}>{product.inventory_count > 0 ? `${product.inventory_count} left` : "Out of stock"}</Text>}
+          {product.inventory_count <= 5 && <Text style={styles.metaText}>{product.inventory_count > 0 ? `${product.inventory_count} left` : "Sold out"}</Text>}
         </View>
       </View>
     </Pressable>

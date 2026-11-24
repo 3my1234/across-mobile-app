@@ -18,7 +18,7 @@ const provider={id,verification_status:'approved',is_active:true,subscription:{s
 const request=async(token,path,options={})=>{
  calls.push({token,path,...options});
  if(path.endsWith('subscription-checkout')){if(held)await held;if(failCheckout)throw Error('Connection interrupted');return {tx_ref:'PROVIDER-'+id,checkout_link:'https://checkout.flutterwave.com/v3/hosted/pay/test'};}
- if(path.endsWith('subscription-checkout/cancel')){if(failCancel)throw Error('Cancellation status unavailable');return {payment_state:cancelState};}
+ if(path.endsWith('subscription-checkout/cancel')){if(failCancel)throw Error('Cancellation We could not check');return {payment_state:cancelState};}
  if(path.endsWith('subscription-confirm'))return {payment_state:paymentState};
  if(options.method==='POST'&&path.endsWith('subscription-renewal')){renewal={...renewal,renewal_status:'uncertain'};throw Error('Cancellation not confirmed');}
  return path.endsWith('subscription-plans')?{items:[plan]}:renewal;
@@ -54,65 +54,65 @@ const checkouts=()=>calls.filter(call=>call.path.endsWith('subscription-checkout
  selected=context.exports.NativeProviderSubscription({token:'synthetic-owner',provider,onChanged});assert.ok(nodes(selected).some(node=>node.props.managementOnly===true),'existing direct subscribers retain cancellation without external purchase routing');
  provider.subscription={status:'inactive'};context.process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL='direct';
  provider.verification_status='pending';render();await settle();
- button('Billing & payments ⌄').props.onPress();await settle();button('Compare plans').props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
- assert.equal(button('Continue: NGN 500').props.disabled,true,'unapproved provider cannot start payment');assert.ok(text(tree).includes('Provider approval is required before subscribing'));
+ button('Payments ⌄').props.onPress();await settle();button('See all plans').props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
+ assert.equal(button('Pay NGN 500').props.disabled,true,'unapproved provider cannot start payment');assert.ok(text(tree).includes('Your business must be approved before you can buy a plan'));
  // Even invoking a disabled handler programmatically must not reach checkout.
- button('Continue: NGN 500').props.onPress();alert[2].find(item=>item.text==='Continue to payment').onPress();await settle();assert.equal(checkouts().length,0);assert.equal(stored,null,'approval refusal creates no pending payment marker');
- provider.verification_status='approved';render();await settle();assert.equal(button('Continue: NGN 500').props.disabled,false,'approved provider retains checkout');
- button('Continue: NGN 500').props.onPress();assert.equal(checkouts().length,0);
+ button('Pay NGN 500').props.onPress();alert[2].find(item=>item.text==='Go to payment').onPress();await settle();assert.equal(checkouts().length,0);assert.equal(stored,null,'approval refusal creates no pending payment marker');
+ provider.verification_status='approved';render();await settle();assert.equal(button('Pay NGN 500').props.disabled,false,'approved provider retains checkout');
+ button('Pay NGN 500').props.onPress();assert.equal(checkouts().length,0);
  let release;held=new Promise(resolve=>release=resolve);failCheckout=true;
- const confirm=alert[2].find(item=>item.text==='Continue to payment').onPress;confirm();confirm();await settle();
+ const confirm=alert[2].find(item=>item.text==='Go to payment').onPress;confirm();confirm();await settle();
  assert.equal(checkouts().length,1,'duplicate confirmation must make only one checkout');
  assert.equal(nodes(tree).filter(node=>node.type==='Button'&&node.props.accessibilityState?.busy).length,1,'only the chosen plan shows busy feedback');
- assert.equal(button('Refresh billing status').props.accessibilityState.busy,false);
- assert.equal(button('Refresh billing status').props.style({pressed:false}).opacity,1,'other controls stay visually unpressed while financial writes remain locked');
+ assert.equal(button('Refresh').props.accessibilityState.busy,false);
+ assert.equal(button('Refresh').props.style({pressed:false}).opacity,1,'other controls stay visually unpressed while financial writes remain locked');
  assert.equal(JSON.parse(stored).provider_id,id,'persist uncertainty before sending checkout');
  assert.equal(checkouts()[0].token,'synthetic-owner');release();held=null;await settle();
- assert.ok(text(tree).includes('Connection interrupted'));assert.equal(button('Continue: NGN 500').props.disabled,true,'ambiguous checkout blocks a second payment');
- button('Check payment status').props.onPress();await settle();assert.ok(stored,'pending server result must retain recovery marker');
- paymentState='settled';button('Check payment status').props.onPress();await settle();assert.equal(stored,null);assert.ok(text(tree).includes('Payment verified'));
+ assert.ok(text(tree).includes('Connection interrupted'));assert.equal(button('Pay NGN 500').props.disabled,true,'ambiguous checkout blocks a second payment');
+ button('Check my payment').props.onPress();await settle();assert.ok(stored,'pending server result must retain recovery marker');
+ paymentState='settled';button('Check my payment').props.onPress();await settle();assert.equal(stored,null);assert.ok(text(tree).includes('Payment received'));
 
  failCheckout=false;paymentState='pending';
- button('Continue: NGN 500').props.onPress();alert[2].find(item=>item.text==='Continue to payment').onPress();await settle();
+ button('Pay NGN 500').props.onPress();alert[2].find(item=>item.text==='Go to payment').onPress();await settle();
  assert.ok(stored,'closing the browser must not discard a possible payment');
- assert.equal(button('Continue: NGN 500').props.disabled,true);
+ assert.equal(button('Pay NGN 500').props.disabled,true);
  const cancels=()=>calls.filter(call=>call.path.endsWith('subscription-checkout/cancel'));
- button('Cancel unpaid checkout').props.onPress();assert.equal(cancels().length,0,'cancellation needs explicit unpaid confirmation');
+ button('I did not pay - start again').props.onPress();assert.equal(cancels().length,0,'cancellation needs explicit unpaid confirmation');
  failCancel=true;alert[2].find(item=>item.text==='I have not paid').onPress();await settle();
- assert.ok(stored);assert.equal(button('Continue: NGN 500').props.disabled,true,'failed cancellation keeps payment protected');
- failCancel=false;cancelState='pending';button('Cancel unpaid checkout').props.onPress();alert[2].find(item=>item.text==='I have not paid').onPress();await settle();assert.ok(stored,'other pending payments keep the marker');
- cancelState='cancelled';button('Cancel unpaid checkout').props.onPress();const acceptCancel=alert[2].find(item=>item.text==='I have not paid').onPress;const beforeCancel=cancels().length;acceptCancel();acceptCancel();await settle();
+ assert.ok(stored);assert.equal(button('Pay NGN 500').props.disabled,true,'failed cancellation keeps payment protected');
+ failCancel=false;cancelState='pending';button('I did not pay - start again').props.onPress();alert[2].find(item=>item.text==='I have not paid').onPress();await settle();assert.ok(stored,'other pending payments keep the marker');
+ cancelState='cancelled';button('I did not pay - start again').props.onPress();const acceptCancel=alert[2].find(item=>item.text==='I have not paid').onPress;const beforeCancel=cancels().length;acceptCancel();acceptCancel();await settle();
  assert.equal(cancels().length,beforeCancel+1,'duplicate cancellation taps are serialized');assert.deepEqual(JSON.parse(cancels().at(-1).body),{},'recover all owned legacy attempts rather than repeatedly closing one stale reference');
- assert.equal(stored,null);assert.equal(button('Continue: NGN 500').props.disabled,false,'verified cancellation unlocks plans');
+ assert.equal(stored,null);assert.equal(button('Pay NGN 500').props.disabled,false,'verified cancellation unlocks plans');
  let returnFromBrowser;heldBrowser=new Promise(resolve=>{returnFromBrowser=resolve;});
- button('One-off bank transfer').props.onPress();await settle();button('Continue: NGN 500').props.onPress();alert[2].find(item=>item.text==='Continue to payment').onPress();await settle();
+ button('Bank transfer').props.onPress();await settle();button('Pay NGN 500').props.onPress();alert[2].find(item=>item.text==='Go to payment').onPress();await settle();
  assert.equal(JSON.parse(checkouts().at(-1).body).payment_method,'banktransfer','provider can retry with transfer');
  const savedTransfer=JSON.parse(stored),transferCheckouts=checkouts().length;
  assert.equal(savedTransfer.payment_method,'banktransfer');assert.ok(savedTransfer.tx_ref&&savedTransfer.checkout_link,'persist reference and URL before opening the bank-switchable checkout');
  assert.equal(browserCalls.at(-1)[2].showInRecents,true,'checkout must remain in Android Recents');assert.equal(browserCalls.at(-1)[2].createTask,true,'independent browser task must not use NO_HISTORY');
- assert.ok(text(tree).includes('Pay on this phone'));
+ assert.ok(text(tree).includes('To pay by transfer'));
  const confirms=()=>calls.filter(c=>c.path.endsWith('subscription-confirm'));
  const beforeBank=confirms().length;for(const fn of appListeners)fn('background');await settle();assert.equal(confirms().length,beforeBank,'no payment verification while bank app is in foreground');
  for(const fn of appListeners)fn('active');returnFromBrowser({type:'dismiss'});heldBrowser=null;await settle();
- assert.equal(checkouts().length,transferCheckouts,'return from bank app cannot create another checkout');assert.ok(stored,'pending transfer remains recoverable after browser dismissal');assert.ok(text(tree).includes('do not send another transfer'));
+ assert.equal(checkouts().length,transferCheckouts,'return from bank app cannot create another checkout');assert.ok(stored,'pending transfer remains recoverable after browser dismissal');assert.ok(text(tree).includes('Do not send it again'));
  // Android may reclaim the application while the bank is open. Recover on remount.
  hooks.forEach(h=>h?.cleanup?.());hooks=[];render();await settle();assert.equal(checkouts().length,transferCheckouts);assert.equal(JSON.parse(stored).tx_ref,savedTransfer.tx_ref);
- button('Reopen saved checkout').props.onPress();await settle();assert.equal(browserCalls.at(-1)[0],savedTransfer.checkout_link,'reopen uses the exact existing checkout');assert.equal(checkouts().length,transferCheckouts);
+ button('Open payment page again').props.onPress();await settle();assert.equal(browserCalls.at(-1)[0],savedTransfer.checkout_link,'reopen uses the exact existing checkout');assert.equal(checkouts().length,transferCheckouts);
  paymentState='settled';const beforeReturn=confirms().length;for(const fn of appListeners){fn('active');fn('active');}await settle();assert.equal(confirms().length,beforeReturn+1,'foreground payment verification is single-flight');assert.equal(stored,null,'only server-confirmed settlement clears the saved transfer');
 
- button('Billing & payments ⌄').props.onPress();await settle();renewal={...renewal,has_pending_checkout:true};button('Refresh billing status').props.onPress();await settle();assert.ok(nodes(tree).some(node=>node.type==='Button'&&text(node)==='Cancel unpaid checkout'),'server pending checkout recovers without local marker');
- renewal={...renewal,has_pending_checkout:false};button('Check payment status').props.onPress();await settle();
+ button('Payments ⌄').props.onPress();await settle();renewal={...renewal,has_pending_checkout:true};button('Refresh').props.onPress();await settle();assert.ok(nodes(tree).some(node=>node.type==='Button'&&text(node)==='I did not pay - start again'),'server pending checkout recovers without local marker');
+ renewal={...renewal,has_pending_checkout:false};button('Check my payment').props.onPress();await settle();
  provider.subscription={status:'active',current_period_end:'2027-01-01T00:00:00Z'};renewal={...renewal,renewal_status:'active',current_plan_id:id};render();
- button('Stop automatic renewal').props.onPress();alert[2].find(item=>item.text==='Confirm').onPress();await settle();
+ button('Stop monthly payments').props.onPress();alert[2].find(item=>item.text==='Yes, stop').onPress();await settle();
  assert.ok(text(tree).includes('Cancellation not confirmed'));assert.equal(provider.subscription.status,'active','unconfirmed cancellation cannot revoke paid access');
  // Uncertainty must remain recoverable even if paid access expires while the
  // process was down. The replacement checkout stays disabled.
  provider.subscription={status:'expired',current_period_end:'2020-01-01T00:00:00Z',billing_mode:'recurring'};
- button('Refresh billing status').props.onPress();await settle();render();
- assert.ok(button('Retry cancellation'),'expired uncertain subscription exposes manual reconciliation');
- button('Compare plans').props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
- assert.equal(button('Continue: NGN 500').props.disabled,true,'unresolved renewal cannot start replacement checkout');
- button('Retry cancellation').props.onPress();alert[2].find(item=>item.text==='Confirm').onPress();await settle();
+ button('Refresh').props.onPress();await settle();render();
+ assert.ok(button('Try stopping again'),'expired uncertain subscription exposes manual reconciliation');
+ button('See all plans').props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
+ assert.equal(button('Pay NGN 500').props.disabled,true,'unresolved renewal cannot start replacement checkout');
+ button('Try stopping again').props.onPress();alert[2].find(item=>item.text==='Yes, stop').onPress();await settle();
  assert.ok(text(tree).includes('Cancellation not confirmed'),'failed reconciliation remains uncertain');
  const count=checkouts().length;await settle();assert.equal(checkouts().length,count,'checkout is never automatically replayed');
  hooks.forEach(hook=>hook?.cleanup?.());console.log('Native subscription screen passed: confirmation, duplicate taps, durable interrupted checkout, authoritative recovery and uncertain cancellation.');

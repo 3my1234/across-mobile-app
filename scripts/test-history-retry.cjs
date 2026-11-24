@@ -19,7 +19,7 @@ async function main() {
  const read=context.exports.fetchHistoryJSON;
  let result=await read('https://example.test');assert.equal(calls,2);assert.equal(result.body.items[0].id,'saved');assert.equal(timers.size,0);
  mode='denied';calls=0;result=await read('https://example.test');assert.equal(result.response.status,403);assert.equal(calls,1,'permission errors must not be retried');
- mode='offline';calls=0;await assert.rejects(read('https://example.test'),/conversations have not been removed/);assert.equal(calls,2);assert.equal(timers.size,0);
+ mode='offline';calls=0;await assert.rejects(read('https://example.test'),/Your chats are safe/);assert.equal(calls,2);assert.equal(timers.size,0);
  mode='body-timeout';calls=0;result=await read('https://example.test');assert.equal(calls,2,'a stalled JSON body must time out and retry');assert.equal(result.body.items[0].id,'saved');assert.equal(timers.size,0);
  calls=0;await assert.rejects(read('https://example.test',{method:'POST'}),/must use GET/);assert.equal(calls,0,'writes must never be replayed');
  mode='busy-header';calls=0;

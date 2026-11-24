@@ -6,10 +6,10 @@ export async function catchUpChat<T extends {id:string}>(first:T[], cursor:strin
  let items=first.slice(), next=cursor, pages=1;
  // With no persisted anchor (for example after the app was killed), load a
  // bounded initial window and leave the cursor available for older history.
- if(!ids.size){const visited=new Set<string>();while(next&&pages<Math.min(maxPages,4)){if(visited.has(next))throw new Error('Chat history could not be refreshed. Please retry.');visited.add(next);const page=await fetchPage(next);items=items.concat(page.items||[]);next=page.next_cursor||'';pages++;}return {items,cursor:next,bridged:true};}
+ if(!ids.size){const visited=new Set<string>();while(next&&pages<Math.min(maxPages,4)){if(visited.has(next))throw new Error('Your chat did not refresh. Please try again.');visited.add(next);const page=await fetchPage(next);items=items.concat(page.items||[]);next=page.next_cursor||'';pages++;}return {items,cursor:next,bridged:true};}
  const visited=new Set<string>();
  while(!items.some(item=>ids.has(item.id))&&next&&pages<maxPages){
-  if(visited.has(next))throw new Error('Chat history could not be refreshed. Please retry.');
+  if(visited.has(next))throw new Error('Your chat did not refresh. Please try again.');
   visited.add(next);const page=await fetchPage(next);
   items=items.concat(page.items||[]);next=page.next_cursor||'';pages++;
  }

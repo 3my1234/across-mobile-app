@@ -6,13 +6,13 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
 
 const states: Record<string, string> = {
-  pending: 'Queued: waiting for the notification worker.',
-  sending: 'Sending: the worker is contacting the push gateway.',
-  retry: 'Retry scheduled: the server will try again. Do not send another test yet.',
-  sent: 'Push gateway accepted the test. Waiting for the phone push-service receipt.',
-  delivered: 'Phone push service accepted the test. This does not confirm display or sound.',
-  failed: 'Delivery failed. Reconnect notifications, then retry. Contact Support if it continues.',
-  disabled: 'This phone registration is disabled. Reconnect notifications before another test.',
+  pending: 'Waiting to be sent.',
+  sending: 'Sending now.',
+  retry: 'We will try again. Do not send another test yet.',
+  sent: 'Sent. Waiting for your phone to get it.',
+  delivered: 'Your phone service got it. Check if it showed and made a sound.',
+  failed: 'It did not arrive. Try again. If it keeps failing, contact Support.',
+  disabled: 'Notifications are off for this phone. Turn them on, then test again.',
 };
 export function NativeNotificationDiagnostics({token, notificationId, received}: {token: string; notificationId: string; received: boolean}) {
   const c = useAccountDesign();
@@ -24,21 +24,21 @@ export function NativeNotificationDiagnostics({token, notificationId, received}:
     try {
       const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/notifications/test-push/${encodeURIComponent(notificationId)}`, {cache: 'no-store', headers: {Authorization: `Bearer ${token}`}}, 10000);
       if (version !== epoch.current) return;
-      if (!response.ok) throw Error(response.status === 404 ? 'Detailed delivery tracking is not available for this test on this server. Queuing alone does not confirm delivery.' : 'Delivery status could not load. Retry when connected.');
-      if (!states[body?.status]) throw Error('The server returned an unknown delivery state. Refresh or contact Support.');
+      if (!response.ok) throw Error(response.status === 404 ? 'We cannot check this test. Look for the notification on your phone.' : 'We could not check. Check your internet and try again.');
+      if (!states[body?.status]) throw Error('We could not check. Refresh or contact Support.');
       setStatus(states[body.status]);
       const date = new Date(body.updated_at);
       setUpdated(Number.isFinite(date.getTime()) ? date.toLocaleTimeString() : '');
-    } catch (failure) {if (version === epoch.current) setError(failure instanceof Error ? failure.message : 'Delivery status could not load. Retry.');}
+    } catch (failure) {if (version === epoch.current) setError(failure instanceof Error ? failure.message : 'We could not check. Please try again.');}
     finally {if (flight.current === version) flight.current = null; if (version === epoch.current) setBusy(false);}
   }, [token, notificationId]);
   const invalidate = useCallback(() => {epoch.current++; flight.current = null;}, []);
   useEffect(() => {invalidate(); setStatus(''); setError(''); setUpdated(''); void refresh(); return invalidate;}, [refresh, invalidate]);
   return <View style={{gap: 8}}>
-    {!!status && <Text accessibilityRole="alert">{status}</Text>}{!!updated && <Text>Last server update: {updated}</Text>}
+    {!!status && <Text accessibilityRole="alert">{status}</Text>}{!!updated && <Text>Last checked: {updated}</Text>}
     {received && <Text>This app received the test on this phone.</Text>}
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
-    {busy && <ActivityIndicator/>}<Pressable accessibilityRole="button" disabled={busy} onPress={() => void refresh()} style={[accountDesign.action, {backgroundColor: c.soft, borderColor: c.line}]}><Text>{busy ? 'Checking delivery…' : 'Refresh test delivery'}</Text></Pressable>
-    <Text style={{color: c.muted}}>Receipts may take several minutes. To check background delivery, leave the app and wait for the notification. Sound also depends on phone notification volume, channel settings and Do Not Disturb.</Text>
+    {busy && <ActivityIndicator/>}<Pressable accessibilityRole="button" disabled={busy} onPress={() => void refresh()} style={[accountDesign.action, {backgroundColor: c.soft, borderColor: c.line}]}><Text>{busy ? 'Checking…' : 'Check again'}</Text></Pressable>
+    <Text style={{color: c.muted}}>This can take a few minutes. Leave the app and wait for the notification. If there is no sound, check your volume and that Do Not Disturb is off.</Text>
   </View>;
 }

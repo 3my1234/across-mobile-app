@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
-let slots=[],index=0,effects=[],uuid=0,uuidFails=false,requests=[],now=Date.now(),gpsReads=0,locationChoice='Use GPS',lastDialog,alerts=[];
+let slots=[],index=0,effects=[],uuid=0,uuidFails=false,requests=[],now=Date.now(),gpsReads=0,locationChoice='Use where I am now',lastDialog,alerts=[];
 let heldGPS=null;
 let gpsPosition={timestamp:now,coords:{latitude:9.07,longitude:7.49,accuracy:10}};
 const react={useContext:()=>null,useRef:value=>{const i=index++;return slots[i]??(slots[i]={current:value});},useState:value=>{const i=index++;if(!(i in slots))slots[i]=value;return[slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v;}];},useEffect:(fn,deps)=>{const i=index++;if(!slots[i]||deps.some((v,j)=>slots[i].deps[j]!==v)){effects.push(()=>{slots[i]?.cleanup?.();slots[i]={deps,cleanup:fn()};});}},createElement:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)})};
@@ -32,7 +32,7 @@ async function main(){
  gpsPosition={timestamp:now-900000,coords:{latitude:9.07,longitude:7.49,accuracy:10}};
  labeled('Share location pin').props.onPress();await flush();assert.equal(find(render(),n=>n.type==='Pin'),undefined);assert.match(alerts.at(-1).text,/old location/);
  gpsPosition={timestamp:now,coords:{latitude:9.07,longitude:7.49,accuracy:4000}};
- labeled('Share location pin').props.onPress();await flush();assert.equal(find(render(),n=>n.type==='Pin'),undefined);assert.match(alerts.at(-1).text,/more accurate/);assert.ok(alerts.at(-1).actions.some(action=>action.text==='Choose on map'),'GPS failure offers a direct manual fallback');
+ labeled('Share location pin').props.onPress();await flush();assert.equal(find(render(),n=>n.type==='Pin'),undefined);assert.match(alerts.at(-1).text,/not sure where you are/);assert.ok(alerts.at(-1).actions.some(action=>action.text==='Choose on map'),'GPS failure offers a direct manual fallback');
  gpsPosition={timestamp:now,coords:{latitude:9.07,longitude:7.49,accuracy:10}};
  labeled('Message provider').props.onChangeText('Keep my pickup message');labeled('Share location pin').props.onPress();await flush();
  now+=120001;send().props.onPress();await flush();assert.equal(requests.length,4,'an old unsent GPS pin cannot be silently sent');assert.equal(labeled('Message provider').props.value,'Keep my pickup message');assert.ok(find(render(),n=>n.props.accessibilityRole==='alert'));
@@ -42,13 +42,13 @@ async function main(){
  send().props.onPress();assert.equal(requests[5].args[2],originalID);assert.equal(JSON.stringify(requests[5].args[3]),original,'an uncertain retry must preserve the original static pin after the sender moves');assert.equal(gpsReads,reads,'retry cannot request another GPS fix');requests[5].resolve();await flush();
  locationChoice='Choose on map';labeled('Share location pin').props.onPress();const picker=find(render(),n=>n.type==='Picker');assert.ok(picker);assert.equal(gpsReads,reads,'manual pickup does not require another GPS read');picker.props.onChoose({latitude:9.1,longitude:7.5});now+=3600000;
  send().props.onPress();assert.equal(requests.length,7,'a deliberately chosen map destination remains valid');assert.deepEqual(Object.keys(requests[6].args[3]).sort(),['latitude','longitude']);requests[6].resolve();await flush();
- locationChoice=null;labeled('Share location pin').props.onPress();lastDialog.onDismiss();locationChoice='Use GPS';gpsPosition.timestamp=now;labeled('Share location pin').props.onPress();await flush();assert.equal(gpsReads,reads+1,'dismissing the location dialog cannot leave sharing locked');
+ locationChoice=null;labeled('Share location pin').props.onPress();lastDialog.onDismiss();locationChoice='Use where I am now';gpsPosition.timestamp=now;labeled('Share location pin').props.onPress();await flush();assert.equal(gpsReads,reads+1,'dismissing the location dialog cannot leave sharing locked');
  labeled('Remove location pin').props.onPress();let release;heldGPS=new Promise(resolve=>release=resolve);labeled('Share location pin').props.onPress();assert.equal(labeled('Share location pin').props.disabled,true);assert.equal(labeled('Attach photos').props.disabled,true);
  rn.AppState.currentState='background';release(gpsPosition);await flush();assert.equal(find(render(),n=>n.type==='Pin'),undefined,'a background return cannot install a new chat draft');rn.AppState.currentState='active';heldGPS=new Promise(resolve=>release=resolve);
  labeled('Share location pin').props.onPress();props.token='another-account';render();release(gpsPosition);await flush();assert.equal(find(render(),n=>n.type==='Pin'),undefined,'late GPS cannot become a pin for another account');heldGPS=null;
  props.customerSafety=true;props.loading=false;props.messages=[];props.error='';
  const wording=tree=>typeof tree==='string'?tree:tree?.children?.map(wording).join(' ')||'';
- let card=render();assert.match(wording(card),/compare the driver's face and vehicle/);assert.match(wording(card),/Do not make any payment/);assert.match(wording(card),/Report suspected fraud/);
+ let card=render();assert.match(wording(card),/check that the driver's face and car match/);assert.match(wording(card),/Do not pay if you are not sure/);assert.match(wording(card),/tell us quickly/);
  props.customerSafety=false;assert.doesNotMatch(wording(render()),/Before you proceed/,'providers do not see a customer first-contact warning');props.customerSafety=true;props.roomStyle=true;assert.doesNotMatch(wording(render()),/Before you proceed/,'Town Hall rooms are separate');props.roomStyle=false;
  props.messages=[{id:'sent',body:'hello',sender_type:'buyer',created_at:new Date().toISOString(),is_mine:true}];assert.doesNotMatch(wording(render()),/Before you proceed/,'existing chats do not get a repeated first-contact card');
  console.log('Chat composer passed: stale/coarse GPS rejection, first-send freshness, manual map point, dialog dismissal and immutable retry after movement, with existing send/error/idempotency behavior.');

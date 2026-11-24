@@ -47,7 +47,7 @@ export function createSessionPersistence(ports: StoragePorts) {
         if (!valid()) return false;
         if (!session || typeof session.access_token !== 'string' || !session.access_token.trim() ||
             !Number.isFinite(Number(session.expires_at)) || Number(session.expires_at) * 1000 <= Date.now()) {
-          throw new Error('Sign-in returned an invalid session. Please try again.');
+          throw new Error('Sign in did not work. Please try again.');
         }
         try {
           // Invalidate an older expiry before replacing its token, so a failed

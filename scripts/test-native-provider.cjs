@@ -69,8 +69,8 @@ function load(path, dependencies = {}, globals = {}) {
   next = {response: {ok: true}, body: {active: true}};
   await api.providerRequest('account-session', '/providers/me/play-billing/verify', {method: 'POST', body: JSON.stringify({purchase_token: 'synthetic-only-purchase-token'})});
   assert.equal(calls[2][2], 45000, 'store confirmation must outlive the bounded server verification and acknowledgement');
-  await assert.rejects(api.providerRequest('token', 'https://other.test'), /Unsupported/);
-  next = {response:{ok:true,status:200},body:{email:'new-customer@example.test'}};await api.providerRequest('new-customer', '/profile');await api.providerRequest('new-customer','/notifications');await api.providerRequest('new-customer','/notifications/read-all',{method:'PATCH'});await assert.rejects(api.providerRequest('new-customer','/profile',{method:'PUT'}),/Unsupported/);
+  await assert.rejects(api.providerRequest('token', 'https://other.test'), /not available/);
+  next = {response:{ok:true,status:200},body:{email:'new-customer@example.test'}};await api.providerRequest('new-customer', '/profile');await api.providerRequest('new-customer','/notifications');await api.providerRequest('new-customer','/notifications/read-all',{method:'PATCH'});await assert.rejects(api.providerRequest('new-customer','/profile',{method:'PUT'}),/not available/);
   next = {response: {ok: false, status: 503, headers: {get: () => 'synthetic-request-id'}}, body: {message: 'Temporarily unavailable'}};
   await assert.rejects(api.providerRequest('token', '/providers/me'), error => error.requestID === 'synthetic-request-id' && error.message.includes('Request synthetic-request-id'));
   next.response.headers.get = () => 'unsafe token=value';
@@ -81,8 +81,8 @@ function load(path, dependencies = {}, globals = {}) {
   assert.equal(calls[1][1].method, 'PUT');
   assert.equal(calls[1][1].headers.Authorization, undefined, 'storage receives no app bearer');
   assert.equal(calls[1][1].credentials, 'omit');
-  await assert.rejects(api.putProviderPhoto('http://storage.example.test/photo', 'file:///x', 'image/jpeg'), /invalid/);
-  await assert.rejects(api.putProviderPhoto('https://user:password@storage.example.test/photo', 'file:///x', 'image/jpeg'), /invalid/);
+  await assert.rejects(api.putProviderPhoto('http://storage.example.test/photo', 'file:///x', 'image/jpeg'), /did not start/);
+  await assert.rejects(api.putProviderPhoto('https://user:password@storage.example.test/photo', 'file:///x', 'image/jpeg'), /did not start/);
   calls=[];
   next={response:{ok:true,status:200},body:{url:'https://api.example.test/processed.webp',thumbnail_url:'https://api.example.test/thumbnail.webp'}};
   const image=await api.putProviderPhoto('https://storage.example.test/image','file:///selected.jpg','image/jpeg',1024,{token:'owner-token',key:'private/image-pending/owned',processing_required:true});
@@ -93,7 +93,7 @@ function load(path, dependencies = {}, globals = {}) {
   assert.equal(calls[2][1].headers.Authorization,'Bearer owner-token');
   assert.equal(JSON.parse(calls[2][1].body).key,'private/image-pending/owned');
   calls=[];next={response:{ok:true,status:202},body:{state:'queued'}};
-  await assert.rejects(api.putProviderPhoto('https://storage.example.test/image','file:///selected.jpg','image/jpeg',1024,{token:'owner-token',key:'owned',processing_required:true,active:()=>false}),/processing continues/);
+  await assert.rejects(api.putProviderPhoto('https://storage.example.test/image','file:///selected.jpg','image/jpeg',1024,{token:'owner-token',key:'owned',processing_required:true,active:()=>false}),/still being worked on/);
   assert.equal(calls.length,3,'background cancellation never replays completion or starts status reads');
   // Exercise the real transport/parser through providerRequest, not a mocked body.
   let rawError='provider approval is required before subscribing', rawStatus=403;

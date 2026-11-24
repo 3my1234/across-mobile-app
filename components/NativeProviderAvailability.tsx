@@ -19,21 +19,21 @@ export function NativeProviderAvailability({embedded = false, token, service, on
   const save = () => {
     if (flight.current) return;
     let payload: ReturnType<typeof availabilityPayload>;
-    try {payload = availabilityPayload(form);} catch (failure) {setError(failure instanceof Error ? failure.message : 'Check the dates and capacity.'); return;}
-    Alert.alert('Confirm availability', `${new Date(payload.starts_at).toLocaleString()} to ${new Date(payload.ends_at).toLocaleString()} · Capacity ${payload.capacity}`, [{text: 'Cancel', style: 'cancel'}, {text: 'Save', onPress: () => {void (async () => {
+    try {payload = availabilityPayload(form);} catch (failure) {setError(failure instanceof Error ? failure.message : 'Please check the dates and the number of customers.'); return;}
+    Alert.alert('Is this correct?', `${new Date(payload.starts_at).toLocaleString()} to ${new Date(payload.ends_at).toLocaleString()} · Customers: ${payload.capacity}`, [{text: 'Cancel', style: 'cancel'}, {text: 'Save', onPress: () => {void (async () => {
       if (flight.current || !alive.current) return; flight.current = true; setBusy(true); setError(''); setNotice('');
-      try {await providerRequest(token, `/providers/me/listings/${service.id}/availability`, {method: 'POST', body: JSON.stringify(payload)}); if (alive.current) setNotice('Availability saved. Existing bookings remain reserved.');}
-      catch (failure) {if (alive.current) setError(`${failure instanceof Error ? failure.message : 'Could not confirm availability.'} Check the result before submitting again.`);}
+      try {await providerRequest(token, `/providers/me/listings/${service.id}/availability`, {method: 'POST', body: JSON.stringify(payload)}); if (alive.current) setNotice('Saved. Bookings you already have are still kept.');}
+      catch (failure) {if (alive.current) setError(`${failure instanceof Error ? failure.message : 'We could not save this.'} Check before you try again.`);}
       finally {flight.current = false; if (alive.current) setBusy(false);}
     })();}}]);
   };
   const field = (key: keyof AvailabilityDraft, label: string, placeholder: string) => <View style={{gap: 6}}><Text>{label}</Text><Input accessibilityLabel={label} editable={!busy} value={form[key]} onChangeText={value => setForm(old => ({...old, [key]: value}))} placeholder={placeholder} keyboardType={key === 'capacity' ? 'number-pad' : 'numbers-and-punctuation'} style={{padding: 12, minHeight: 46, borderWidth: 1, borderColor: c.line, borderRadius: 12}}/></View>;
   return <ProviderPanel embedded={embedded} onClose={onClose}><KeyboardFrame bottomInset={insets.bottom} style={{flex: 1, paddingTop: insets.top, backgroundColor: c.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 12}}>
-    <Pressable accessibilityRole="button" onPress={onClose} style={{padding: 12}}><Text style={{color: c.accent}}>Back to services</Text></Pressable>
-    <Text style={{fontSize: 20, fontWeight: '700'}}>Add availability</Text><Text>{service.title}</Text><ProviderPostImages title={service.title} urls={service.media_urls}/><Text>Dates and times use your phone’s time zone. You will review the exact time before saving.</Text>
-    {field('startDate', 'Start date', 'YYYY-MM-DD')}{field('startTime', 'Start time', 'HH:MM')}{field('endDate', 'End date', 'YYYY-MM-DD')}{field('endTime', 'End time', 'HH:MM')}{field('capacity', 'Customers for this time slot', '1')}
-    <Text>Capacity is the number of people, guests or vehicles you can accept. Saving the same time slot updates capacity while retaining existing reservations.</Text>
+    <Pressable accessibilityRole="button" onPress={onClose} style={{padding: 12}}><Text style={{color: c.accent}}>Back</Text></Pressable>
+    <Text style={{fontSize: 20, fontWeight: '700'}}>Set when you are free</Text><Text>{service.title}</Text><ProviderPostImages title={service.title} urls={service.media_urls}/><Text>Choose the days and times you are free. You can check everything before you save.</Text>
+    {field('startDate', 'Start date', 'YYYY-MM-DD')}{field('startTime', 'Start time', 'HH:MM')}{field('endDate', 'End date', 'YYYY-MM-DD')}{field('endTime', 'End time', 'HH:MM')}{field('capacity', 'How many customers can you take at this time?', '1')}
+    <Text>This is the number of people, guests or cars you can take. If you save the same time again, the number changes but bookings you already have stay.</Text>
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{busy && <ActivityIndicator/>}
-    <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{disabled: busy}} onPress={save} style={{padding: 14, minHeight: 46, borderRadius: 12, backgroundColor: c.soft}}><Text style={{color: c.accent, fontWeight: '700'}}>Review and save availability</Text></Pressable>
+    <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{disabled: busy}} onPress={save} style={{padding: 14, minHeight: 46, borderRadius: 12, backgroundColor: c.soft}}><Text style={{color: c.accent, fontWeight: '700'}}>Check and save</Text></Pressable>
   </ScrollView></KeyboardFrame></ProviderPanel>;
 }

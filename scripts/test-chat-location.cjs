@@ -23,4 +23,4 @@ for(const _movedPhone of [{latitude:9.2,longitude:7.6},{latitude:9.5,longitude:7
  find(card,n=>n.props.accessibilityLabel==='Get directions to shared location').props.onPress();assert.equal(new URL(opened.at(-1)).searchParams.get('destination'),'9.08,7.45');
  assert.deepEqual(pin,saved);
 }
-assert.match(text(received),/stays fixed/);
+assert.match(text(received),/does not move/);

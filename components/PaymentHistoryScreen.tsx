@@ -29,7 +29,7 @@ export function PaymentHistoryScreen({ token, bottomInset, onBack, onViewOrders,
       const response=await fetchWithTimeout(`${API_URL}/api/v1/payments/history?limit=20${older && nextCursor.current ? `&cursor=${encodeURIComponent(nextCursor.current)}` : ""}`,{cache:"no-store",headers:{Authorization:`Bearer ${token}`}});
       const body=await response.json();
       if(request!==generation.current || !active.current) return;
-      if(!response.ok) throw new Error(body.message || "Could not load payment history. Tap Retry.");
+      if(!response.ok) throw new Error(body.message || "Your payments did not load. Tap to try again.");
       const merged=new Map(rows.current.map(item=>[item.id,item]));
       for(const item of body.payments || []) merged.set(item.id,item);
       rows.current=Array.from(merged.values()).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id.localeCompare(a.id));
@@ -37,7 +37,7 @@ export function PaymentHistoryScreen({ token, bottomInset, onBack, onViewOrders,
       if(older || !initialized.current) {nextCursor.current=body.next_cursor || "";setCursor(nextCursor.current);}
       initialized.current=true;
       setError("");
-    } catch(e) {if(request===generation.current && active.current) setError(e instanceof Error?e.message:"Could not load payment history. Tap Retry.");}
+    } catch(e) {if(request===generation.current && active.current) setError(e instanceof Error?e.message:"Your payments did not load. Tap to try again.");}
     finally {if(request===generation.current && active.current) {inFlight.current=false;setLoading(false);}}
   },[token]);
   useEffect(()=>{
@@ -54,33 +54,33 @@ export function PaymentHistoryScreen({ token, bottomInset, onBack, onViewOrders,
       const response=await fetchWithTimeout(`${API_URL}/api/v1/payments/flutterwave/verify`,{method:"POST",cache:"no-store",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({order_id:payment.order_id,tx_ref:payment.reference})});
       const body=await response.json();
       if(!active.current || request!==verificationGeneration.current) return;
-      if(!response.ok) throw new Error("Could not finish confirming this payment. Do not pay again; retry or contact support with the reference below.");
+      if(!response.ok) throw new Error("We could not finish checking this payment. Do not pay again. Try again, or contact Support with the reference below.");
       if(body.payment_state==="settled") {await onConfirmed(payment.order_id);await load();}
-      else setError("This payment is not confirmed yet. If your bank was debited, do not pay again; check later or contact support.");
-    } catch(e) {if(active.current) setError(e instanceof Error?e.message:"Could not check payment. Do not pay again; retry or contact support.");}
+      else setError("This payment has not arrived yet. If money left your bank, do not pay again. Check later or contact Support.");
+    } catch(e) {if(active.current) setError(e instanceof Error?e.message:"We could not check this payment. Do not pay again. Try again or contact Support.");}
     finally {if(active.current) setChecking("");}
   };
   return <View style={styles.screen}>
     <View style={styles.header}><Pressable onPress={onBack} style={styles.button}><Text style={styles.action}>Back</Text></Pressable><Text style={styles.title}>Payment history</Text></View>
-    {!!error && <Pressable onPress={()=>void load()}><Text style={styles.error}>{error} Tap to retry history.</Text></Pressable>}
+    {!!error && <Pressable onPress={()=>void load()}><Text style={styles.error}>{error} Tap to try again.</Text></Pressable>}
     <FlatList data={payments} keyExtractor={item=>item.id} refreshing={loading} onRefresh={()=>void load()} contentContainerStyle={{padding:12,paddingBottom:bottomInset+16,flexGrow:1}}
-      ListHeaderComponent={<Text style={styles.note}>{"Order payments and checkout attempts. Payment confirmation and the seller's bank payout are separate."}</Text>}
-      ListEmptyComponent={loading?<ActivityIndicator color={theme.color("#FF4747")}/>:!error?<Text style={styles.note}>No payment records yet.</Text>:null}
-      ListFooterComponent={cursor?<Pressable disabled={loading} style={styles.button} onPress={()=>void load(true)}><Text style={styles.action}>{loading?"Loading...":"Load older payments"}</Text></Pressable>:null}
+      ListHeaderComponent={<Text style={styles.note}>{"Payments you made or tried to make. When you pay, it can take some time before the seller gets the money."}</Text>}
+      ListEmptyComponent={loading?<ActivityIndicator color={theme.color("#FF4747")}/>:!error?<Text style={styles.note}>No payments yet.</Text>:null}
+      ListFooterComponent={cursor?<Pressable disabled={loading} style={styles.button} onPress={()=>void load(true)}><Text style={styles.action}>{loading?"Loading...":"Show older payments"}</Text></Pressable>:null}
       renderItem={({item})=><View style={styles.card}>
         <Text style={styles.amount}>{money(item.charged_amount && item.charged_amount>0?item.charged_amount:item.amount,item.currency)}</Text>
-        <Text style={styles.status}>{item.payment_status==="succeeded"?"Payment confirmed":item.payment_status==="failed"?"Checkout attempt failed":item.payment_status==="cancelled"?"Checkout cancelled":"Awaiting payment confirmation"}</Text>
+        <Text style={styles.status}>{item.payment_status==="succeeded"?"Paid":item.payment_status==="failed"?"Payment did not work":item.payment_status==="cancelled"?"You cancelled":"Waiting for payment"}</Text>
         <Text style={styles.note}>{new Date(item.paid_at || item.created_at).toLocaleString()} - {item.provider}</Text>
-        <Text style={styles.detail}>Order amount: {money(item.amount,item.currency)}</Text>
-        {item.charged_amount!==null && item.charged_amount>0 && <Text style={styles.detail}>Gateway charged amount: {money(item.charged_amount,item.currency)}</Text>}
+        <Text style={styles.detail}>Order price: {money(item.amount,item.currency)}</Text>
+        {item.charged_amount!==null && item.charged_amount>0 && <Text style={styles.detail}>Amount you were charged: {money(item.charged_amount,item.currency)}</Text>}
         <Text style={styles.detail}>Service fee after XP: {money(item.service_fee,item.currency)}</Text>
-        {!!item.xp_discount && <Text style={styles.detail}>XP discount: {item.xp_discount} XP ({item.payment_status==="succeeded"?"used":"reserved until confirmation"})</Text>}
+        {!!item.xp_discount && <Text style={styles.detail}>Taken off with XP: {item.xp_discount} XP ({item.payment_status==="succeeded"?"used":"kept aside until the payment is confirmed"})</Text>}
         <Text style={styles.detail}>Delivery: {money(item.delivery_fee,item.currency)}</Text>
-        {item.payment_status==="succeeded" && <Text style={styles.note}>Seller payout: {item.seller_settlement_status.replace(/_/g," ")}</Text>}
-        {item.refund_status!=="none" && <Text style={styles.detail}>Refund: {item.refund_status}</Text>}
-        {item.chargeback_status!=="none" && <Text style={styles.detail}>Payment dispute: {item.chargeback_status}</Text>}
+        {item.payment_status==="succeeded" && <Text style={styles.note}>Money to the seller: {item.seller_settlement_status.replace(/_/g," ")}</Text>}
+        {item.refund_status!=="none" && <Text style={styles.detail}>Money returned: {item.refund_status}</Text>}
+        {item.chargeback_status!=="none" && <Text style={styles.detail}>Payment problem: {item.chargeback_status}</Text>}
         <Text selectable style={styles.reference}>Reference: {item.reference}</Text><Text selectable style={styles.reference}>Order: {item.order_id}</Text>
-        {item.payment_status==="succeeded"?<Pressable onPress={onViewOrders} style={styles.button}><Text style={styles.action}>View orders in Track</Text></Pressable>:<Pressable disabled={!!checking} onPress={()=>void verify(item)} style={styles.button}><Text style={styles.action}>{checking===item.id?"Checking...":"Check payment - no new charge"}</Text></Pressable>}
+        {item.payment_status==="succeeded"?<Pressable onPress={onViewOrders} style={styles.button}><Text style={styles.action}>See my orders</Text></Pressable>:<Pressable disabled={!!checking} onPress={()=>void verify(item)} style={styles.button}><Text style={styles.action}>{checking===item.id?"Checking...":"Check payment (you will not be charged)"}</Text></Pressable>}
       </View>}/>
   </View>;
 }

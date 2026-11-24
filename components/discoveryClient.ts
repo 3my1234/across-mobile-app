@@ -65,7 +65,7 @@ async function loadDiscoveryFeed(context:Context):Promise<Feed> {
  if(context.kind&&!context.sourceID)query.set('promoted_limit','12');
  if(context.sourceID){query.set('source_id',context.sourceID);query.set('source_kind',context.sourceKind||'product');}
  const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/discovery?${query}`,{cache:'no-store'},10000);
- if(!response.ok)throw Error('Discovery is temporarily unavailable.');
+ if(!response.ok)throw Error('This did not load. Please try again.');
  const valid=(list:unknown)=>Array.isArray(list)?list.filter((item:any)=>['product','service'].includes(item?.kind)&&typeof item.id==='string'&&typeof item.receipt==='string'&&Array.isArray(item.image_urls)):[];
  return {similar:valid(body.similar) as DiscoveryCard[],recommended:valid(body.recommended) as DiscoveryCard[],promoted:valid(body.promoted) as DiscoveryCard[]};
 }
@@ -101,7 +101,7 @@ export async function openDiscovery(card:DiscoveryCard,destination:{country:stri
  const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/products/${encodeURIComponent(card.id)}?${query}`,{cache:'no-store'},10000);
  if(!response.ok)throw Error('This product is no longer available.');
  if(version!==epoch||request!==navigation)return;
- const product=mapProduct(body.product||body);if(product.id!==card.id)throw Error('This product could not be opened.');
+ const product=mapProduct(body.product||body);if(product.id!==card.id)throw Error('This product did not open.');
  rememberDiscoveryTopics(actor??null,card.categories);recordDiscovery(card,'detail_open');onProduct(product);
 }
 
@@ -115,8 +115,8 @@ export async function discoverySponsoredPage(context:Context,after='') {
  if(after)query.set('sponsored_after',after);
  if(context.search?.trim())query.set('search',context.search.trim().slice(0,100));
  const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/discovery?${query}`,{cache:'no-store'},10000);
- if(!response.ok)throw Error('Could not load more sponsored listings.');
- if(version!==epoch)throw Error('Your session changed. Reopen sponsored listings.');
+ if(!response.ok)throw Error('We could not load more adverts.');
+ if(version!==epoch)throw Error('Please close the adverts and open them again.');
  // A backend predating viewer pagination has no cursor; retain the existing row.
  if(typeof body.sponsored_next!=='string')return {cards:[] as DiscoveryCard[],next:''};
  const cards=(Array.isArray(body.promoted)?body.promoted:[]).filter((item:any)=>(item?.kind==='product'||item?.kind==='service')&&(!context.kind||item.kind===context.kind)&&item.placement==='promoted'&&typeof item.id==='string'&&typeof item.receipt==='string'&&Array.isArray(item.image_urls)) as DiscoveryCard[];

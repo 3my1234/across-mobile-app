@@ -18,7 +18,7 @@ export function NativeProviderNotifications({embedded = false, token, hasProvide
     try {
       const [provider, account] = await Promise.all([hasProvider ? providerRequest(token, '/providers/me/notifications?limit=50') : Promise.resolve({items: []}), providerRequest(token, '/notifications')]);
       if (alive.current && version === epoch.current) setItems(providerInboxItems(provider, account));
-    } catch (failure) {if (alive.current && version === epoch.current) setError(failure instanceof Error ? failure.message : 'Notifications could not load. Retry.');}
+    } catch (failure) {if (alive.current && version === epoch.current) setError(failure instanceof Error ? failure.message : 'Notifications did not load. Please try again.');}
     finally {reading.current = false; if (alive.current && version === epoch.current) setLoading(false);}
   }, [token, hasProvider]);
   const invalidate = useCallback(() => {alive.current = false; epoch.current++;}, []);
@@ -28,11 +28,11 @@ export function NativeProviderNotifications({embedded = false, token, hasProvide
     try {
       await Promise.all([hasProvider ? providerRequest(token, '/providers/me/notifications/read-all', {method: 'PATCH'}) : Promise.resolve(), providerRequest(token, '/notifications/read-all', {method: 'PATCH'})]);
       if (alive.current) {await load();readAllCallback.current?.();}
-    } catch {if (alive.current) setError('Read status could not be fully confirmed. Some items may have updated; refresh before retrying.');}
+    } catch {if (alive.current) setError('Some notifications were not marked as read. Refresh and try again.');}
     finally {writing.current = false; if (alive.current) setBusy(false);}
   };
   const unread=items.filter(item=>!item.is_read).length;
-  const panel=<NotificationPopover floating={popover} top={top} items={items.map(item=>({key:`${item.source}:${item.id}`,title:item.title,body:item.body,created_at:item.created_at,is_read:item.is_read,notification:item.notification}))} unreadCount={unread} unreadLabel={`${unread} unread in this list`} loading={loading} busy={busy} error={error} onClose={onClose} onRefresh={()=>void load()} onMarkAll={()=>void markAll()} onOpen={onOpen}/>;
+  const panel=<NotificationPopover floating={popover} top={top} items={items.map(item=>({key:`${item.source}:${item.id}`,title:item.title,body:item.body,created_at:item.created_at,is_read:item.is_read,notification:item.notification}))} unreadCount={unread} unreadLabel={`${unread} not read yet`} loading={loading} busy={busy} error={error} onClose={onClose} onRefresh={()=>void load()} onMarkAll={()=>void markAll()} onOpen={onOpen}/>;
   if(popover)return panel;
   return <ProviderPanel embedded={embedded} onClose={onClose}><View style={{flex:1,paddingTop:insets.top,paddingBottom:insets.bottom,backgroundColor:c.background}}>{panel}</View></ProviderPanel>;
 }

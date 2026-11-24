@@ -10,9 +10,9 @@ const nodes=n=>!n||typeof n!=='object'?[]:[n,...(n.children||[]).flatMap(nodes)]
 let tree;const draw=()=>{index=0;pending=[];tree=context.exports.TestPlayer({uri:'https://media.test/clip.mp4',cached:true,muted:false});pending.forEach(fn=>fn());return tree;};
 const button=label=>{const node=nodes(tree).find(n=>n.type==='Button'&&n.props.accessibilityLabel===label);assert.ok(node,label);return node;};
 draw();assert.equal(player.muted,false);assert.equal(plays,1);
-button('Mute video').props.onPress();draw();assert.equal(player.muted,true);
+button('Turn sound off').props.onPress();draw();assert.equal(player.muted,true);
 for(let i=0;i<3;i++){
- button('Expand video').props.onPress();draw();
+ button('Make video bigger').props.onPress();draw();
  assert.equal(nodes(tree).filter(n=>n.type==='Video').length,1,'never attach two video surfaces to one Android player');
  const video=nodes(tree).find(n=>n.type==='Video');assert.equal(video.props.player,player);assert.equal(video.props.fullscreenOptions.enable,false,'no native Activity handoff');
  assert.equal(nodes(tree).find(n=>n.type==='Modal').props.presentationStyle,'fullScreen');
@@ -21,6 +21,6 @@ for(let i=0;i<3;i++){
  if(i===1)nodes(tree).find(n=>n.type==='Modal').props.onRequestClose();else button('Exit fullscreen').props.onPress();draw();
  assert.ok(!nodes(tree).some(n=>n.type==='Modal'));assert.equal(nodes(tree).filter(n=>n.type==='Video').length,1);assert.equal(player.currentTime,27);assert.equal(released,0);
 }
-button('Unmute video').props.onPress();draw();assert.equal(player.muted,false);assert.equal(created,1);assert.equal(plays,1,'expanding does not restart playback');
+button('Turn sound on').props.onPress();draw();assert.equal(player.muted,false);assert.equal(created,1);assert.equal(plays,1,'expanding does not restart playback');
 effects.forEach(e=>e?.cleanup?.());assert.equal(released,1);
 console.log('Video fullscreen lifecycle passed: audible default, mute, single retained player/surface, repeated expand/shrink and Android Back, playback position and bottom safe area. Phone acceptance remains required.');

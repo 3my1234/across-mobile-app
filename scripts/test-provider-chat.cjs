@@ -5,7 +5,7 @@ function run(code,globals){const ctx=vm.createContext(globals);vm.runInContext(t
 async function main(){
  const labels=run(fs.readFileSync(path.join(__dirname,'../components/servicePricing.ts'),'utf8').replace('export function','function'),{});
  assert.match(labels.servicePriceLabel({price:1000,currency_code:'NGN',attributes:{price_mode:'from'}}),/^From /);
- assert.equal(labels.servicePriceLabel({price:null,currency_code:'NGN'}),'Ask for a quote');
+ assert.equal(labels.servicePriceLabel({price:null,currency_code:'NGN'}),'Ask for the price');
  const pending=[];let conversation=null,messages=[];
  const listing={id:'service',title:'Repairs',provider_name:'Provider'};
  const g={recordDiscoveryContact:()=>{},threadETags:{current:new Map()},providerChatHistory:{get:()=>null,put:()=>{},clear:()=>{}},AppState:{currentState:'background'},mergeChatMessages:(current,incoming)=>Array.from(new Map([...current,...incoming].map(item=>[item.id,item])).values()),selected:listing,selectedRef:{current:listing},loading:false,token:'buyer',chatActor:{current:'buyer'},authHeaders:{Authorization:'Bearer buyer'},API_URL:'https://example.test',URLSearchParams,encodeURIComponent,Date,Map,Array,

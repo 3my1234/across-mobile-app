@@ -10,5 +10,5 @@ for (const changes of [{city: ''}, {state: ''}, {business_name: ''}, {contact_em
 assert.equal(policy.providerApplicationPayload({...form, website_url: 'https://example.test'}).website_url, 'https://example.test');
 console.log('Provider onboarding tests passed: same-account payload, category coverage, driver declaration, normalization and actionable validation.');
 
-assert.throws(()=>policy.providerApplicationPayload({...form,transport_role:''}),/Choose car driver or rider/);
+assert.throws(()=>policy.providerApplicationPayload({...form,transport_role:''}),/Choose: car driver or motorcycle rider/);
 assert.equal(policy.providerApplicationPayload({...form,is_driver:false}).transport_role,'');

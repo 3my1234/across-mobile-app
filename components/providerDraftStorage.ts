@@ -3,7 +3,7 @@ const prefix='atl:provider-listing-draft:v1:';let writes=Promise.resolve();
 export type SavedListingDraft={draft:Record<string,any>;numericText:Record<string,string>;step?:number;at:number};
 const key=(provider:string,kind:string)=>prefix+provider+':'+kind;
 export function saveListingDraft(provider:string,kind:string,value:SavedListingDraft){
- const raw=JSON.stringify(value);if(raw.length>250000)return Promise.reject(Error('This draft is too large to save on this phone. Save it to your account.'));
+ const raw=JSON.stringify(value);if(raw.length>250000)return Promise.reject(Error('This is too big to keep on this phone. Finish it and save it to your account.'));
  return writes=writes.catch(()=>{}).then(()=>AsyncStorage.setItem(key(provider,kind),raw));
 }
 export function clearListingDraft(provider:string,kind:string){return writes=writes.catch(()=>{}).then(()=>AsyncStorage.removeItem(key(provider,kind)));}

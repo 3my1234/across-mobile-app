@@ -97,8 +97,8 @@ function readableFulfillmentStatus(value: string) {
 }
 
 function fulfillmentRouteLabel(route?: string) {
-  if (route === "merchant_local") return "Local merchant delivery";
-  if (route === "merchant_cross_border") return "International merchant delivery";
+  if (route === "merchant_local") return "Delivered by the seller";
+  if (route === "merchant_cross_border") return "Delivered by the seller from abroad";
   return "International delivery";
 }
 
@@ -224,7 +224,7 @@ function AcrossApp() {
   const [searchQuery, setSearchQuery] = useState("");
  const [discoveryServiceID,setDiscoveryServiceID]=useState('');
  const openDiscoveryService=(id:string)=>{setSelectedProduct(null);setDiscoveryServiceID(id);setServiceInitialMode('explore');setActiveTab('services');setNotificationNavigationKey(n=>n+1);};
- const openDiscoveryCard=(card:DiscoveryCard)=>{void openDiscovery(card,{country:catalogCountry,state:catalogState,city:catalogCity},setSelectedProduct,openDiscoveryService).catch(error=>Alert.alert('Listing unavailable',error.message));};
+ const openDiscoveryCard=(card:DiscoveryCard)=>{void openDiscovery(card,{country:catalogCountry,state:catalogState,city:catalogCity},setSelectedProduct,openDiscoveryService).catch(error=>Alert.alert('Not available now',error.message));};
   const scrollY = useRef(new Animated.Value(0)).current;
   const trackScrollRef = useRef<ScrollView | null>(null);
   const [expandedOrderSummaries, setExpandedOrderSummaries] = useState<Record<string, boolean>>({});
@@ -659,7 +659,7 @@ function AcrossApp() {
     if (stage !== "app" || !token || !quote || !restoredPendingPayment.current) return;
     restoredPendingPayment.current = false;
     setPaymentState("waiting");
-    setPaymentMessage("Checking your previous payment...");
+    setPaymentMessage("Checking your last payment...");
     stopPaymentPolling();
     void finishPaymentWhenSettled(quote, true);
     // The ref makes this a one-shot recovery for a restored quote, not a general payment effect.
@@ -673,7 +673,7 @@ function AcrossApp() {
       if (!quote) return;
       stopPaymentPolling();
       setPaymentState("waiting");
-      setPaymentMessage("Checking whether Flutterwave has confirmed your payment…");
+      setPaymentMessage("Checking if your payment has arrived…");
       void finishPaymentWhenSettled(quote, false);
     });
     return () => subscription.remove();
@@ -730,9 +730,9 @@ function AcrossApp() {
         const current = await Notifications.getPermissionsAsync();
         const permission = current.status === "granted" ? current : current.canAskAgain ? await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } }) : current;
         if (authToken !== sessionTokenRef.current || version !== soundPreferenceVersion.current) return false;
-        if (permission.status !== "granted") { setNotificationStatus("Phone notifications are disabled. Open phone settings to allow them."); return false; }
+        if (permission.status !== "granted") { setNotificationStatus("Notifications are off. Open your phone settings to turn them on."); return false; }
         const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-        if (!projectId) { setNotificationStatus("Notification setup is missing from this build."); return false; }
+        if (!projectId) { setNotificationStatus("Notifications do not work in this version of the app."); return false; }
         const pushToken = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
         if (authToken !== sessionTokenRef.current || version !== soundPreferenceVersion.current) return false;
         const {response,body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/notifications/push-token`, {
@@ -746,10 +746,10 @@ function AcrossApp() {
         if (authToken !== sessionTokenRef.current || version !== soundPreferenceVersion.current) return false;
         pushSetupLastSuccess.current = {key,at:Date.now()};
         const phoneMuted = channel ? channel.sound === null || channel.importance < Notifications.AndroidImportance.DEFAULT : permission.ios?.allowsSound === false;
-        setNotificationStatus(!effectiveSound ? "Notification sounds are off." : phoneMuted ? "Phone settings silence notification sound. Open phone settings to turn sound on." : "Phone notifications are connected.");
+        setNotificationStatus(!effectiveSound ? "Notification sounds are off." : phoneMuted ? "Your phone has turned off the notification sound. Open phone settings to turn it on." : "Notifications are working on this phone.");
         return true;
       } catch {
-        if (authToken === sessionTokenRef.current && version === soundPreferenceVersion.current) setNotificationStatus("Notifications could not connect. We'll retry automatically when the app is active.");
+        if (authToken === sessionTokenRef.current && version === soundPreferenceVersion.current) setNotificationStatus("Notifications are not working now. We'll try again when you open the app.");
         return false;
       }
     })();
@@ -760,16 +760,16 @@ function AcrossApp() {
   async function sendNotificationTest() {
     if (!token || notificationTestFlight.current) return;
     const actor = token, version = soundPreferenceVersion.current;
-    if (!notificationSoundEnabled) {setNotificationStatus('Turn notification sound on before sending a test.'); return;}
+    if (!notificationSoundEnabled) {setNotificationStatus('Turn the notification sound on first.'); return;}
     notificationTestFlight.current = true; setNotificationTestBusy(true); setNotificationTestId('');
     try {
       if (!await registerPushNotifications(actor, true, true) || actor !== sessionTokenRef.current || version !== soundPreferenceVersion.current) return;
       const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/notifications/test-push`, {method: 'POST', headers: {Authorization: `Bearer ${actor}`, 'Content-Type': 'application/json'}, body: JSON.stringify({token: pushTokenRef.current})}, 15000);
       if (actor !== sessionTokenRef.current || version !== soundPreferenceVersion.current) return;
-      if (!response.ok || body?.queued !== true) throw Error(typeof body?.message === 'string' ? body.message : 'The notification test could not be queued.');
+      if (!response.ok || body?.queued !== true) throw Error(typeof body?.message === 'string' ? body.message : 'The test did not send.');
       if (typeof body.notification_id === 'string' && /^[a-f0-9-]{36}$/i.test(body.notification_id)) setNotificationTestId(body.notification_id);
-      setNotificationStatus('Test queued for this phone. Queued does not confirm delivery or sound. Check the phone notification; if silent, check phone settings. Wait 30 seconds before another test.');
-    } catch (failure) {if (actor === sessionTokenRef.current && version === soundPreferenceVersion.current) setNotificationStatus(failure instanceof Error ? failure.message : 'Notification test failed. Retry when connected.');}
+      setNotificationStatus('Test sent. Wait for the notification on this phone. If there is no sound, check your phone settings. Wait 30 seconds before you test again.');
+    } catch (failure) {if (actor === sessionTokenRef.current && version === soundPreferenceVersion.current) setNotificationStatus(failure instanceof Error ? failure.message : 'The test did not work. Check your internet and try again.');}
     finally {notificationTestFlight.current = false; if (actor === sessionTokenRef.current) setNotificationTestBusy(false);}
   }
 
@@ -790,7 +790,7 @@ function AcrossApp() {
     const version = ++soundPreferenceVersion.current;
     notificationSoundEnabled = next;
     setSoundEnabled(next);
-    try { await writeNotificationSoundEnabled(next); } catch { if (version === soundPreferenceVersion.current) { notificationSoundEnabled = previous; setSoundEnabled(previous); setNotificationStatus("Sound preference could not be saved. Please try again."); } return; }
+    try { await writeNotificationSoundEnabled(next); } catch { if (version === soundPreferenceVersion.current) { notificationSoundEnabled = previous; setSoundEnabled(previous); setNotificationStatus("We could not save this. Please try again."); } return; }
     if (version !== soundPreferenceVersion.current) return;
     if (token) await registerPushNotifications(token, next);
   }
@@ -851,11 +851,11 @@ function AcrossApp() {
     setNotifications(items => items.map(item => ({ ...item, is_read: true })));
     try {
       const response = await fetch(`${API_URL}/api/v1/notifications/read-all`, { method: "PATCH", headers: { Authorization: `Bearer ${token}` } });
-      if (!response.ok) throw new Error("Could not mark notifications as read");
+      if (!response.ok) throw new Error("We could not mark these as read");
       await loadNotifications();
     } catch {
       setNotifications(previous);
-      Alert.alert("Unable to update notifications", "Check your connection and try again.");
+      Alert.alert("Notifications were not updated", "Check your internet and try again.");
     }
   }
 
@@ -1140,27 +1140,27 @@ function AcrossApp() {
       };
       // Signup is deliberately one request; this helper only wraps exact login.
       const reply = login ? await loginWithOverloadRetry(send, attempt.signal, wait => {
-        if (attempt.current()) setLoginNotice(`Sign-in is busy. Trying again in about ${Math.ceil(wait.delayMs / 1000)} seconds (${wait.nextAttempt} of ${wait.maxAttempts}). You can cancel.`);
+        if (attempt.current()) setLoginNotice(`Many people are signing in. Trying again in about ${Math.ceil(wait.delayMs / 1000)} seconds (${wait.nextAttempt} of ${wait.maxAttempts}). You can cancel.`);
       }) : await send(attempt.signal);
       if (!attempt.current()) return;
       const r = reply.response, d = reply.body;
       if (d.requires_email_verification) {
         setAuthMode('signin');
-        Alert.alert('Verify your email', 'Your verification email is queued. Delivery is usually quick, but can take several minutes. Check your inbox and Spam/Junk folder. Confirm it before signing in and avoid requesting duplicates immediately.');
+        Alert.alert('Confirm your email', 'We are sending you an email. It can take a few minutes. Look in your inbox and in Spam or Junk. Open it and tap the link before you sign in. Please do not ask for another one yet.');
         return;
       }
       if (r.status === 409) {
-        Alert.alert('Account conflict', d?.message || 'An account already uses these details.', [
+        Alert.alert('You already have an account', d?.message || 'Someone already registered with these details. Try signing in.', [
           { text: 'Cancel', style: 'cancel' }, { text: 'Sign in', onPress: () => setAuthMode('signin') },
-          { text: 'Resend email', onPress: () => { void resendVerification(snapshot.email || ''); } },
+          { text: 'Send the email again', onPress: () => { void resendVerification(snapshot.email || ''); } },
         ]); return;
       }
       if (login && r.status === 503) throw new LoginTemporarilyBusy();
-      if (!r.ok) throw new Error(formatHttpError(r, d, 'Auth failed'));
+      if (!r.ok) throw new Error(formatHttpError(r, d, 'Sign in did not work'));
       const saved = await saveSession(d, attempt.current);
       if (saved && attempt.current()) setWorkspaceIntent(intent);
     } catch (e) {
-      if (attempt.current() && !(e instanceof LoginCancelled)) Alert.alert(login ? 'Unable to sign in' : 'Unable to create account', e instanceof Error ? e.message : 'Check your connection, then try again.');
+      if (attempt.current() && !(e instanceof LoginCancelled)) Alert.alert(login ? 'Sign in did not work' : 'We could not create your account', e instanceof Error ? e.message : 'Check your internet and try again.');
     } finally {
       if (attempt.current()) { passwordAttempt.current = false; setBusy(false); setLoginNotice(''); }
       attempt.finish();
@@ -1171,7 +1171,7 @@ function AcrossApp() {
     if (authAttempts.current.pending || busy || oauthBusy) return;
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) {
-      Alert.alert("Email required", "Enter your email address first.");
+      Alert.alert("Enter your email", "Type your email address first.");
       return;
     }
     const attempt = authAttempts.current.begin(); if (!attempt) return;
@@ -1187,14 +1187,14 @@ function AcrossApp() {
       if (r.status === 429) {
         const seconds = Math.max(1, Number(d?.retry_after_seconds || r.headers.get("Retry-After") || 60));
         const minutes = Math.max(1, Math.ceil(seconds / 60));
-        Alert.alert("Email still being delivered", `Please wait about ${minutes} minute${minutes === 1 ? "" : "s"} before requesting another copy. Check your inbox and Spam/Junk folder first.`);
+        Alert.alert("The email is on its way", `Please wait about ${minutes} minute${minutes === 1 ? "" : "s"} before you ask for another one. Look in your inbox and in Spam or Junk first.`);
         return;
       }
-      if (!r.ok) throw new Error(formatHttpError(r, d, "Could not resend verification"));
-      Alert.alert("Verification email", d?.message || "If the account exists, a verification email has been sent. Check your inbox and Spam/Junk folder.");
+      if (!r.ok) throw new Error(formatHttpError(r, d, "We could not send the email again"));
+      Alert.alert("Confirm your email", d?.message || "If you have an account, we sent you an email. Look in your inbox and in Spam or Junk.");
     } catch (e) {
       if (!attempt.current()) return;
-      Alert.alert("Failed", e instanceof Error ? e.message : "Could not resend verification");
+      Alert.alert("Failed", e instanceof Error ? e.message : "We could not send the email again");
     } finally {
       if (attempt.current()) setBusy(false);
       attempt.finish();
@@ -1202,9 +1202,9 @@ function AcrossApp() {
   }
 
   async function authenticateWithGoogle() {
-    if (!PRIVY_APP_ID || PRIVY_APP_ID.startsWith("REPLACE_ME")) { Alert.alert("Privy not configured"); return; }
+    if (!PRIVY_APP_ID || PRIVY_APP_ID.startsWith("REPLACE_ME")) { Alert.alert("Google sign-in is not ready"); return; }
     if (!privyReady || googleSessionClearing) {
-      Alert.alert("Sign-in is still preparing", "Check your internet connection and try again in a moment.");
+      Alert.alert("Please wait a moment", "Check your internet and try again soon.");
       return;
     }
     if (oauthBusy || busy || logoutInProgress.current) return;
@@ -1224,7 +1224,7 @@ function AcrossApp() {
       if (e?.code === 'attempted_login_with_oauth_while_already_logged_in' || msg.toLowerCase().includes("already logged in")) { await finishPrivyLogin(); return; }
       setOauthBusy(false); attempt.finish(); googleAttempt.current = null;
       if (e?.code === 'login_with_oauth_was_cancelled_by_user') return;
-      Alert.alert("Google sign-in failed", msg || "Check your connection, then try again.");
+      Alert.alert("Google sign-in did not work", msg || "Check your internet and try again.");
     }
   }
 
@@ -1238,12 +1238,12 @@ function AcrossApp() {
     try {
       const privyToken = await getPrivyAccessTokenWithRetry();
       if (!attempt.current()) return;
-      if (!privyToken) throw new Error("Could not get access token");
+      if (!privyToken) throw new Error("Google sign-in did not work");
       await validateSignupReferral(referralCode);
       if (!attempt.current()) return;
       const {response:r,body:d} = await googleSessionRequest(`${API_URL}/api/v1/auth/privy/verify`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${privyToken}`, "X-Client-Country-Code": catalogCountry }, body: JSON.stringify({ privy_token: privyToken, ...(referralCode.trim() ? {referral_code: referralCode.trim().toUpperCase()} : {}) }) }, attempt.signal);
       invalidGoogleSession = r.status === 401 || r.status === 403;
-      if (!r.ok) throw new Error(formatHttpError(r, d, "Verification failed"));
+      if (!r.ok) throw new Error(formatHttpError(r, d, "Google sign-in did not work"));
       if (!attempt.current()) return;
       const saved = await saveSession(d, attempt.current); if (saved && attempt.current()) { setWorkspaceIntent(intent); setOauthBusy(false); }
     } catch (e) {
@@ -1257,7 +1257,7 @@ function AcrossApp() {
         try {await privyLogout();} catch {if (attempt.current()) setGoogleSessionClearing(false);}
       }
       if (!attempt.current()) return;
-      Alert.alert("Google sign-in could not finish", e instanceof Error ? e.message : "Check your connection, then try again.");
+      Alert.alert("Google sign-in did not finish", e instanceof Error ? e.message : "Check your internet and try again.");
     } finally { if (googleVerificationInFlight.current === attempt) googleVerificationInFlight.current = null; if (attempt.current()) { googleWorkspaceIntent.current = 'auto'; setBusy(false); googleAttempt.current = null; } attempt.finish(); }
   }
 
@@ -1292,7 +1292,7 @@ function AcrossApp() {
     if (authAttempts.current.pending || busy || oauthBusy) return;
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) {
-      Alert.alert("Email required", "Enter your email address first.");
+      Alert.alert("Enter your email", "Type your email address first.");
       return;
     }
     const attempt = authAttempts.current.begin(); if (!attempt) return;
@@ -1305,11 +1305,11 @@ function AcrossApp() {
       });
       const d = await readResponseBody(r);
       if (!attempt.current()) return;
-      if (!r.ok) throw new Error(formatHttpError(r, d, "Could not request password reset"));
-      Alert.alert("Check your email", d?.message || "If an account exists for that email, a password reset link has been sent. Check your inbox and Spam/Junk folder.");
+      if (!r.ok) throw new Error(formatHttpError(r, d, "We could not send the email"));
+      Alert.alert("Check your email", d?.message || "If you have an account with that email, we sent a link to change your password. Look in your inbox and in Spam or Junk.");
     } catch (e) {
       if (!attempt.current()) return;
-      Alert.alert("Failed", e instanceof Error ? e.message : "Could not request password reset");
+      Alert.alert("Failed", e instanceof Error ? e.message : "We could not send the email");
     } finally {
       if (attempt.current()) setBusy(false);
       attempt.finish();
@@ -1325,7 +1325,7 @@ function AcrossApp() {
   }
   function removeFromCart(p: Product) {
     if (quote?.cart_group_key === cartGroupKey(p) || (busy && activeTab === "cart")) {
-      Alert.alert("Checkout in progress", "Finish or check this payment before changing its items.");
+      Alert.alert("You are already paying", "Finish this payment, or check it, before you change the items.");
       return;
     }
     const q = getCartQuantity(p.sku);
@@ -1343,25 +1343,25 @@ function AcrossApp() {
   async function checkoutSelectedGroup() {
     if (!token || (!quote && checkoutItems.length === 0)) return;
     if (!profile) {
-      Alert.alert("Delivery address unavailable", "Reload your account details before paying.");
+      Alert.alert("We could not load your address", "Refresh your account before you pay.");
       return;
     }
     const market = buyerMarkets.find(item => item.country_code === catalogCountry);
     if (!market || checkoutItems.some(item => item.product.currency !== market.currency_code)) {
       clearPendingPayment();
-      Alert.alert("Delivery market changed", "Refresh your cart to see the delivered prices for your country before paying.");
+      Alert.alert("Your delivery country changed", "Refresh your cart to see the new prices before you pay.");
       void loadProducts(true);
       return;
     }
     if (quote && (quote.country_code !== catalogCountry || quote.currency !== market.currency_code)) {
       clearPendingPayment();
-      Alert.alert("Delivery market changed", "Your previous checkout price belongs to another delivery country. Review the current price and try again.");
+      Alert.alert("Your delivery country changed", "The old price was for another country. Check the new price and try again.");
       void loadProducts(true);
       return;
     }
     if (quote && (!quote.delivery_address || deliveryAddressKey(quote.delivery_address) !== deliveryAddressKey(profile))) {
       clearPendingPayment();
-      Alert.alert("Delivery address changed", "Review a new total for your current delivery address before paying.");
+      Alert.alert("Your address changed", "Check the new total before you pay.");
       return;
     }
     const missingProfileFields = [
@@ -1375,7 +1375,7 @@ function AcrossApp() {
     if (profile && missingProfileFields.length > 0) {
       setActiveTab("account");
       setEditingProfile(true);
-      Alert.alert("Complete your profile", `Add your ${missingProfileFields.join(", ")} before purchasing. Your delivery address is checked against the seller's delivery area.`);
+      Alert.alert("Finish your details", `Add your ${missingProfileFields.join(", ")} before you buy. We use your address to check if the seller can deliver to you.`);
       return;
     }
     if (quote) {
@@ -1395,7 +1395,7 @@ function AcrossApp() {
           setActiveTab("account");
           setEditingProfile(true);
         }
-        throw new Error(errData.message || "Checkout failed");
+        throw new Error(errData.message || "Payment did not start");
       }
       const q = quotePayload as Quote;
       if (actor !== sessionTokenRef.current) return;
@@ -1404,7 +1404,7 @@ function AcrossApp() {
       setQuote(q);
       void loadXPBalance(token);
       await SecureStore.setItemAsync(PENDING_PAYMENT_KEY, JSON.stringify({ quote: q, cart_fingerprint: cartFingerprint(selectedItems) }));
-      Alert.alert("Review your total and address", `Deliver to ${[q.delivery_address?.address, q.delivery_address?.city, q.delivery_address?.state, q.delivery_address?.country_code].filter(Boolean).join(", ")}.\n\nProduct ${money(q.items_total, q.currency)} + delivery ${money(q.shipping_fee, q.currency)} + service fee ${money(q.platform_fee_before_xp ?? q.platform_fee, q.currency)}${q.xp_discount ? ` - XP discount ${money(q.xp_discount,q.currency)}` : ""} = ${money(q.grand_total, q.currency)}. Review the breakdown, then tap Continue payment.`);
+      Alert.alert("Check your total and address", `Deliver to ${[q.delivery_address?.address, q.delivery_address?.city, q.delivery_address?.state, q.delivery_address?.country_code].filter(Boolean).join(", ")}.\n\nProduct ${money(q.items_total, q.currency)} + delivery ${money(q.shipping_fee, q.currency)} + service fee ${money(q.platform_fee_before_xp ?? q.platform_fee, q.currency)}${q.xp_discount ? ` - XP discount ${money(q.xp_discount,q.currency)}` : ""} = ${money(q.grand_total, q.currency)}. Check it, then tap Continue payment.`);
     } catch (e) { Alert.alert("Failed", e instanceof Error ? e.message : ""); } finally { setBusy(false); }
   }
 
@@ -1414,12 +1414,12 @@ function AcrossApp() {
     setBusy(true);
     try {
       const {response,body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/checkout/quotes/${pendingOrder}/release-xp`, {method:"POST",headers:{Authorization:`Bearer ${token}`}});
-      if (!response.ok) throw new Error(body.message || "Could not change checkout");
+      if (!response.ok) throw new Error(body.message || "We could not change this");
       if (quoteRef.current?.order_id !== pendingOrder || token !== sessionTokenRef.current) return;
       clearPendingPayment();
       setPaymentState("idle");setPaymentMessage("");
       void loadXPBalance(token);
-    } catch(error) { Alert.alert("Checkout unchanged", error instanceof Error ? error.message : "Please try again"); }
+    } catch(error) { Alert.alert("Nothing changed", error instanceof Error ? error.message : "Please try again"); }
     finally {setBusy(false);}
   }
 
@@ -1430,7 +1430,7 @@ function AcrossApp() {
     try {
       const redirectUrl = "across://payments/flutterwave";
       setPaymentState("waiting");
-      setPaymentMessage("Preparing secure Flutterwave checkout...");
+      setPaymentMessage("Opening the payment page...");
       let r: Response | null = null;
       let d: any = {};
       for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -1442,16 +1442,16 @@ function AcrossApp() {
           if (attempt === 1) throw error;
         }
         if (attempt === 0) {
-          setPaymentMessage("Secure checkout is taking longer than expected. Retrying...");
+          setPaymentMessage("The payment page is slow. Trying again...");
           await sleep(500);
         }
       }
       if (r?.status === 409 && String(d.message || "").includes("XP quote")) clearPendingPayment();
-      if (!r?.ok) throw new Error(d.message || "Flutterwave checkout is temporarily unavailable. Please try again.");
+      if (!r?.ok) throw new Error(d.message || "The payment page is not working now. Please try again.");
       const checkoutLink = d.checkout_link || d.response?.data?.link;
-      if (!checkoutLink) throw new Error("Payment link unavailable");
-      if (!/^https:\/\//i.test(checkoutLink)) throw new Error("Payment provider returned an invalid checkout link");
-      setPaymentState("waiting"); setPaymentMessage("Opening Flutterwave checkout...");
+      if (!checkoutLink) throw new Error("The payment page did not open");
+      if (!/^https:\/\//i.test(checkoutLink)) throw new Error("The payment page did not open");
+      setPaymentState("waiting"); setPaymentMessage("Opening the payment page...");
       if (Platform.OS === "android") {
         try {
           const result = await WebBrowser.openBrowserAsync(checkoutLink, {
@@ -1461,13 +1461,13 @@ function AcrossApp() {
             controlsColor: "#FFFFFF",
             showTitle: true
           });
-          if (result.type !== "opened") throw new Error("checkout browser did not open");
+          if (result.type !== "opened") throw new Error("The payment page did not open");
         } catch {
           const canOpen = await Linking.canOpenURL(checkoutLink);
-          if (!canOpen) throw new Error("No browser is available to open Flutterwave checkout");
+          if (!canOpen) throw new Error("Your phone has no browser to open the payment page");
           await Linking.openURL(checkoutLink);
         }
-        setPaymentMessage("Checkout is open in your recent apps. After card or bank-transfer payment, return here and confirmation will resume automatically.");
+        setPaymentMessage("The payment page is still open on your phone. After you pay, come back here and we will check it.");
         stopPaymentPolling();
         void finishPaymentWhenSettled(q, true);
         return;
@@ -1477,24 +1477,24 @@ function AcrossApp() {
         ? String(new URL(result.url).searchParams.get("status") || "").toLowerCase()
         : "";
       if (result.type === "cancel" || result.type === "dismiss") {
-        setPaymentState("failed"); setPaymentMessage("Checkout closed. Your cart and pending order are saved; tap Check payment status after completing a transfer.");
+        setPaymentState("failed"); setPaymentMessage("You closed the payment page. Your cart and order are saved. If you paid, tap Check payment status.");
         stopPaymentPolling();
         void finishPaymentWhenSettled(q, true);
         return;
       }
       if (redirectStatus === "cancelled" || redirectStatus === "canceled" || redirectStatus === "failed") {
-        setPaymentState("failed"); setPaymentMessage("Payment was not completed. Cart kept for retry.");
+        setPaymentState("failed"); setPaymentMessage("You did not finish paying. Your cart is still here.");
         stopPaymentPolling();
         void finishPaymentWhenSettled(q, true, result.type === "success" && "url" in result ? result.url : "");
         return;
       }
-      setPaymentState("waiting"); setPaymentMessage("Verifying payment in the background. You can continue using the app.");
+      setPaymentState("waiting"); setPaymentMessage("We are checking your payment. You can keep using the app.");
       stopPaymentPolling();
       void finishPaymentWhenSettled(q, false, result.type === "success" && "url" in result ? result.url : "");
     } catch (e) {
       setPaymentState("failed");
-      setPaymentMessage(e instanceof Error ? e.message : "Payment failed");
-      Alert.alert("Payment Failed", e instanceof Error ? e.message : "");
+      setPaymentMessage(e instanceof Error ? e.message : "Payment did not work");
+      Alert.alert("Payment did not work", e instanceof Error ? e.message : "");
     } finally { setPaymentBusy(false); }
   }
   function updateProductSnapshot(updated: Product) {
@@ -1522,7 +1522,7 @@ function AcrossApp() {
     if (!quote || !token || busy) return;
     setBusy(true);
     setPaymentState("waiting");
-    setPaymentMessage("Checking Flutterwave for confirmation…");
+    setPaymentMessage("Checking your payment…");
     stopPaymentPolling();
     try {
       const settled = await verifyPaymentWithBackend(quote.order_id);
@@ -1570,7 +1570,7 @@ function AcrossApp() {
         return false;
       }
       if (response.status === 409 || response.status === 500 || response.status === 503) {
-        paymentConfirmationIssue.current = "We could not finish recording this payment. Your order is saved. Do not pay again; retry Check payment status or contact support.";
+        paymentConfirmationIssue.current = "We could not finish checking this payment. Your order is saved. Do not pay again. Tap Check payment status, or contact Support.";
         setPaymentState("waiting");
         setPaymentMessage(paymentConfirmationIssue.current);
         return false;
@@ -1604,7 +1604,7 @@ function AcrossApp() {
     const remainingGroups = groupCart(cartRef.current).length;
     Alert.alert("Payment successful", remainingGroups
       ? `This order is paid. You still have ${remainingGroups} unpaid ${remainingGroups === 1 ? "group" : "groups"} in your cart. Would you like to pay for the next group?`
-      : "Your order is paid. You can follow its delivery in Track.", remainingGroups
+      : "Your order is paid. You can see where it is in Track.", remainingGroups
       ? [{text: "View this order", onPress: () => setActiveTab("track")}, {text: "Pay for remaining items", onPress: () => setActiveTab("cart")}]
       : [{text: "View order", onPress: () => setActiveTab("track")}]);
   }
@@ -1630,7 +1630,7 @@ function AcrossApp() {
         if (generation !== paymentPollGeneration.current || paymentConfirmationIssue.current) return false;
       }
       const r = await fetchWithTimeout(`${API_URL}/api/v1/orders/${orderId}/payment-status`, { cache: "no-store", headers: { Authorization: `Bearer ${authToken}` } });
-      if (!r.ok) throw new Error("status unavailable");
+      if (!r.ok) throw new Error("We could not check");
       const d = await r.json();
       if (generation !== paymentPollGeneration.current || sessionTokenRef.current !== authToken) return false;
       const state = String(d.payment_state || "pending");
@@ -1639,12 +1639,12 @@ function AcrossApp() {
         await Promise.all([loadNotifications(token), loadXPBalance(token), loadOrders(token)]);
         return true;
       }
-      if (!silent) { setPaymentState("waiting"); setPaymentMessage("Waiting for Flutterwave to confirm."); }
+      if (!silent) { setPaymentState("waiting"); setPaymentMessage("We are waiting for your payment to arrive."); }
       if (attempts < 12) {
         await sleep(2500);
         return pollPaymentStatus(orderId, attempts + 1, silent, generation);
       } else {
-        if (!silent) { setPaymentState("waiting"); setPaymentMessage("Payment is still being confirmed in the background. You can safely leave this page."); }
+        if (!silent) { setPaymentState("waiting"); setPaymentMessage("We are still checking your payment. You can leave this page."); }
         return false;
       }
     } catch {
@@ -1652,7 +1652,7 @@ function AcrossApp() {
         await sleep(2500);
         return pollPaymentStatus(orderId, attempts + 1, silent, generation);
       }
-      if (!silent) { setPaymentState("waiting"); setPaymentMessage("Payment is still being confirmed in the background. You can safely leave this page."); }
+      if (!silent) { setPaymentState("waiting"); setPaymentMessage("We are still checking your payment. You can leave this page."); }
       return false;
     }
   }
@@ -1663,12 +1663,12 @@ function AcrossApp() {
     try {
       const r = await fetch(`${API_URL}/api/v1/xp/daily-login`, { method: "POST", headers: { Authorization: `Bearer ${authToken}` } });
       const d = await readResponseBody(r);
-      if (!r.ok) throw new Error(formatHttpError(r, d, "Could not claim daily XP"));
+      if (!r.ok) throw new Error(formatHttpError(r, d, "We could not add your daily XP"));
       setXpClaimed(true);
       await Promise.all([loadXPBalance(authToken), loadNotifications(authToken)]);
-      if (showFeedback) Alert.alert(d.claimed ? "XP Earned!" : "Already claimed", d.message || "Daily XP updated");
+      if (showFeedback) Alert.alert(d.claimed ? "XP Earned!" : "You already got it today", d.message || "Daily XP");
     } catch (e) {
-      if (showFeedback) Alert.alert("Failed", e instanceof Error ? e.message : "Could not claim daily XP");
+      if (showFeedback) Alert.alert("Failed", e instanceof Error ? e.message : "We could not add your daily XP");
     } finally {
       if (showFeedback) setBusy(false);
     }
@@ -1711,14 +1711,14 @@ function AcrossApp() {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await readResponseBody(r);
-      if (!r.ok) throw new Error(formatHttpError(r, data, "Confirmation failed"));
+      if (!r.ok) throw new Error(formatHttpError(r, data, "That did not work"));
       setDeliveryConfirmOrder(null);
-      Alert.alert("Receipt confirmed", "Thank you. Leave your first review to earn 1 XP. Your XP counts towards a cash withdrawal from 1,000 XP.");
+      Alert.alert("Thank you for confirming", "Thank you. Your first review gives you 1 XP. You can withdraw cash from 1,000 XP.");
       await loadOrders(token);
       await loadNotifications(token);
       void loadXPBalance(token);
     } catch (e) {
-      Alert.alert("Failed", e instanceof Error ? e.message : "Could not confirm delivery");
+      Alert.alert("Failed", e instanceof Error ? e.message : "We could not save this");
     } finally {
       setBusy(false);
     }
@@ -1735,7 +1735,7 @@ function AcrossApp() {
     if(!cursor&&!supportTicketsRef.current.length)void privateChatStore.get(token,"support:inbox").then(saved=>{if(!networkApplied&&seq===supportTicketRequest.current&&token===sessionTokenRef.current&&!supportTicketsRef.current.length&&Array.isArray(saved?.tickets)){hydrated=true;setSupportTickets(saved.tickets);setTicketListCursor(saved.cursor||"");}});
     try {
       const {response:r,body:d} = await fetchHistoryJSON(`${API_URL}/api/v1/support/tickets?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
-      if (!r.ok) throw new Error(d.message || "Support history unavailable");
+      if (!r.ok) throw new Error(d.message || "Your messages did not load");
       if (seq !== supportTicketRequest.current || token !== sessionTokenRef.current) return;
       networkApplied=true;
       if(!cursor)privateChatStore.put(token,"support:inbox",{tickets:d.tickets||[],cursor:d.next_cursor||""});
@@ -1747,14 +1747,14 @@ function AcrossApp() {
       if (cursor || !hadHistory || hydrated) setTicketListCursor(d.next_cursor || "");
       setSupportError("");
       setSelectedTicket(current => current ? (d.tickets || []).find((ticket: SupportTicket) => ticket.id === current.id) || current : null);
-    } catch (error) { if (seq === supportTicketRequest.current && token === sessionTokenRef.current) setSupportError(error instanceof Error ? error.message : "Support history unavailable. Pull to retry."); }
+    } catch (error) { if (seq === supportTicketRequest.current && token === sessionTokenRef.current) setSupportError(error instanceof Error ? error.message : "Your messages did not load. Pull down to try again."); }
     finally { if (supportReads.current.get(key) === seq) supportReads.current.delete(key); if (seq === supportTicketRequest.current) setSupportLoading(false); }
   }
 
   async function createSupportTicket() {
     if (!token) return;
     if (!supportSubject.trim() || !supportMessage.trim()) {
-      Alert.alert("Missing information", "Enter a subject and describe how we can help.");
+      Alert.alert("Something is missing", "Write what it is about, and how we can help.");
       return;
     }
     setBusy(true);
@@ -1762,9 +1762,9 @@ function AcrossApp() {
       const r = await fetch(`${API_URL}/api/v1/support/tickets`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ subject: supportSubject.trim(), message: supportMessage.trim() }) });
       if (!r.ok) {
         const payload = await r.json().catch(() => ({}));
-        throw new Error(payload?.error || "Failed to create ticket");
+        throw new Error(payload?.error || "Your message did not send");
       }
-      setSupportSubject(""); setSupportMessage(""); setShowSupportForm(false); Alert.alert("Ticket Created", "We'll get back to you soon."); await loadSupportTickets();
+      setSupportSubject(""); setSupportMessage(""); setShowSupportForm(false); Alert.alert("Message sent", "We'll get back to you soon."); await loadSupportTickets();
     } catch (e) { Alert.alert("Failed", e instanceof Error ? e.message : ""); } finally { setBusy(false); }
   }
 
@@ -1779,7 +1779,7 @@ function AcrossApp() {
     if(!cursor&&!ticketMessagesRef.current.length)void privateChatStore.get(token,"support:"+ticketId).then(saved=>{if(!networkApplied&&seq===supportMessageRequest.current&&token===sessionTokenRef.current&&visibleSupport.current.ticket===ticketId&&!ticketMessagesRef.current.length&&Array.isArray(saved?.messages)){hydrated=true;supportChatHistory.get(token,ticketId);supportChatHistory.put(token,ticketId,saved.messages,saved.cursor||"");setTicketMessages(saved.messages);setSupportCursor(saved.cursor||"");if(saved.status)setSelectedTicket(current=>current?.id===ticketId?{...current,status:saved.status}:current);}});
     try {
       const {response:r,body:d} = await fetchHistoryJSON(`${API_URL}/api/v1/support/tickets/${ticketId}/messages?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, {cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
-      if (!r.ok) throw new Error(d.message || "Conversation unavailable");
+      if (!r.ok) throw new Error(d.message || "This chat did not load");
       if (seq !== supportMessageRequest.current || token !== sessionTokenRef.current) return;
       networkApplied=true;
       if(!cursor)privateChatStore.put(token,"support:"+ticketId,{messages:d.messages||[],cursor:d.next_cursor||"",status:d.ticket_status});
@@ -1802,7 +1802,7 @@ function AcrossApp() {
         if (ack.ok && seq === supportMessageRequest.current && token === sessionTokenRef.current) setSupportTickets(current=>current.map(item=>item.id===ticketId?{...item,unread_count:read.unread_count || 0}:item));
       }
       setSupportError("");
-    } catch (error) { if (seq === supportMessageRequest.current && token === sessionTokenRef.current) setSupportError(error instanceof Error ? error.message : "Conversation unavailable. Pull to retry."); }
+    } catch (error) { if (seq === supportMessageRequest.current && token === sessionTokenRef.current) setSupportError(error instanceof Error ? error.message : "This chat did not load. Pull down to try again."); }
     finally { if (supportReads.current.get(key) === seq) supportReads.current.delete(key); if (seq === supportMessageRequest.current) setMessageLoading(false); }
   }
 
@@ -1816,11 +1816,11 @@ function AcrossApp() {
         body: JSON.stringify({ message: text.trim() })
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload?.error || payload?.message || "Failed to send reply");
+      if (!response.ok) throw new Error(payload?.error || payload?.message || "Your reply did not send");
       setSelectedTicket(current => current ? { ...current, status: "open" } : current);
       await Promise.all([loadTicketMessages(selectedTicket.id), loadSupportTickets()]);
     } catch (error) {
-      Alert.alert("Reply not sent", error instanceof Error ? error.message : "Please try again.");
+      Alert.alert("Your reply did not send", error instanceof Error ? error.message : "Please try again.");
       throw error;
     } finally {
       setBusy(false);
@@ -1834,7 +1834,7 @@ function AcrossApp() {
     try {
       const response = await fetchWithTimeout(`${API_URL}/api/v1/profile`, { cache: "no-store", headers: { Authorization: `Bearer ${authToken}` } });
       const data = await readResponseBody(response);
-      if (!response.ok) throw new Error(formatHttpError(response, data, "Could not load profile"));
+      if (!response.ok) throw new Error(formatHttpError(response, data, "Your profile did not load"));
       if (generation !== profileRequest.current || authToken !== sessionTokenRef.current) return;
       setProfile(data);
       if (editingProfileRef.current) return;
@@ -1849,12 +1849,12 @@ function AcrossApp() {
       setProfileDob(data.date_of_birth ? data.date_of_birth.slice(0, 10) : "");
       setProfileAvatar(data.avatar_url || "");
     } catch (error) {
-      console.warn("Profile load failed", error);
+      console.warn("Your profile did not load", error);
     }
   }
 
   async function saveProfile() {
-    if (!token) { Alert.alert("Session expired", "Please sign in again."); return; }
+    if (!token) { Alert.alert("Please sign in again", "You were signed out to keep your account safe."); return; }
     setBusy(true);
     try {
       const body: any = {
@@ -1875,20 +1875,20 @@ function AcrossApp() {
         body: JSON.stringify(body)
       });
       const data = await readResponseBody(response);
-      if (!response.ok) throw new Error(formatHttpError(response, data, "Failed to save profile"));
+      if (!response.ok) throw new Error(formatHttpError(response, data, "We could not save your details"));
       if (deliveryAddressKey(body) !== deliveryAddressKey(profile)) clearPendingPayment();
-      Alert.alert("Saved", "Your profile has been updated.");
+      Alert.alert("Saved", "Your details have been saved.");
       setEditingProfile(false);
       await loadProfile(token);
     } catch (error) {
-      Alert.alert("Profile not saved", error instanceof Error ? error.message : "Please try again");
+      Alert.alert("We could not save your details", error instanceof Error ? error.message : "Please try again");
     } finally {
       setBusy(false);
     }
   }
 
   async function pickAvatar() {
-    if (!token) { Alert.alert("Session expired", "Please sign in again."); return; }
+    if (!token) { Alert.alert("Please sign in again", "You were signed out to keep your account safe."); return; }
     const result = await chooseLibraryMedia({ mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
     if (result.canceled || !result.assets[0]) return;
 
@@ -1905,12 +1905,12 @@ function AcrossApp() {
         body: JSON.stringify({ filename, mimeType, scope: "profile" })
       });
       const presign = await readResponseBody(presignResponse);
-      if (!presignResponse.ok) throw new Error(formatHttpError(presignResponse, presign, "Upload preparation failed"));
-      if (!presign.uploadUrl || !(presign.viewUrl || presign.publicUrl)) throw new Error("Upload service returned an incomplete response");
+      if (!presignResponse.ok) throw new Error(formatHttpError(presignResponse, presign, "The photo did not upload"));
+      if (!presign.uploadUrl || !(presign.viewUrl || presign.publicUrl)) throw new Error("The photo did not upload");
 
       const blob = await fetch(asset.uri).then(response => response.blob());
       const uploadResponse = await fetch(presign.uploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: blob });
-      if (!uploadResponse.ok) throw new Error(`Image upload failed (HTTP ${uploadResponse.status})`);
+      if (!uploadResponse.ok) throw new Error(`The photo did not upload (${uploadResponse.status})`);
 
       const avatarUrl = presign.viewUrl || presign.publicUrl;
       const saveResponse = await fetch(`${API_URL}/api/v1/profile`, {
@@ -1919,18 +1919,18 @@ function AcrossApp() {
         body: JSON.stringify({ avatar_url: avatarUrl })
       });
       const saveData = await readResponseBody(saveResponse);
-      if (!saveResponse.ok) throw new Error(formatHttpError(saveResponse, saveData, "Profile picture could not be saved"));
+      if (!saveResponse.ok) throw new Error(formatHttpError(saveResponse, saveData, "We could not save your picture"));
       setProfileAvatar(avatarUrl);
       await loadProfile(token);
     } catch (error) {
       setProfileAvatar(previousAvatar);
-      Alert.alert("Upload failed", error instanceof Error ? error.message : "Please try again");
+      Alert.alert("The photo did not upload", error instanceof Error ? error.message : "Please try again");
     } finally {
       setBusy(false);
     }
   }
   const countryNotice = detectedCountryCode && !buyerMarkets.some(market => market.country_code === detectedCountryCode)
-    ? `Checkout is not yet enabled for ${detectedCountryName || detectedCountryCode}. Choose an enabled country only if you can receive deliveries there.`
+    ? `We do not deliver to ${detectedCountryName || detectedCountryCode} yet. Choose another country only if you can receive things there.`
     : "";
 
   if (stage === "booting") return <LaunchScreen />;
@@ -1948,7 +1948,7 @@ function AcrossApp() {
       <StatusBar style={theme.dark ? "light" : "dark"} />
 
       {!providerWorkspaceVisible && <>
-      {providerToolReturn?.token === token && activeTab === 'support' && <Pressable accessibilityRole="button" accessibilityLabel="Back to provider tools" onPress={returnToProvider} style={{padding: 14, minHeight: 44}}><Text>Back</Text></Pressable>}
+      {providerToolReturn?.token === token && activeTab === 'support' && <Pressable accessibilityRole="button" accessibilityLabel="Back to My business" onPress={returnToProvider} style={{padding: 14, minHeight: 44}}><Text>Back</Text></Pressable>}
       <DriverPresenceNotice token={token}/>
       {/* Notification Bell */}
       <View style={{ position: "absolute", top: insets.top + 4, right: 12, zIndex: 100,flexDirection:'row',alignItems:'center' }}>
@@ -2013,13 +2013,13 @@ function AcrossApp() {
             contentContainerStyle={[s.productList, { paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} columnWrapperStyle={s.productRow}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })} scrollEventThrottle={16}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}
-            ListHeaderComponent={<>{stockView !== 'international' && savedCatalogKey === `${catalogCountry}|${catalogState}|${catalogCity}` && <Text accessibilityLiveRegion="polite" style={{paddingHorizontal:14,paddingVertical:8,color:theme.color('#66736F')}}>Saved listings. Connect to refresh prices and availability.</Text>}<DiscoverySections kind="product" owner={token} country={catalogCountry} state={catalogState} city={catalogCity} search={searchQuery || (selectedCategory === 'All' ? '' : selectedCategory)} active={activeTab === "home"&&!selectedProduct&&!providerWorkspaceVisible&&!showSettings&&!showNotifications&&!showReferrals} onOpen={openDiscoveryCard}/><View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
+            ListHeaderComponent={<>{stockView !== 'international' && savedCatalogKey === `${catalogCountry}|${catalogState}|${catalogCity}` && <Text accessibilityLiveRegion="polite" style={{paddingHorizontal:14,paddingVertical:8,color:theme.color('#66736F')}}>You are seeing saved items. Connect to the internet to see the latest prices.</Text>}<DiscoverySections kind="product" owner={token} country={catalogCountry} state={catalogState} city={catalogCity} search={searchQuery || (selectedCategory === 'All' ? '' : selectedCategory)} active={activeTab === "home"&&!selectedProduct&&!providerWorkspaceVisible&&!showSettings&&!showNotifications&&!showReferrals} onOpen={openDiscoveryCard}/><View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <Text style={{ color: theme.color("#191919", "color"), fontSize: 13, fontWeight: "800" }}>{stockView === "international" ? "Ships from abroad" : stockView === "local" ? "In your country" : "All products"}</Text>
                 <Text style={{ color: theme.color("#8C8C8C", "color"), fontSize: 12, fontWeight: "700" }}>{internationalLoading && stockView === "international" ? "Loading..." : `${visibleProducts.length} items`}</Text>
               </View>
 			</View></>}
-            ListEmptyComponent={<View style={s.emptyPanel}><Ionicons name="cube-outline" size={42} color={theme.color("#BFBFBF")} /><Text style={s.emptyPanelTitle}>{stockView === "international" ? (internationalFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || internationalFeed.status === "loading" ? "Loading products..." : internationalFeed.status === "error" ? "Could not load products. Please try again." : "No products available for this delivery area") : productFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || productFeed.status === "loading" ? "Loading products..." : productFeed.status === "error" ? "Could not load products. Please try again." : "No products available for this delivery area"}</Text>{(stockView === "international" ? internationalFeed.status === "error" : productFeed.status === "error") && <Pressable onPress={() => stockView === "international" ? setInternationalRefreshVersion(value=>value+1) : void loadProducts(true)}><Text style={{color: theme.color("#FF4747", "color"), padding: 12}}>Try again</Text></Pressable>}</View>}
+            ListEmptyComponent={<View style={s.emptyPanel}><Ionicons name="cube-outline" size={42} color={theme.color("#BFBFBF")} /><Text style={s.emptyPanelTitle}>{stockView === "international" ? (internationalFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || internationalFeed.status === "loading" ? "Loading products..." : internationalFeed.status === "error" ? "The products did not load. Please try again." : "No products for your area yet") : productFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || productFeed.status === "loading" ? "Loading products..." : productFeed.status === "error" ? "The products did not load. Please try again." : "No products for your area yet"}</Text>{(stockView === "international" ? internationalFeed.status === "error" : productFeed.status === "error") && <Pressable onPress={() => stockView === "international" ? setInternationalRefreshVersion(value=>value+1) : void loadProducts(true)}><Text style={{color: theme.color("#FF4747", "color"), padding: 12}}>Try again</Text></Pressable>}</View>}
             renderItem={({ item }) => <ProductCard product={item} cartQuantity={getCartQuantity(item.sku)} onPress={() => setSelectedProduct(item)} onAdd={() => addToCart(item)} />} />
         </RetainedFeedTab>
 
@@ -2029,9 +2029,9 @@ function AcrossApp() {
         {activeTab === "messages" && !providerWorkspaceVisible && token && <CommunityScreen key={`${token}:${notificationNavigationKey}`} token={token} bottomInset={0} initialMode={communityMode} initialConversationId={communityConversationId} initialHallRoomId={communityHallRoomId}/>}
 
         {activeTab === "cart" && <ScrollView contentContainerStyle={[s.screenPad,{paddingBottom:bottomInset+BOTTOM_NAV_HEIGHT+16}]}>
-          <Text style={s.panelTitle}>Contact sellers</Text><Text style={s.muted}>Product payments are arranged directly with sellers. Open a product and tap Message seller. Previous paid orders remain available in Track and payment history.</Text>
+          <Text style={s.panelTitle}>Contact sellers</Text><Text style={s.muted}>You agree payment with the seller. Open a product and tap "Message seller". Your old paid orders are in Track and Payment history.</Text>
           {cart.map(item=><Pressable key={item.product.id} style={s.panel} onPress={()=>setSelectedProduct(item.product)}><Text style={s.panelTitle}>{item.product.title}</Text><Text style={s.secondaryButtonText}>Message seller</Text></Pressable>)}
-          <Pressable style={s.primaryButton} onPress={()=>setActiveTab("home")}><Text style={s.primaryButtonText}>Browse products</Text></Pressable>
+          <Pressable style={s.primaryButton} onPress={()=>setActiveTab("home")}><Text style={s.primaryButtonText}>See products</Text></Pressable>
         </ScrollView>}
 
         {activeTab === "account" && showPaymentHistory && token && <PaymentHistoryScreen key={token} token={token} bottomInset={bottomInset + BOTTOM_NAV_HEIGHT} onBack={()=>setShowPaymentHistory(false)} onViewOrders={()=>{setShowPaymentHistory(false);setActiveTab("track");void loadOrders(token);}} onConfirmed={async orderId=>{if(quote?.order_id===orderId) await completeSuccessfulPayment();else await Promise.all([loadOrders(token),loadXPBalance(token),loadNotifications(token)]);}}/>}
@@ -2058,7 +2058,7 @@ function AcrossApp() {
                 </Pressable>
                 <TextInput style={s.input} value={profileName} onChangeText={setProfileName} onFocus={event => revealFocusedInput(accountScrollRef, event.nativeEvent.target)} placeholder="Full name" />
                 <TextInput style={s.input} value={profilePhone} onChangeText={setProfilePhone} onFocus={event => revealFocusedInput(accountScrollRef, event.nativeEvent.target)} placeholder="Phone number" keyboardType="phone-pad" />
-                <Text style={{ marginBottom: 8, fontWeight: "700", color: theme.color("#30423D", "color") }}>Delivery country and checkout currency</Text>
+                <Text style={{ marginBottom: 8, fontWeight: "700", color: theme.color("#30423D", "color") }}>Country where you want delivery</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>{buyerMarkets.map(market => <Pressable key={market.country_code} onPress={() => { if (profileCountryCode !== market.country_code) { setProfileCountryCode(market.country_code); setProfileAddress(""); setProfileCity(""); setProfileState(""); setProfilePostalCode(""); } }} style={[s.secondaryButton, { marginRight: 8, borderColor: theme.color(profileCountryCode === market.country_code ? "#12805F" : "#D0D5DD", "borderColor") }]}><Text style={s.secondaryButtonText}>{market.country_code} · {market.currency_code}</Text></Pressable>)}</ScrollView>
                 <TextInput style={s.input} value={profileRegion} onChangeText={setProfileRegion} onFocus={event => revealFocusedInput(accountScrollRef, event.nativeEvent.target)} placeholder="Region" />
                 <TextInput style={s.input} value={profileAddress} onChangeText={setProfileAddress} onFocus={event => revealFocusedInput(accountScrollRef, event.nativeEvent.target)} placeholder="Street address" />
@@ -2072,13 +2072,13 @@ function AcrossApp() {
                 </View>
               </View>
             )}
-            <Pressable accessibilityLabel="Open provider workspace" style={s.quickLinkCard} onPress={()=>{setProviderWorkspaceRoute('');setProviderWorkspaceVisible(true);}}><AccountIcon name="storefront-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Provider workspace / Become a provider</Text><Text style={s.quickLinkMeta}>Apply or manage your business with this same account.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
-            <Pressable style={s.quickLinkCard} onPress={()=>setShowReferrals(true)}><AccountIcon name="gift-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Refer and earn XP</Text><Text style={s.quickLinkMeta}>Invite customers and providers. View your code and rewards.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
-            <View onLayout={event=>{rewardsOffset.current=event.nativeEvent.layout.y;}}>{xpReserved>0&&<Text style={s.muted}>{xpReserved} XP reserved for pending checkout.</Text>}<XPRewardSummary balance={xpBalance} claimed={xpClaimed} busy={busy} onClaim={()=>void claimDailyXP()}/></View>
+            <Pressable accessibilityLabel="Open My business" style={s.quickLinkCard} onPress={()=>{setProviderWorkspaceRoute('');setProviderWorkspaceVisible(true);}}><AccountIcon name="storefront-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>My business / Start selling</Text><Text style={s.quickLinkMeta}>Sell products or offer services with this same account.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
+            <Pressable style={s.quickLinkCard} onPress={()=>setShowReferrals(true)}><AccountIcon name="gift-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Invite people and earn XP</Text><Text style={s.quickLinkMeta}>Share your code and see what you have earned.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
+            <View onLayout={event=>{rewardsOffset.current=event.nativeEvent.layout.y;}}>{xpReserved>0&&<Text style={s.muted}>{xpReserved} XP kept aside for a payment you have not finished.</Text>}<XPRewardSummary balance={xpBalance} claimed={xpClaimed} busy={busy} onClaim={()=>void claimDailyXP()}/></View>
             {withdrawalEnabled && token && <View style={accountCard}><XPWithdrawalPanel key={token} token={token} balance={xpBalance} onRefresh={()=>loadXPBalance(token)}/></View>}
             <View style={s.quickLinks}>
-              <Pressable style={s.quickLinkCard} onPress={()=>setShowPaymentHistory(true)}><AccountIcon name="receipt-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Payment history</Text><Text style={s.quickLinkMeta}>Payments and transaction references</Text></View><Ionicons name="chevron-forward" size={18} color={theme.color("#BFBFBF")}/></Pressable>
-              {[...(orders.length ? [{ tab: "track" as Tab, label: "Past orders", icon: "receipt-outline" as const, meta: "Existing order records" }] : []),
+              <Pressable style={s.quickLinkCard} onPress={()=>setShowPaymentHistory(true)}><AccountIcon name="receipt-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Payment history</Text><Text style={s.quickLinkMeta}>See what you have paid</Text></View><Ionicons name="chevron-forward" size={18} color={theme.color("#BFBFBF")}/></Pressable>
+              {[...(orders.length ? [{ tab: "track" as Tab, label: "Past orders", icon: "receipt-outline" as const, meta: "See your old orders" }] : []),
                 { tab: "support" as Tab, label: "Support", icon: "chatbubble-ellipses-outline" as const, meta: "Contact us" }
               ].map(link => (
                 <Pressable key={link.tab} style={s.quickLinkCard} onPress={() => setActiveTab(link.tab)}>
@@ -2093,9 +2093,9 @@ function AcrossApp() {
 
         {activeTab === "track" && (
           <ScrollView ref={trackScrollRef} alwaysBounceVertical contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}>
-            <View style={s.panel}><Text style={s.kicker}>Orders</Text><Text style={s.panelTitle}>Purchase history and tracking</Text></View>
+            <View style={s.panel}><Text style={s.kicker}>Orders</Text><Text style={s.panelTitle}>What you bought and where it is</Text></View>
             {orders.length === 0 ? (
-              <View style={s.panel}><Text style={{ color: theme.color("#8C8C8C", "color") }}>No orders found yet. Pull down to refresh after payment.</Text></View>
+              <View style={s.panel}><Text style={{ color: theme.color("#8C8C8C", "color") }}>No orders found yet. If you just paid, pull down to refresh.</Text></View>
             ) : orders.map(order => {
               const { stages, currentIndex } = trackingProgress(order);
               return (
@@ -2117,14 +2117,14 @@ function AcrossApp() {
                       {order.fulfillment.route === "merchant_cross_border" && order.seller_funds && order.seller_funds.status !== "settled" && (
                         <View style={{ marginTop: 8 }}>
                           <Text style={{ color: theme.color("#B54708", "color"), fontWeight: "800" }}>
-                            {order.seller_funds.status === "failed" || order.seller_funds.status === "reversed" ? "Seller payout needs attention" : "Payment confirmed — seller settlement pending"}
+                            {order.seller_funds.status === "failed" || order.seller_funds.status === "reversed" ? "We are checking the seller's payment" : "You have paid - the seller is waiting for their money"}
                           </Text>
-                          <Text style={{ marginTop: 4, color: theme.color("#4E625C", "color") }}>You have already paid. The seller must receive the payout before purchasing or dispatching this imported order. You do not need to pay again.</Text>
+                          <Text style={{ marginTop: 4, color: theme.color("#4E625C", "color") }}>You have already paid. The seller will buy and send this order after they get their money. Do not pay again.</Text>
                         </View>
                       )}
-                      {!!order.fulfillment.current_location && <Text style={{ marginTop: 4, color: theme.color("#4E625C", "color") }}>Current location: {order.fulfillment.current_location}</Text>}
-                      {!!order.fulfillment.carrier && <Text style={{ marginTop: 3, color: theme.color("#4E625C", "color") }}>Carrier: {order.fulfillment.carrier}{order.fulfillment.tracking_number ? ` · ${order.fulfillment.tracking_number}` : ""}</Text>}
-                      {!!order.fulfillment.estimated_delivery_at && <Text style={{ marginTop: 3, color: theme.color("#4E625C", "color") }}>Estimated delivery: {new Date(order.fulfillment.estimated_delivery_at).toLocaleDateString()}</Text>}
+                      {!!order.fulfillment.current_location && <Text style={{ marginTop: 4, color: theme.color("#4E625C", "color") }}>Where it is now: {order.fulfillment.current_location}</Text>}
+                      {!!order.fulfillment.carrier && <Text style={{ marginTop: 3, color: theme.color("#4E625C", "color") }}>Delivery company: {order.fulfillment.carrier}{order.fulfillment.tracking_number ? ` · ${order.fulfillment.tracking_number}` : ""}</Text>}
+                      {!!order.fulfillment.estimated_delivery_at && <Text style={{ marginTop: 3, color: theme.color("#4E625C", "color") }}>Should arrive: {new Date(order.fulfillment.estimated_delivery_at).toLocaleDateString()}</Text>}
                     </View>
                   )}
                   <View style={[s.timeline, { marginTop: 16 }]}>{stages.map((stageName, index) => {
@@ -2132,16 +2132,16 @@ function AcrossApp() {
                     return (<View key={stageName} style={s.timelineItem}>
                       <View style={[s.dot, done && s.doneDot]} />
                       {index !== stages.length - 1 && <View style={[s.line, done && s.doneLine]} />}
-                      <View style={s.timelineText}><Text style={s.timelineTitle}>{stageName}</Text>{index === currentIndex && <Text style={{ color: theme.color("#12805F", "color"), fontSize: 12, fontWeight: "800" }}>Current stage</Text>}</View>
+                      <View style={s.timelineText}><Text style={s.timelineTitle}>{stageName}</Text>{index === currentIndex && <Text style={{ color: theme.color("#12805F", "color"), fontSize: 12, fontWeight: "800" }}>Where it is now</Text>}</View>
                     </View>);
                   })}</View>
                   {deliveryConfirmOrder?.id === order.id && (
                     <View style={{ marginTop: 16, padding: 14, borderRadius: 12, backgroundColor: theme.color("#FFF5F5", "backgroundColor"), borderWidth: 1, borderColor: theme.color("#FFD6D6", "borderColor") }}>
-                      <Text style={{ fontSize: 16, fontWeight: "900", color: theme.color("#191919", "color") }}>Did you receive this package?</Text>
-                      <Text style={{ marginTop: 6, color: theme.color("#595959", "color"), lineHeight: 19 }}>Confirm only after you have collected and checked this order. Confirmation completes its tracking record and unlocks your review reward.</Text>
+                      <Text style={{ fontSize: 16, fontWeight: "900", color: theme.color("#191919", "color") }}>Did you get this package?</Text>
+                      <Text style={{ marginTop: 6, color: theme.color("#595959", "color"), lineHeight: 19 }}>Tap yes only after you have the package and have checked it. After that, you can write a review and get your reward.</Text>
                       <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
                         <Pressable style={{ flex: 1, padding: 12, borderRadius: 10, backgroundColor: theme.color("#FFFFFF", "backgroundColor"), alignItems: "center" }} onPress={() => {
-                          setSupportSubject("Delivery issue");
+                          setSupportSubject("Delivery problem");
                           setSupportMessage(`I did not receive my order ${order.id}. Please help.`);
                           setActiveTab("support");
                         }}>
@@ -2172,37 +2172,37 @@ function AcrossApp() {
           >
               <View>
                 <View style={s.panel}>
-                  <Text style={s.panelTitle}>Your conversations</Text>
-                  <Pressable style={[s.primaryButtonSmall, {marginVertical: 10}]} onPress={() => setShowSupportForm(true)}><Text style={s.primaryButtonText}>New conversation</Text></Pressable>
+                  <Text style={s.panelTitle}>Your chats</Text>
+                  <Pressable style={[s.primaryButtonSmall, {marginVertical: 10}]} onPress={() => setShowSupportForm(true)}><Text style={s.primaryButtonText}>New chat</Text></Pressable>
                   {supportError ? <Text style={{color: theme.color("#B42318", "color")}}>{supportError}</Text> : null}
                   {supportLoading ? <ActivityIndicator color={theme.color("#FF4747")} /> : null}
-                  {supportTickets.length === 0 && !supportLoading && !supportError ? <Text style={{ color: theme.color("#8C8C8C", "color"), marginTop: 8 }}>No tickets yet.</Text>
+                  {supportTickets.length === 0 && !supportLoading && !supportError ? <Text style={{ color: theme.color("#8C8C8C", "color"), marginTop: 8 }}>No messages yet.</Text>
                   : supportTickets.map(ticket => (
                     <Pressable key={ticket.id} style={[s.quickLinkCard, !!ticket.unread_count && {borderLeftWidth:4,borderLeftColor:theme.color("#FF4747")}]} onPress={async () => { const cached=supportChatHistory.get(token || "",ticket.id);setTicketMessages(cached?.messages || []); setSupportCursor(cached?.cursor || ""); setSupportError(""); setSelectedTicket(ticket); }}>
                       <View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>{ticket.subject}</Text>{!!ticket.unread_count && <Text style={{color:theme.color("#FF4747"),fontWeight:"800",fontSize:12}}>{ticket.unread_count} unread</Text>}<Text style={s.quickLinkMeta}>{ticket.status} · {new Date(ticket.created_at).toLocaleDateString()}</Text></View>
                       <Ionicons name="chevron-forward" size={18} color={theme.color("#BFBFBF")} />
                     </Pressable>
                   ))}
-                  {!!ticketListCursor && <Pressable disabled={supportLoading} onPress={() => { void loadSupportTickets(ticketListCursor); }} style={s.secondaryButton}><Text style={s.secondaryButtonText}>Load earlier conversations</Text></Pressable>}
+                  {!!ticketListCursor && <Pressable disabled={supportLoading} onPress={() => { void loadSupportTickets(ticketListCursor); }} style={s.secondaryButton}><Text style={s.secondaryButtonText}>Show older chats</Text></Pressable>}
                 </View>
                 {(showSupportForm || !!supportSubject || !!supportMessage) && (
                 <View style={s.panel}>
-                  <Text style={s.kicker}>Support</Text><Text style={s.panelTitle}>Create a Ticket</Text>
-                  <TextInput ref={supportSubjectRef} style={s.input} value={supportSubject} onChangeText={setSupportSubject} onFocus={() => revealInput(supportScrollRef, supportSubjectRef, 88)} placeholder="Subject" />
+                  <Text style={s.kicker}>Support</Text><Text style={s.panelTitle}>Send us a message</Text>
+                  <TextInput ref={supportSubjectRef} style={s.input} value={supportSubject} onChangeText={setSupportSubject} onFocus={() => revealInput(supportScrollRef, supportSubjectRef, 88)} placeholder="What is it about?" />
                   <TextInput
                     ref={supportMessageRef}
                     style={s.supportMessageInput}
                     value={supportMessage}
                     onChangeText={setSupportMessage}
                     onFocus={() => revealInput(supportScrollRef, supportMessageRef, 112)}
-                    placeholder="Describe your issue..."
+                    placeholder="Tell us what happened..."
                     multiline
                     textAlignVertical="top"
                     scrollEnabled
                     returnKeyType="default"
                   />
                   <Pressable style={[s.supportSubmitButton, busy && s.disabled]} onPress={createSupportTicket} disabled={busy}>
-                    <Text style={s.supportSubmitButtonText}>{busy ? "Submitting ticket..." : "Submit support ticket"}</Text>
+                    <Text style={s.supportSubmitButtonText}>{busy ? "Sending..." : "Send"}</Text>
                   </Pressable>
                 </View>
                 )}
@@ -2231,16 +2231,16 @@ function AcrossApp() {
             <View style={{ alignItems: "center", marginBottom: 16 }}>
               <Ionicons name="checkmark-circle" size={48} color={theme.color("#12805F")} />
             </View>
-            <Text style={{ fontSize: 18, fontWeight: "900", textAlign: "center", color: theme.color("#191919", "color") }}>Package Delivered?</Text>
+            <Text style={{ fontSize: 18, fontWeight: "900", textAlign: "center", color: theme.color("#191919", "color") }}>Did your package arrive?</Text>
             <Text style={{ marginTop: 8, fontSize: 14, color: theme.color("#595959", "color"), textAlign: "center", lineHeight: 20 }}>
-              Did you receive your package? Confirming unlocks your review reward. Leave your first verified review to earn 1 XP towards a cash withdrawal from 1,000 XP.
+              Did you get your package? After you confirm, you can write a review. Your first review gives you 1 XP. You can withdraw cash from 1,000 XP.
             </Text>
             <View style={{ flexDirection: "row", gap: 10, marginTop: 20 }}>
               <Pressable
                 style={{ flex: 1, padding: 14, borderRadius: 10, backgroundColor: theme.color("#F5F5F5", "backgroundColor"), alignItems: "center" }}
                 onPress={() => {
                   setDeliveryConfirmOrder(null);
-                  setSupportSubject("Delivery issue");
+                  setSupportSubject("Delivery problem");
                   setSupportMessage(`I did not receive my order ${deliveryConfirmOrder!.id}. Please help.`);
                   setActiveTab("support");
                 }}
@@ -2266,14 +2266,14 @@ function AcrossApp() {
       <Modal visible={showSettings} animationType="slide" onRequestClose={returnToProvider}><View style={{flex:1,paddingTop:insets.top,backgroundColor:accountColors.background}}>
         <View style={{flexDirection:'row',alignItems:'center',padding:12,gap:12}}><Pressable onPress={returnToProvider} accessibilityLabel="Close settings" style={{padding:10}}><Ionicons name="arrow-back" size={24} color={accountColors.text}/></Pressable><Ionicons name="settings-outline" size={24} color={accountColors.accent}/><Text preserveTypography style={{fontSize:22,fontWeight:'700'}}>Settings</Text></View>
         <ScrollView contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24}}>
-          <Pressable style={[s.quickLinkCard,{marginBottom:12}]} onPress={()=>{setProviderToolReturn(null);setShowSettings(false);setShowPaymentHistory(false);setActiveTab('account');setEditingProfile(true);}}><AccountIcon name="person-outline"/><Text style={{flex:1,fontWeight:'700'}}>Edit profile and contact details</Text><Ionicons name="chevron-forward" size={18} color={accountColors.text}/></Pressable>
-          <View style={accountCard}><AccountSectionHeading icon="color-palette-outline" title="Appearance" subtitle="Choose a theme or follow your phone settings."/><View accessibilityRole="radiogroup" style={{flexDirection:'row',gap:8}}>{(['system','light','dark'] as const).map(choice=><Pressable key={choice} accessibilityRole="radio" accessibilityState={{checked:theme.preference===choice}} accessibilityLabel={choice+' appearance'} onPress={()=>theme.setPreference(choice)} style={[accountDesign.themeTile,{backgroundColor:theme.preference===choice?accountColors.soft:accountColors.background,borderColor:theme.preference===choice?accountColors.accent:accountColors.line}]}><Ionicons name={choice==='system'?'desktop-outline':choice==='light'?'sunny-outline':'moon-outline'} size={25} color={accountColors.text}/><Text style={{fontSize:12,fontWeight:'600'}}>{choice[0].toUpperCase()+choice.slice(1)}</Text>{theme.preference===choice&&<Ionicons name="checkmark-circle" size={16} color={accountColors.accent} style={{position:'absolute',top:6,right:6}}/>}</Pressable>)}</View></View>
-          <View style={accountCard}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{flex:1}}><AccountSectionHeading icon="notifications-outline" title="Notification sound" subtitle="Play a sound for orders, messages, services and account updates."/></View><Switch accessibilityLabel="Notification sound" value={soundEnabled} trackColor={{false:accountColors.line,true:'#087B58'}} thumbColor="#FFFFFF" onValueChange={()=>void toggleNotificationSound()}/></View>
-            <Pressable accessibilityRole="button" disabled={notificationTestBusy || !token} onPress={()=>void sendNotificationTest()} style={[accountDesign.action,{backgroundColor:accountColors.soft,borderColor:accountColors.line,opacity:notificationTestBusy?.5:1}]}><Text>{notificationTestBusy ? 'Preparing test...' : 'Send a test to this phone'}</Text></Pressable>{!!notificationStatus&&<View style={[accountDesign.action,{backgroundColor:accountColors.soft,borderColor:accountColors.line}]}><Text accessibilityRole="alert" style={[accountDesign.caption,{color:accountColors.text,flex:1}]}>{notificationStatus}</Text></View>}
+          <Pressable style={[s.quickLinkCard,{marginBottom:12}]} onPress={()=>{setProviderToolReturn(null);setShowSettings(false);setShowPaymentHistory(false);setActiveTab('account');setEditingProfile(true);}}><AccountIcon name="person-outline"/><Text style={{flex:1,fontWeight:'700'}}>Change my details</Text><Ionicons name="chevron-forward" size={18} color={accountColors.text}/></Pressable>
+          <View style={accountCard}><AccountSectionHeading icon="color-palette-outline" title="Light or dark" subtitle="Choose how the app looks, or let it follow your phone."/><View accessibilityRole="radiogroup" style={{flexDirection:'row',gap:8}}>{(['system','light','dark'] as const).map(choice=><Pressable key={choice} accessibilityRole="radio" accessibilityState={{checked:theme.preference===choice}} accessibilityLabel={choice+' appearance'} onPress={()=>theme.setPreference(choice)} style={[accountDesign.themeTile,{backgroundColor:theme.preference===choice?accountColors.soft:accountColors.background,borderColor:theme.preference===choice?accountColors.accent:accountColors.line}]}><Ionicons name={choice==='system'?'desktop-outline':choice==='light'?'sunny-outline':'moon-outline'} size={25} color={accountColors.text}/><Text style={{fontSize:12,fontWeight:'600'}}>{choice[0].toUpperCase()+choice.slice(1)}</Text>{theme.preference===choice&&<Ionicons name="checkmark-circle" size={16} color={accountColors.accent} style={{position:'absolute',top:6,right:6}}/>}</Pressable>)}</View></View>
+          <View style={accountCard}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{flex:1}}><AccountSectionHeading icon="notifications-outline" title="Notification sound" subtitle="Make a sound for messages, orders and other updates."/></View><Switch accessibilityLabel="Notification sound" value={soundEnabled} trackColor={{false:accountColors.line,true:'#087B58'}} thumbColor="#FFFFFF" onValueChange={()=>void toggleNotificationSound()}/></View>
+            <Pressable accessibilityRole="button" disabled={notificationTestBusy || !token} onPress={()=>void sendNotificationTest()} style={[accountDesign.action,{backgroundColor:accountColors.soft,borderColor:accountColors.line,opacity:notificationTestBusy?.5:1}]}><Text>{notificationTestBusy ? 'Sending test...' : 'Test notifications on this phone'}</Text></Pressable>{!!notificationStatus&&<View style={[accountDesign.action,{backgroundColor:accountColors.soft,borderColor:accountColors.line}]}><Text accessibilityRole="alert" style={[accountDesign.caption,{color:accountColors.text,flex:1}]}>{notificationStatus}</Text></View>}
             {token && notificationTestId && <NativeNotificationDiagnostics key={`${token}:${notificationTestId}`} token={token} notificationId={notificationTestId} received={notificationTestReceivedId === notificationTestId}/>}
-            <Pressable style={[accountDesign.action,{backgroundColor:accountColors.background,borderColor:accountColors.line}]} onPress={()=>void Linking.openSettings().catch(()=>Alert.alert('Phone settings','Open your phone Settings, select Apps > Atl > Notifications, and enable sound for Messages and updates.'))}><Ionicons name="phone-portrait-outline" size={21} color={accountColors.text}/><Text style={{flex:1,fontWeight:'600'}}>Phone settings</Text><Ionicons name="open-outline" size={18} color={accountColors.text}/></Pressable><Text style={[accountDesign.body,{color:accountColors.muted}]}>Allow Atl notifications, enable sound for Messages and updates, and check your notification volume and Do Not Disturb setting.</Text></View>
-          <View style={accountCard}><AccountSectionHeading icon="shield-checkmark-outline" title="Privacy and storage" subtitle="Recent chats are encrypted on this device so they can open before syncing. Signing out removes this local copy."/>{token&&<ReadReceiptSetting token={token} active={showSettings}/>}<Pressable style={[accountDesign.action,{borderColor:accountColors.danger,backgroundColor:accountColors.dark?'#382329':'#FFF0F1'}]} onPress={()=>{if(token)void privateChatStore.clear(token,false).then(()=>Alert.alert('Local history cleared','Your messages remain on Atlantic Express and will sync again.'));}}><Ionicons name="trash-outline" size={20} color={accountColors.danger}/><Text style={{fontWeight:'700',color:accountColors.danger}}>Clear local chat history</Text></Pressable></View>
-          <Pressable accessibilityRole="link" style={[accountDesign.action,{borderColor:accountColors.line}]} onPress={()=>void Linking.openURL('https://atlxpres.com/privacy.html').catch(()=>Alert.alert('Could not open privacy policy','Please try again or contact Support.'))}><Text>Privacy policy</Text></Pressable>
+            <Pressable style={[accountDesign.action,{backgroundColor:accountColors.background,borderColor:accountColors.line}]} onPress={()=>void Linking.openSettings().catch(()=>Alert.alert('Phone settings','Open your phone Settings. Tap Apps, then Atl, then Notifications. Turn on sound for Messages and updates.'))}><Ionicons name="phone-portrait-outline" size={21} color={accountColors.text}/><Text style={{flex:1,fontWeight:'600'}}>Phone settings</Text><Ionicons name="open-outline" size={18} color={accountColors.text}/></Pressable><Text style={[accountDesign.body,{color:accountColors.muted}]}>Allow notifications for Atl and turn on sound for Messages and updates. Check that your volume is up and Do Not Disturb is off.</Text></View>
+          <View style={accountCard}><AccountSectionHeading icon="shield-checkmark-outline" title="Privacy" subtitle="Your recent chats are kept safely on this phone so they open fast. They are removed from this phone when you sign out."/>{token&&<ReadReceiptSetting token={token} active={showSettings}/>}<Pressable style={[accountDesign.action,{borderColor:accountColors.danger,backgroundColor:accountColors.dark?'#382329':'#FFF0F1'}]} onPress={()=>{if(token)void privateChatStore.clear(token,false).then(()=>Alert.alert('Chats removed from this phone','Your messages are not lost. They will load again.'));}}><Ionicons name="trash-outline" size={20} color={accountColors.danger}/><Text style={{fontWeight:'700',color:accountColors.danger}}>Remove chats from this phone</Text></Pressable></View>
+          <Pressable accessibilityRole="link" style={[accountDesign.action,{borderColor:accountColors.line}]} onPress={()=>void Linking.openURL('https://atlxpres.com/privacy.html').catch(()=>Alert.alert('The privacy policy did not open','Please try again or contact Support.'))}><Text>Privacy policy</Text></Pressable>
           {token && <AccountDeletionRequest key={token} token={token} onOpenSupport={()=>{setProviderToolReturn(null);setShowSettings(false);setSelectedTicket(null);setTicketMessages([]);setSupportCursor('');setActiveTab('support');}}/>}
           <Pressable style={[accountDesign.action,{borderColor:accountColors.danger,backgroundColor:accountColors.dark?'#382329':'#FFF0F1'}]} onPress={()=>{setShowSettings(false);void logout();}}><Ionicons name="log-out-outline" size={21} color={accountColors.danger}/><Text style={{fontWeight:'700',color:accountColors.danger}}>Sign out</Text></Pressable>
         </ScrollView></View></Modal>

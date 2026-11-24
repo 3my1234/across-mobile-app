@@ -31,16 +31,16 @@ const nodes=n=>!n||typeof n!=='object'?[]:[n,...(n.children||[]).flatMap(nodes)]
 const text=n=>typeof n==='string'?n:n?.children?.map(text).join('')||'';
 const button=label=>{const found=nodes(tree).find(n=>n.type==='Button'&&text(n)===label);assert.ok(found,'Missing '+label);return found;};
 (async()=>{
- render();await settle();assert.ok(text(tree).includes('₦500.00 / month'));button('Subscribe with Google Play').props.onPress();
+ render();await settle();assert.ok(text(tree).includes('₦500.00 / month'));button('Pay with Google Play').props.onPress();
  assert.equal(calls.filter(c=>c.path==='native-checkout').length,0,'show confirmation before opening billing');
  const confirm=alert[2].find(a=>a.text==='Continue with Google Play').onPress;confirm();confirm();await settle();
  assert.equal(calls.filter(c=>c.path.endsWith('/prepare')).length,1);assert.equal(calls.filter(c=>c.path==='native-checkout').length,1);
  const native=calls.find(c=>c.path==='native-checkout').request;assert.equal(native.request.google.obfuscatedAccountIdAndroid,catalog.account_id);assert.equal(native.request.google.subscriptionOffers[0].offerToken,'safe-offer');
  assert.equal(changed,0,'native checkout resolution cannot grant access');assert.equal(finished,0);
- for(const fn of [...timers.values()])fn();await settle();assert.ok(text(tree).includes('taking longer than expected'));assert.equal(calls.filter(c=>c.path==='native-checkout').length,1,'timeout must not replay checkout');
+ for(const fn of [...timers.values()])fn();await settle();assert.ok(text(tree).includes('taking long to reply'));assert.equal(calls.filter(c=>c.path==='native-checkout').length,1,'timeout must not replay checkout');
  const purchase={platform:'android',store:'google',productId:'atl_basic',currentPlanId:'monthly',purchaseToken:'sensitive-purchase-token',purchaseState:'purchased'};
- held=new Promise(resolve=>resolveHeld=resolve);options.onPurchaseSuccess(purchase);options.onPurchaseSuccess(purchase);await settle();assert.equal(calls.filter(c=>c.path.endsWith('/verify')).length,1);assert.ok(nodes(tree).some(node=>node.props.accessibilityLabel==='Checking Google Play payment'),'verification must not look frozen');resolveHeld();held=null;await settle();assert.equal(changed,1);assert.equal(finished,1);assert.ok(text(tree).includes('payment verified'));
- result={...result,pending:true,active:false};options.onPurchaseSuccess(purchase);await settle();assert.equal(finished,1);assert.ok(text(tree).includes('Payment is pending'));
+ held=new Promise(resolve=>resolveHeld=resolve);options.onPurchaseSuccess(purchase);options.onPurchaseSuccess(purchase);await settle();assert.equal(calls.filter(c=>c.path.endsWith('/verify')).length,1);assert.ok(nodes(tree).some(node=>node.props.accessibilityLabel==='Checking your payment'),'verification must not look frozen');resolveHeld();held=null;await settle();assert.equal(changed,1);assert.equal(finished,1);assert.ok(text(tree).includes('Payment received'));
+ result={...result,pending:true,active:false};options.onPurchaseSuccess(purchase);await settle();assert.equal(finished,1);assert.ok(text(tree).includes('still working on your payment'));
  hooks.forEach(h=>h?.cleanup?.());options.onPurchaseSuccess(purchase);await settle();assert.equal(finished,1,'unmounted screen cannot finish a later purchase');
  console.log('Actual Play screen: store price, consent, single checkout reservation, event-only verification, duplicate callbacks, pending payment and unmount safety PASS.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

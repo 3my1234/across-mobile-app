@@ -37,17 +37,17 @@ export function ProviderEntryGate({token, intent, onResolved}: {token: string; i
             pendingProvider = await signupWorkspaceFor(profile.email) === 'provider';
           }
           if (epoch.current === version) resolve(pendingProvider);
-        } catch {if (epoch.current === version) setError('We could not restore your provider application. Retry or open provider tools directly.');}
+        } catch {if (epoch.current === version) setError('We could not load your registration. Try again, or open My business.');}
       }
-      else setError('We could not check your provider access. Retry, open provider tools directly, or continue as a customer.');
+      else setError('We could not check your business account. Try again, open My business, or continue as a customer.');
     } finally {if (flight.current === version) flight.current = null; if (epoch.current === version) setBusy(false);}
   }, [token, intent, resolve]);
   const invalidate = useCallback(() => {epoch.current++; flight.current = null;}, []);
   useEffect(() => {finished.current = false; void load(); return invalidate;}, [load, invalidate]);
   const action = (label: string, fn: () => void) => <Pressable accessibilityRole="button" disabled={busy} onPress={fn} style={[accountDesign.action, {borderColor: c.line, backgroundColor: c.soft}]}><Text style={{color: c.accent}}>{label}</Text></Pressable>;
   return <View style={{flex: 1, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, justifyContent: 'center', gap: 16, backgroundColor: c.background}}>
-    <Text style={{fontSize: 23, fontWeight: '700', textAlign: 'center', alignSelf: 'center'}}>Opening your workspace</Text>
-    {busy && <ActivityIndicator accessibilityLabel="Checking provider access"/>}
-    {!!error && <><Text accessibilityRole="alert">{error}</Text>{action('Retry account access', () => void load())}{action('Open provider workspace', () => resolve(true))}{action('Continue as customer', () => resolve(false))}</>}
+    <Text style={{fontSize: 23, fontWeight: '700', textAlign: 'center', alignSelf: 'center'}}>Opening your business</Text>
+    {busy && <ActivityIndicator accessibilityLabel="Checking your account"/>}
+    {!!error && <><Text accessibilityRole="alert">{error}</Text>{action('Try again', () => void load())}{action('Open My business', () => resolve(true))}{action('Continue as customer', () => resolve(false))}</>}
   </View>;
 }

@@ -92,7 +92,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
    if(!alive.current)return;
    setFeed(previous=>{const seen=new Set(previous.map(item=>item.kind+':'+item.id));return [...previous,...result.cards.filter(item=>{const key=item.kind+':'+item.id;if(item.placement!=='promoted'||seen.has(key))return false;seen.add(key);return true;})];});
    setHasMore(!!result.next&&result.next!==cursor.current);cursor.current=result.next;
-  }catch{if(alive.current)setPageError('Could not load more. Tap to retry.');}
+  }catch{if(alive.current)setPageError('Could not load more. Tap to try again.');}
   finally{paging.current=false;if(alive.current)setPageLoading(false);}
  },[active,foreground,hasMore,chat,pageError,token,market.country,market.state,market.city,market.search]);
  useEffect(()=>{if(!pageError&&hasMore&&index>=feed.length-2)void more();},[more,pageError,hasMore,index,feed.length,foreground]);
@@ -100,17 +100,17 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  async function message() {
   if(busy.current||!settled||access.checking||access.own)return;
   if(access.error){access.retry();return;}
-  if(!token){Alert.alert('Sign in required','Sign in to message this provider.');return;}
+  if(!token){Alert.alert('Please sign in','Sign in to send a message.');return;}
   busy.current=true;setOpening(true);
   try {
    const path=card.kind==='product'?`/products/${encodeURIComponent(card.id)}`:`/marketplace/listings/${encodeURIComponent(card.id)}`;
    const destination=card.kind==='product'?'?'+new URLSearchParams({country_code:market.country,state:market.state||'',city:market.city||''}):'';
    const {response,body}=await fetchJSONWithTimeout(API_URL+'/api/v1'+path+destination,{cache:'no-store'},10000);
    const listing=body.product||body;
-   if(!response.ok||listing.id!==card.id||listing.provider_id!==card.provider_id||listing.contact_available===false)throw Error('This listing is no longer available for messaging.');
+   if(!response.ok||listing.id!==card.id||listing.provider_id!==card.provider_id||listing.contact_available===false)throw Error('You can no longer message about this item.');
    if(!alive.current)return;
    recordDiscovery(card,'contact_tap');setChat({...card,title:listing.title||card.title});
-  }catch(error){if(alive.current)Alert.alert('Cannot open chat',error instanceof Error?error.message:'Please try again.');}
+  }catch(error){if(alive.current)Alert.alert('The chat did not open',error instanceof Error?error.message:'Please try again.');}
   finally{busy.current=false;if(alive.current)setOpening(false);}
  }
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
@@ -129,21 +129,21 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
       <Text style={styles.copy}>{item.provider_identity?.name||item.provider_name||'Provider'}</Text>
       <Text numberOfLines={3} style={styles.title}>{item.title}</Text>
-      <Text style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for a quote':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
-      {failed.has(item.id)&&<Text style={styles.copy}>Video unavailable. Photo shown.</Text>}
-      <Text style={[styles.copy,{fontSize:12,marginTop:12}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more?':hasMore?'More sponsored listings':"You're up to date with these sponsored listings"}</Text>
+      <Text style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for the price':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
+      {failed.has(item.id)&&<Text style={styles.copy}>The video did not load. Here is the photo.</Text>}
+      <Text style={[styles.copy,{fontSize:12,marginTop:12}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?'More adverts':"You've seen all the adverts for now"}</Text>
       {!!pageError&&<Pressable accessibilityRole="button" onPress={()=>{setPageError('');}}><Text style={styles.copy}>{pageError}</Text></Pressable>}
      </View>
      <View style={{gap:10,width:112}}>
-      <Pressable accessibilityRole="button" disabled={opening||!settled||row!==index||access.checking||access.own} onPress={()=>void message()} style={styles.button}><Ionicons name="chatbubble-outline" size={24} color="#FFF"/><Text style={styles.action}>{access.own?'Your listing':opening?'Opening…':access.error?'Retry access':'Message provider'}</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={opening||!settled||row!==index||access.checking||access.own} onPress={()=>void message()} style={styles.button}><Ionicons name="chatbubble-outline" size={24} color="#FFF"/><Text style={styles.action}>{access.own?'This is yours':opening?'Opening…':access.error?'Try again':'Message provider'}</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={()=>{onClose();onDetails(item);}} style={styles.button}><Ionicons name="information-circle-outline" size={24} color="#FFF"/><Text style={styles.action}>See details</Text></Pressable>
      </View>
     </View>
    </View>}/>}
    <View style={[styles.header,{top:inset.top+8}]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={entry?'Go to Home':'Back to catalogue'} onPress={close} style={styles.icon}><Ionicons name={entry?'home-outline':'chevron-back'} size={entry?22:28} color="#FFF"/>{entry&&<Text style={{color:'#FFF',fontSize:10}}>Home</Text>}</Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={entry?'Go to Home':'Back'} onPress={close} style={styles.icon}><Ionicons name={entry?'home-outline':'chevron-back'} size={entry?22:28} color="#FFF"/>{entry&&<Text style={{color:'#FFF',fontSize:10}}>Home</Text>}</Pressable>
     <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored</Text>
-    {!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Unmute video':'Mute video'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
+    {!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
    </View>
    {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} token={token} onClose={()=>setChat(null)}/></View>}
   </View>

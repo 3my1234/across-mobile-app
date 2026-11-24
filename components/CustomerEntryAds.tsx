@@ -14,7 +14,7 @@ export function CustomerEntryAds({token, market, onClose, onDetails}: {token:str
  const first=cards?.[0];
  if(first)return <SponsoredViewer cards={cards} selected={first} token={token} active entry market={market} onClose={onClose} onDetails={onDetails}/>;
  return <Modal visible animationType="fade" onRequestClose={onClose}><View style={{flex:1,backgroundColor:'#060A08',alignItems:'center',justifyContent:'center',gap:20,padding:24}}>
-  {cards===null?<><ActivityIndicator color="#75FFCB"/><Text style={{color:'#fff'}}>Loading sponsored listings…</Text></>:<Text style={{color:'#fff',textAlign:'center'}}>No sponsored listings available right now.</Text>}
+  {cards===null?<><ActivityIndicator color="#75FFCB"/><Text style={{color:'#fff'}}>Loading adverts…</Text></>:<Text style={{color:'#fff',textAlign:'center'}}>No adverts right now.</Text>}
   <Pressable accessibilityRole="button" onPress={onClose} style={{padding:16}}><Text style={{color:'#75FFCB',fontWeight:'700'}}>Go to Home</Text></Pressable>
  </View></Modal>;
 }

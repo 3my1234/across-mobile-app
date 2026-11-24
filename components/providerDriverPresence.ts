@@ -2,9 +2,9 @@ type Position = {timestamp: number; coords: {latitude: number; longitude: number
 export type DriverPresencePayload = {listing_id: string; latitude: number; longitude: number; accuracy_m: number; captured_at: string};
 export function driverPresencePayload(listing: string, position: Position, now = Date.now()): DriverPresencePayload {
   const {latitude, longitude, accuracy} = position.coords;
-  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(listing)) throw Error('Choose an approved driver service.');
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || accuracy === null || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1000) throw Error('Wait for a location accurate to within 1 km, then retry.');
-  if (!Number.isFinite(position.timestamp) || now - position.timestamp > 60000 || position.timestamp - now > 15000) throw Error('Refresh your current location, then retry.');
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(listing)) throw Error('Choose your approved driving service.');
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || accuracy === null || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 1000) throw Error('Your phone is still finding where you are. Wait a little and try again.');
+  if (!Number.isFinite(position.timestamp) || now - position.timestamp > 60000 || position.timestamp - now > 15000) throw Error('Your location is too old. Please try again.');
   return {listing_id: listing, latitude, longitude, accuracy_m: accuracy, captured_at: new Date(position.timestamp).toISOString()};
 }
 type Dependencies = {
@@ -35,29 +35,29 @@ export function createDriverPresence(deps: Dependencies) {
         const receipt=await deps.publish(payload);
         const acknowledged=receipt&&typeof receipt==='object'&&'acknowledgedAt' in receipt?Number(receipt.acknowledgedAt):Date.now();
         lastAcknowledgedAt=Number.isFinite(acknowledged)?acknowledged:0;failures=0;
-        if (active(epoch)) deps.state(true, 'Available nearby - location updated just now', 'online');
+        if (active(epoch)) deps.state(true, 'Online - customers can find you', 'online');
       } catch (error) {
         if (!active(epoch)) return;
         const status=error&&typeof error==='object'&&'status' in error?Number(error.status):0;
-        const reason=error instanceof Error?error.message:'Location update could not complete.';
+        const reason=error instanceof Error?error.message:'We could not update your location.';
         if([401,403,404].includes(status)){
-          enabled=false;version++;clear();deps.state(false,reason+' Nearby availability stopped.','offline');
+          enabled=false;version++;clear();deps.state(false,reason+' You are now offline.','offline');
           try{await deps.remove();}catch{/* Existing server expiry is the fallback. */}
         }else{
           failures++;const fresh=lastAcknowledgedAt>0&&Date.now()-lastAcknowledgedAt<120000;
-          deps.state(fresh,reason+' Retrying automatically. Existing nearby visibility expires within two minutes without a confirmed update.',fresh?'online':'starting');
+          deps.state(fresh,reason+' We are trying again. If it does not work in two minutes, customers will not see you.',fresh?'online':'starting');
         }
       }
     })();
     try {await flight;} finally {
       flight = null;
       if (active(epoch)) timer = setTimeout(() => void tick(), failures?Math.min(30000,10000*failures):30000);
-      else if (enabled && epoch === version) {enabled = false; version++; clear(); deps.state(false, 'Nearby visibility paused while the app is not active.', 'offline');}
+      else if (enabled && epoch === version) {enabled = false; version++; clear(); deps.state(false, 'Customers cannot see you while the app is closed.', 'offline');}
     }
   }
   function stop() {
     enabled = false; version++; clear();
-    deps.state(false, 'Offline on this device. Nearby visibility expires within two minutes if the connection is unavailable.','offline');
+    deps.state(false, 'You are offline. If your internet is bad, customers may still see you for up to two minutes.','offline');
     if (stopping) return stopping;
     const previousCleanup = cleanupByProvider.get(deps.sessionKey);
     // A late PUT must finish before DELETE. No new start is accepted until the
@@ -75,7 +75,7 @@ export function createDriverPresence(deps: Dependencies) {
     start(id: string) {
       if (enabled || flight || stopping || cleanupByProvider.has(deps.sessionKey) || !deps.foreground()) return false;
       listing = id; enabled = true; failures=0;version++;
-      deps.state(false, 'Finding your current location...', 'starting'); void tick(); return true;
+      deps.state(false, 'Finding where you are...', 'starting'); void tick(); return true;
     },
     stop,
     async pause(){enabled=false;version++;clear();await flight;},

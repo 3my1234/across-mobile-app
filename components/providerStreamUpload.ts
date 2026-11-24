@@ -9,8 +9,8 @@ const retryDelays = [0, 2000, 5000, 10000, 20000, 30000, 60000, 60000, 60000];
 export function uploadVideoToStream(uploadURL: string, file: {uri: string; name: string; type: string}, size: number, signal: AbortSignal, progress: (percent: number) => void = () => {}) {
   return new Promise<void>((resolve, reject) => {
     const url = new URL(uploadURL);
-    if (url.protocol !== 'https:' || url.username || url.password) {reject(new Error('The upload link is invalid. Please retry.')); return;}
-    if (signal.aborted) {reject(new Error('Video upload cancelled.')); return;}
+    if (url.protocol !== 'https:' || url.username || url.password) {reject(new Error('The upload did not start. Please try again.')); return;}
+    if (signal.aborted) {reject(new Error('Video upload stopped.')); return;}
     let settled = false;
     const finish = (error?: Error) => {
       if (settled) return; settled = true;
@@ -26,9 +26,9 @@ export function uploadVideoToStream(uploadURL: string, file: {uri: string; name:
       metadata: {filename: file.name, filetype: file.type},
       onProgress: (sent, total) => {if (total > 0) progress(Math.min(99, Math.round(sent / total * 100)));},
       onSuccess: () => {progress(100); finish();},
-      onError: () => finish(new Error(signal.aborted ? 'Video upload cancelled.' : 'The video upload stopped. Check your connection and retry.')),
+      onError: () => finish(new Error(signal.aborted ? 'Video upload stopped.' : 'The video upload stopped. Check your internet and try again.')),
     });
-    function abort() {void upload.abort().catch(() => {}); finish(new Error('Video upload cancelled.'));}
+    function abort() {void upload.abort().catch(() => {}); finish(new Error('Video upload stopped.'));}
     signal.addEventListener('abort', abort);
     upload.start();
   });

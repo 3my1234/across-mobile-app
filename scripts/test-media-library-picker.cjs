@@ -25,7 +25,7 @@ const asset={uri:'file:///synthetic.jpg',mimeType:'image/jpeg',fileSize:123};
  sourceChoice='Gallery or Files';calls=[];launch=async()=>({canceled:true,assets:null});await choose(options);assert.equal(calls.length,1,'alternative cancellation does not reopen Photos');
  calls=[];launch=async()=>{throw Object.assign(Error('No activity'),{code:'ERR_MISSING_ACTIVITY_TO_HANDLE_INTENT'});};await choose(options);assert.equal(calls.length,1,'failed alternative must not recursively relaunch itself');
  sourceChoice='Photos';launch=async()=>({canceled:false,assets:[asset]});calls=[];await choose(options);assert.equal(calls.length,1,'another attempt works after cancellation/error');
- platform.OS='android';const beforeVideo=alerts.length;sourceChoice='Videos';await choose({mediaTypes:['videos']});assert.equal(alerts[beforeVideo][0],'Choose video source','video uploads expose source choices too');
+ platform.OS='android';const beforeVideo=alerts.length;sourceChoice='Videos';await choose({mediaTypes:['videos']});assert.equal(alerts[beforeVideo][0],'Where is the video?','video uploads expose source choices too');
  sourceChoice='Gallery or Files';calls=[];const video={uri:'file:///clip.mp4',mimeType:'video/mp4',duration:12000,fileSize:1024,fileName:'clip.mp4'};launch=async()=>({canceled:false,assets:[video]});assert.equal((await choose({mediaTypes:['videos'],allowsEditing:false})).assets[0],video);assert.equal(calls[0].legacy,true);assert.equal(calls[0].mediaTypes[0],'videos','Files/gallery alternate keeps video metadata and filtering');
  platform.OS='ios';const beforeIOS=alerts.length;await choose(options);assert.equal(alerts.length,beforeIOS,'iOS retains its original direct photo flow');
  // Documents and gallery use the SAME lock. A file-oriented verification

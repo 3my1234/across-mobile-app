@@ -15,33 +15,33 @@ export function XPWithdrawalPanel({token,balance,onRefresh}:{token:string;balanc
  const requestKey=useRef(""); const active=useRef(true);
  async function load(){
   try { const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/xp/withdrawals`,{headers:{Authorization:`Bearer ${token}`}});
-   if(!active.current)return;if(!response.ok)throw new Error(body.message||"Could not load withdrawal history");setItems(body.items||[]);setError("");
-  }catch(e){if(active.current)setError(e instanceof Error?e.message:"Please retry");}
+   if(!active.current)return;if(!response.ok)throw new Error(body.message||"We could not load your withdrawals");setItems(body.items||[]);setError("");
+  }catch(e){if(active.current)setError(e instanceof Error?e.message:"Please try again");}
  }
  useEffect(()=>{active.current=true;void load();return()=>{active.current=false;};},[token]); // eslint-disable-line react-hooks/exhaustive-deps
  async function submit(){
   if(busy)return;
   const amount=Number(points);
-  if(!Number.isInteger(amount)||amount<1000||amount>balance||!/^\d{10}$/.test(number)||bank.trim().length<2||name.trim().length<2){setError("Enter at least 1,000 available XP, your bank, account name and 10-digit account number.");return;}
+  if(!Number.isInteger(amount)||amount<1000||amount>balance||!/^\d{10}$/.test(number)||bank.trim().length<2||name.trim().length<2){setError("Enter 1,000 XP or more, your bank, your account name and your 10-digit account number.");return;}
   setBusy(true);setError("");if(!requestKey.current)requestKey.current=Crypto.randomUUID();
   try {const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/xp/withdrawals`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({request_key:requestKey.current,points:amount,bank_name:bank.trim(),account_number:number,account_name:name.trim()})});
-   if(!active.current)return;if(!response.ok)throw new Error(body.message||"Could not save your request");
-   requestKey.current="";setForm(false);setMessage("Request saved. Your points are reserved while an admin checks your bank details and arranges payment.");
+   if(!active.current)return;if(!response.ok)throw new Error(body.message||"We could not send your request");
+   requestKey.current="";setForm(false);setMessage("Request sent. We have set these points aside while our team checks your bank details and pays you.");
    await Promise.all([load(),onRefresh()]);
-  }catch(e){if(active.current)setError(e instanceof Error?e.message:"Please retry. Your request will not be duplicated.");}finally{if(active.current)setBusy(false);}
+  }catch(e){if(active.current)setError(e instanceof Error?e.message:"Please try again. It will not be sent twice.");}finally{if(active.current)setBusy(false);}
  }
  const pending=items.some(item=>item.status==="pending"||item.status==="processing");
  return <View style={s.box}>
-  <AccountSectionHeading icon="wallet-outline" title="Withdraw XP" subtitle="Minimum: 1,000 XP = ₦1,000."/><Text style={s.body}>Existing points count. Payment requires admin review and is not instant.</Text>
+  <AccountSectionHeading icon="wallet-outline" title="Withdraw XP" subtitle="Minimum: 1,000 XP = ₦1,000."/><Text style={s.body}>Our team checks each request, so payment is not immediate.</Text>
   {!!message&&<Text accessibilityRole="alert" style={s.body}>{message}</Text>}
-  {!!error&&<View><Text accessibilityRole="alert" style={s.body}>{error}</Text><Pressable onPress={()=>void load()}><Text style={s.title}>Retry history</Text></Pressable></View>}
-  {!form&&<Pressable disabled={balance<1000||pending} onPress={()=>setForm(true)} style={[s.button,{backgroundColor:"#087B58"},(balance<1000||pending)&&{backgroundColor:colors.soft,borderColor:colors.line,borderWidth:1}]}><Text style={balance<1000||pending?[s.waitingText,{color:colors.text}]:s.buttonText}>{pending?"Withdrawal being reviewed":balance<1000?`${1000-balance} more XP needed`:"Request withdrawal"}</Text></Pressable>}
+  {!!error&&<View><Text accessibilityRole="alert" style={s.body}>{error}</Text><Pressable onPress={()=>void load()}><Text style={s.title}>Try again</Text></Pressable></View>}
+  {!form&&<Pressable disabled={balance<1000||pending} onPress={()=>setForm(true)} style={[s.button,{backgroundColor:"#087B58"},(balance<1000||pending)&&{backgroundColor:colors.soft,borderColor:colors.line,borderWidth:1}]}><Text style={balance<1000||pending?[s.waitingText,{color:colors.text}]:s.buttonText}>{pending?"Your request is being checked":balance<1000?`${1000-balance} XP more needed`:"Withdraw XP"}</Text></Pressable>}
   {form&&<View style={{gap:10}}>
    <Text style={s.body}>XP to withdraw</Text><TextInput accessibilityLabel="XP to withdraw" value={points} onChangeText={setPoints} keyboardType="number-pad" style={s.input} editable={!busy}/>
    <Text style={s.body}>Your bank name</Text><TextInput accessibilityLabel="Bank name" value={bank} onChangeText={setBank} style={s.input} editable={!busy}/>
    <Text style={s.body}>10-digit account number</Text><TextInput accessibilityLabel="Account number" value={number} onChangeText={setNumber} keyboardType="number-pad" maxLength={10} style={s.input} editable={!busy}/>
    <Text style={s.body}>Name on your bank account</Text><TextInput accessibilityLabel="Account name" value={name} onChangeText={setName} style={s.input} editable={!busy}/>
-   <Pressable disabled={busy} onPress={()=>void submit()} style={s.button}><Text style={s.buttonText}>{busy?"Saving request...":"Submit for review"}</Text></Pressable>
+   <Pressable disabled={busy} onPress={()=>void submit()} style={s.button}><Text style={s.buttonText}>{busy?"Sending...":"Send request"}</Text></Pressable>
    <Pressable disabled={busy} onPress={()=>setForm(false)}><Text style={s.body}>Cancel</Text></Pressable>
   </View>}
   {items.map(item=><View key={item.id} style={s.history}><Text style={s.title}>{money(item.points,"NGN")} · {item.status}</Text><Text style={s.body}>{item.bank_name} · ending {item.account_number.slice(-4)}</Text>{!!item.admin_note&&<Text style={s.body}>{item.admin_note}</Text>}</View>)}

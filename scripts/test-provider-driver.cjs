@@ -77,6 +77,6 @@ function fixture(changes = {}) {
 
   const revoked = fixture({capture: async () => {throw Object.assign(Error('Location permission denied'),{status:403});}, remove: async () => {throw Error('No network');}});
   revoked.session.start(id); await settle(); await revoked.session.stop();
-  assert.ok(revoked.states.some(state=>state.message.includes('stopped')),'authorization failure stops availability instead of retrying indefinitely');
-  console.log('Driver availability passed: fresh accurate GPS, foreground-only publishing, no overlapping heartbeats, late PUT/stop/remount ordering, failure cleanup and lease expiry.');
+  assert.ok(revoked.states.some(state=>state.message.includes('now offline')),'authorization failure stops availability instead of retrying indefinitely');
+  console.log('Go online as a driver passed: fresh accurate GPS, foreground-only publishing, no overlapping heartbeats, late PUT/stop/remount ordering, failure cleanup and lease expiry.');
 })().catch(error => {console.error(error); process.exitCode = 1;});

@@ -23,7 +23,7 @@ export function ThemeProvider({children}:{children:React.ReactNode}) {
     const previous=preference, version=++revision.current;
     setChoice(value);
     writes.current=writes.current.catch(()=>{}).then(()=>AsyncStorage.setItem(KEY,value)).catch(()=>{
-      if(version===revision.current){setChoice(previous);Alert.alert("Appearance", "Your preference could not be saved. Please try again.");}
+      if(version===revision.current){setChoice(previous);Alert.alert("Light or dark", "This was not saved. Please try again.");}
     });
   }
   // Hydrate the saved choice before rendering screens to avoid a light flash.

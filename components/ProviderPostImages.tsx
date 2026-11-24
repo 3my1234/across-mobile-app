@@ -12,10 +12,10 @@ export function ProviderPostImages({urls, title}: {urls?: string[]; title: strin
   const [retry, setRetry] = useState<Record<string, number>>({});
   const photos = Array.from(new Set((urls || []).filter(url => typeof url === 'string' && url.trim())));
   const retryImage = (url: string) => {setFailed(old => ({...old, [url]: false})); setRetry(old => ({...old, [url]: (old[url] || 0) + 1}));};
-  const failure = (url: string) => failed[url] && <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${title} image`} onPress={() => retryImage(url)} style={{padding: 12, minHeight: 44}}><Text>Image unavailable. Tap to retry.</Text></Pressable>;
-  if (!photos.length) return <Text>No images uploaded</Text>;
+  const failure = (url: string) => failed[url] && <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${title} image`} onPress={() => retryImage(url)} style={{padding: 12, minHeight: 44}}><Text>The photo did not load. Tap to try again.</Text></Pressable>;
+  if (!photos.length) return <Text>No photos yet</Text>;
   return <View style={{gap: 8}}>
-    <Text>{photos.length} {photos.length === 1 ? 'image' : 'images'} · Tap to view{photos.length > 1 ? ' · Swipe for more' : ''}</Text>
+    <Text>{photos.length} {photos.length === 1 ? 'photo' : 'photos'} · Tap to view{photos.length > 1 ? ' · Swipe for more' : ''}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{gap: 8}}>
       {photos.map((url, index) => <View key={url} style={{width: 144}}><Pressable accessibilityRole="button" accessibilityLabel={`View ${title} image ${index + 1} of ${photos.length}`} onPress={() => setSelected(url)}>
         <ResilientImage key={retry[url] || 0} uri={url} fallbackUri="" onError={() => setFailed(old => ({...old, [url]: true}))} onLoad={() => setFailed(old => ({...old, [url]: false}))} accessibilityLabel={`${title}, image ${index + 1}`} resizeMode="cover" style={{width: 144, height: 112, borderRadius: 12}}/>

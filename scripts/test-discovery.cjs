@@ -31,7 +31,7 @@ function nodes(n){return !n||typeof n!=='object'?[]:[n,...(n.children||[]).flatM
  const page=await api.discoverySponsoredPage({owner:'owner-three',country:'NG',state:'FCT',city:'Abuja',search:'phone',kind:'product'},'cursor-before');
  const pageQuery=new URL(calls.at(-1).url).searchParams;assert.equal(pageQuery.get('sponsored_viewer'),'1');assert.equal(pageQuery.get('sponsored_after'),'cursor-before');assert.equal(pageQuery.get('city'),'Abuja');assert.equal(pageQuery.get('search'),'phone');assert.equal(page.cards.length,1);assert.equal(page.next,'cursor-next');
  body={promoted:[card]};assert.equal((await api.discoverySponsoredPage({owner:'owner-three',country:'NG',kind:'product'})).cards.length,0,'old backend has no continuation contract');
- release={};const latePage=api.discoverySponsoredPage({owner:'owner-three',country:'NG',kind:'product'});api.discoverySession('replacement');release.resolve();release=null;await assert.rejects(latePage,/session changed/);
+ release={};const latePage=api.discoverySponsoredPage({owner:'owner-three',country:'NG',kind:'product'});api.discoverySession('replacement');release.resolve();release=null;await assert.rejects(latePage,/close the adverts and open them again/);
  // The Home catalogue is explicitly "All products", not the generic mixed feed.
  const appSource=fs.readFileSync('App.tsx','utf8'),serviceSource=fs.readFileSync('components/MarketplaceScreen.tsx','utf8');
  assert.match(appSource,/<DiscoverySections kind="product"/);assert.match(appSource,/selectedCategory === 'All' \? '' : selectedCategory/,'All is a UI sentinel, not a discovery search term');assert.match(serviceSource,/<DiscoverySections kind="service"/);

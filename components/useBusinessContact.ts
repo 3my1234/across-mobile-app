@@ -11,7 +11,7 @@ export function useBusinessContact(token:string|null,providerID?:string) {
   void providerRequest(token,`/marketplace/providers/${encodeURIComponent(providerID)}/contact-access`).then(value=>{
    if(typeof value?.own_business!=='boolean'||typeof value?.can_manage!=='boolean')throw Error('Invalid contact access');
    if(alive&&sequence.current===version)setState({key,own:value.own_business,manage:value.own_business&&value.can_manage,error:''});
-  }).catch(()=>{if(alive&&sequence.current===version)setState({key,own:false,manage:false,error:'Could not check messaging access. Tap to retry.'});});
+  }).catch(()=>{if(alive&&sequence.current===version)setState({key,own:false,manage:false,error:'We could not open messaging. Tap to try again.'});});
   return()=>{alive=false;};
  },[token,providerID,key,retry]);
  const current=state?.key===key?state:null;

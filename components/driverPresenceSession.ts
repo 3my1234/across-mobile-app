@@ -14,15 +14,15 @@ export function driverPresenceSummary(token:string|null){return driverPresenceSt
 export function providerAvailabilitySession(token:string,provider:string){
  const key=`${token}:${provider}`;let entry=entries.get(key);
  if(!entry||entry.closed){
-  const value:Entry={token,provider,online:false,pending:false,closed:false,wanted:false,expiry:null,lastAcknowledgedAt:0,unsubscribe:()=>{},backgroundError:'',pause:null,message:'Offline. Choose a service to become available nearby.',listing:'',listeners:new Set(),session:null as unknown as ReturnType<typeof createDriverPresence>};
-  const ensureService=()=>{if(value.wanted&&!value.closed)void startMinimizedDriverLocation(token,provider,value.listing).then(()=>{value.backgroundError='';}).catch(()=>{value.backgroundError='Minimized location updates could not start.';recordDriverEvent(token,'service_unavailable');});};
+  const value:Entry={token,provider,online:false,pending:false,closed:false,wanted:false,expiry:null,lastAcknowledgedAt:0,unsubscribe:()=>{},backgroundError:'',pause:null,message:'You are offline. Choose your driving service below to go online.',listing:'',listeners:new Set(),session:null as unknown as ReturnType<typeof createDriverPresence>};
+  const ensureService=()=>{if(value.wanted&&!value.closed)void startMinimizedDriverLocation(token,provider,value.listing).then(()=>{value.backgroundError='';}).catch(()=>{value.backgroundError='Your location will not update when you leave the app.';recordDriverEvent(token,'service_unavailable');});};
   const notify=()=>{value.listeners.forEach(listener=>listener(value.online,value.message,value.pending));changed();};
   const expireAcknowledgement=()=>{
     if(value.expiry)clearTimeout(value.expiry);
     const acknowledged=value.lastAcknowledgedAt;
-    value.expiry=setTimeout(()=>{if(!value.closed&&value.wanted&&value.lastAcknowledgedAt===acknowledged){value.online=false;value.pending=true;value.message='Waiting for a fresh location update. Reconnecting automatically.';recordDriverEvent(token,'acknowledgement_expired');notify();}},Math.max(1,acknowledged+120000-Date.now()));
+    value.expiry=setTimeout(()=>{if(!value.closed&&value.wanted&&value.lastAcknowledgedAt===acknowledged){value.online=false;value.pending=true;value.message='Finding where you are again. Please wait.';recordDriverEvent(token,'acknowledgement_expired');notify();}},Math.max(1,acknowledged+120000-Date.now()));
   };
-  value.unsubscribe=subscribeDriverLocation(token,event=>{if(event.phase==='availability_rejected'){value.wanted=false;value.online=false;value.pending=false;value.message='The server stopped nearby access. Check verification and subscription status.';notify();}if(event.phase==='location_acknowledged'&&value.wanted&&!value.closed){value.lastAcknowledgedAt=event.acknowledgedAt||0;value.online=true;value.pending=false;value.message='Available nearby - server confirmed your location.';expireAcknowledgement();notify();}});
+  value.unsubscribe=subscribeDriverLocation(token,event=>{if(event.phase==='availability_rejected'){value.wanted=false;value.online=false;value.pending=false;value.message='You cannot go online now. Check your documents and your plan.';notify();}if(event.phase==='location_acknowledged'&&value.wanted&&!value.closed){value.lastAcknowledgedAt=event.acknowledgedAt||0;value.online=true;value.pending=false;value.message='Online - customers can find you.';expireAcknowledgement();notify();}});
   value.session=createDriverPresence({sessionKey:provider,capture:async()=>{
     recordDriverEvent(token,'gps_requested');
     const position=await currentForegroundLocation(async()=>{
@@ -43,7 +43,7 @@ export function providerAvailabilitySession(token:string,provider:string){
  }
  const current=entry;
  return {get running(){return current.online||current.pending;},get listingID(){return current.listing;},subscribe(listener:Listener){current.listeners.add(listener);listener(current.online,current.message,current.pending);return()=>{current.listeners.delete(listener);};},start(listing:string){if(current.closed||current.online||current.pending)return false;recordDriverEvent(token,'availability_start_requested');current.listing=listing;current.wanted=true;const accepted=current.session.start(listing);
- if(!accepted){current.pending=true;current.message='Starting nearby availability...';current.listeners.forEach(listener=>listener(false,current.message,true));changed();
+ if(!accepted){current.pending=true;current.message='Going online...';current.listeners.forEach(listener=>listener(false,current.message,true));changed();
   void current.session.whenIdle().then(()=>{if(!current.closed&&current.wanted&&AppState.currentState==='active'){if(current.session.start(current.listing))return;}current.pending=false;current.listeners.forEach(listener=>listener(false,current.message,false));changed();});
  }return true;},stop(){if(current.expiry)clearTimeout(current.expiry);current.wanted=false;current.pending=false;const stopped=current.session.stop();changed();return stopped;}};
 }

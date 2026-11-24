@@ -43,12 +43,12 @@ const text = node => typeof node === 'string' || typeof node === 'number' ? Stri
 const button = label => {const value = nodes(tree).find(n => n.type === 'Button' && (text(n) === label||n.props.accessibilityLabel===label)); assert.ok(value, label); return value;};
 async function settle() {for (let i = 0; i < 8; i++) {await new Promise(resolve => setImmediate(resolve)); if (changed) render();}}
 (async () => {
-  render(); await settle(); assert.match(text(tree), /2 unread/); assert.ok(calls.every(call => call.token === 'synthetic-owner'));
+  render(); await settle(); assert.match(text(tree), /2 not read yet/); assert.ok(calls.every(call => call.token === 'synthetic-owner'));
   nodes(tree).find(n => n.type === 'Button' && text(n).startsWith('New booking request')).props.onPress(); assert.equal(opened.length, 1); assert.equal(opened[0].provider_event_id, event);
   let release; held = new Promise(resolve => {release = resolve;}); button('Mark all as read').props.onPress(); button('Mark all as read').props.onPress(); await settle();
-  assert.equal(calls.filter(call => call.options?.method).length, 2, 'single confirmation writes each ledger once despite double taps'); assert.match(text(tree), /2 unread/, 'read status is not cleared before server confirmation');
-  release(); held = null; await settle(); assert.match(text(tree), /0 unread/);assert.equal(readAllConfirmed,1,'confirmed mark-all refreshes the workspace badge');
-  read = false; foreground('active'); await settle(); fail = true; button('Mark all as read').props.onPress(); await settle(); assert.match(text(tree), /could not be fully confirmed/); assert.match(text(tree), /2 unread/);
+  assert.equal(calls.filter(call => call.options?.method).length, 2, 'single confirmation writes each ledger once despite double taps'); assert.match(text(tree), /2 not read yet/, 'read status is not cleared before server confirmation');
+  release(); held = null; await settle(); assert.match(text(tree), /0 not read yet/);assert.equal(readAllConfirmed,1,'confirmed mark-all refreshes the workspace badge');
+  read = false; foreground('active'); await settle(); fail = true; button('Mark all as read').props.onPress(); await settle(); assert.match(text(tree), /were not marked as read/); assert.match(text(tree), /2 not read yet/);
   assert.equal(readAllConfirmed,1,'uncertain mark-all cannot clear the badge');const before = calls.length; await settle(); assert.equal(calls.length, before, 'uncertain read-status writes are not auto-replayed');
   hooks.forEach(h => h?.cleanup?.());
   function checkText(n,inside=false){if(n==null||typeof n==='boolean')return;if(typeof n==='string'||typeof n==='number'){assert.ok(inside,'raw text outside Text: '+JSON.stringify(n));return;}for(const child of n.children||[])checkText(child,inside||n.type==='Text');}

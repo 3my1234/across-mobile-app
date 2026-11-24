@@ -9,9 +9,9 @@ export async function saveProductReview(productId: string, token: string, draft:
     const { response, body } = await fetchJSONWithTimeout(`${API_URL}/api/v1/products/${productId}/reviews`, { method: 'PUT', headers, body: JSON.stringify(submitted) });
     if (!response.ok) {
       definitiveFailure = response.status >= 400 && response.status < 500;
-      throw new Error(body.message || 'Could not save your review');
+      throw new Error(body.message || 'Your review did not save');
     }
-    if (!body.review) throw new Error('Review confirmation unavailable');
+    if (!body.review) throw new Error('We are not sure if your review was saved');
     return body;
   } catch (error) {
     if (definitiveFailure) throw error;
@@ -24,6 +24,6 @@ export async function saveProductReview(productId: string, token: string, draft:
         return { review: { ...review, is_mine: true }, recovered: true };
       }
     } catch {}
-    throw new Error('We could not confirm your review. It may have been saved. Reopen your review to check before trying again.');
+    throw new Error('We are not sure if your review was saved. Open your review to check before you try again.');
   }
 }

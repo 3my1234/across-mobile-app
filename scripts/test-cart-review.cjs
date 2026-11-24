@@ -55,7 +55,7 @@ async function main(){
  }}});
  const recovered=await reviews.saveProductReview('watch','buyer',draft);assert.equal(recovered.recovered,true);assert.equal(reviewCalls.filter(c=>c.init.method==='PUT').length,1);assert.equal(recovered.review_reward_claimed,undefined);
  scenario='denied';const count=reviewCalls.length;await assert.rejects(()=>reviews.saveProductReview('watch','buyer',draft),/Delivery required/);assert.equal(reviewCalls.length-count,1);
- scenario='unknown';await assert.rejects(()=>reviews.saveProductReview('watch','buyer',draft),/may have been saved/);
+ scenario='unknown';await assert.rejects(()=>reviews.saveProductReview('watch','buyer',draft),/not sure if your review was saved/);
  // Header success with a body that never arrives must still hit the deadline.
  const utilsContext=vm.createContext({exports:{},require:()=>({}),process:{env:{}},AbortController,setTimeout,clearTimeout,Promise,fetch:async()=>({json:()=>new Promise(()=>{})})});
  vm.runInContext(ts.transpileModule(read('components/utils.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,utilsContext);

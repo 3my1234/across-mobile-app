@@ -50,7 +50,7 @@ const patches = () => calls.filter(call => call.method === 'PATCH');
   button('Complete').props.onPress(); assert.match(alert[0], /Complete/);
   fail = true; alert[2].find(item => item.text === 'Confirm').onPress(); await settle();
   assert.equal(status, 'accepted', 'failed completion cannot optimistically change the status');
-  assert.ok(text(tree).includes('Refresh before trying again'));
+  assert.ok(text(tree).includes('Refresh before you try again'));
   const count = patches().length; await settle(); assert.equal(patches().length, count, 'ambiguous mutation is never automatically replayed');
   hooks.forEach(hook => hook?.cleanup?.());
   console.log('Native booking screen passed: real component loading, confirmation, double-tap protection, same-account request, server-confirmed transition and failure without replay.');

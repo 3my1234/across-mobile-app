@@ -24,20 +24,20 @@ vm.runInNewContext(compile('components/NativeProviderOnboarding.tsx'), context);
 function render() {index = 0; effects = []; changed = false; tree = context.exports.NativeProviderOnboarding({token: 'new-verified-owner', onSaved: async isDriver => {assert.equal(isDriver, true);saved++;}, onRefresh() {}}); effects.forEach(fn => fn());}
 const nodes = node => !node || typeof node !== 'object' ? [] : [node, ...(node.children || []).flatMap(nodes)];
 const text = node => typeof node === 'string' ? node : node?.children?.map(text).join('') || '';
-const submit = () => nodes(tree).find(n => n.type === 'Button' && text(n) === 'Submit provider profile');
+const submit = () => nodes(tree).find(n => n.type === 'Button' && text(n) === 'Register my business');
 async function settle() {for (let i = 0; i < 6; i++) {await new Promise(resolve => setImmediate(resolve)); if (changed) render();}}
 (async () => {
   render(); submit().props.onPress(); await settle(); assert.equal(calls.length, 0, 'invalid business cannot be submitted');
-  for (const [label, value] of [['Business name', 'Synthetic business'], ['Business contact email', 'owner@example.test'], ['Business contact phone', '+2340000000000'], ['City', 'Lagos'], ['State / region', 'Lagos']]) nodes(tree).find(n => n.props.accessibilityLabel === label).props.onChangeText(value);
+  for (const [label, value] of [['Business name (the name customers will see)', 'Synthetic business'], ['Email address', 'owner@example.test'], ['Phone number', '+2340000000000'], ['City', 'Lagos'], ['State', 'Lagos']]) nodes(tree).find(n => n.props.accessibilityLabel === label).props.onChangeText(value);
   nodes(tree).find(n => n.props.accessibilityRole === 'radio').props.onPress(); nodes(tree).find(n => n.type === 'Switch').props.onValueChange(true); render();
   nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Car driver')).props.onPress();render();
-  assert.match(text(tree), /Required driver\/rider documents/);assert.equal((text(tree).match(/Required:/g)||[]).length,5);assert.match(text(tree),/licence also counts as ID/);assert.ok(!/insurance|roadworthiness|LASRRA|LASDRI/i.test(text(tree)),'retired documents are not demanded during registration');
+  assert.match(text(tree), /Documents drivers and riders must upload/);assert.equal((text(tree).match(/• /g)||[]).length,5);assert.match(text(tree),/licence also counts as your ID/);assert.ok(!/insurance|roadworthiness|LASRRA|LASDRI/i.test(text(tree)),'retired documents are not demanded during registration');
   let release; held = new Promise(resolve => {release = resolve;});
   submit().props.onPress(); submit().props.onPress(); await settle(); assert.equal(calls.length, 1, 'double tap submits once'); assert.equal(submit().props.disabled, true);
   assert.equal(calls[0].token, 'new-verified-owner'); assert.equal(calls[0].path, '/providers/onboarding');
   const payload = JSON.parse(calls[0].body); assert.equal(payload.business_name, 'Synthetic business'); assert.equal(payload.is_driver, true); assert.equal(payload.user_id, undefined); assert.equal(payload.verification_status, undefined);
   release(); held = null; await settle(); assert.equal(saved, 1, 'server-confirmed submission refreshes existing provider state');
-  fail = true; submit().props.onPress(); await settle(); assert.match(text(tree), /refresh account access before submitting again/i); assert.equal(saved, 1);
+  fail = true; submit().props.onPress(); await settle(); assert.match(text(tree), /tap refresh before trying again/i); assert.equal(saved, 1);
   const attempts = calls.length; await settle(); assert.equal(calls.length, attempts, 'uncertain application is not automatically replayed');
   hooks.forEach(h => h?.cleanup?.());
   console.log('Actual onboarding screen passed: required fields, category and driver evidence, same identity, single-flight submission, server-confirmed continuation and failure without replay.');

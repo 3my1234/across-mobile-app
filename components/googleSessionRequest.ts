@@ -7,9 +7,9 @@ export async function googleSessionRequest(url: string, init: RequestInit, signa
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort: () => void = () => {};
   const stopped = new Promise<never>((_, reject) => {
-    abort = () => {controller.abort(); reject(new Error('Google sign-in was interrupted. Please try again.'));};
+    abort = () => {controller.abort(); reject(new Error('Google sign-in stopped. Please try again.'));};
     signal.addEventListener('abort', abort, {once: true});
-    timer = setTimeout(() => {controller.abort(); reject(new Error('The server took too long to complete Google sign-in. Please try again.'));}, budget);
+    timer = setTimeout(() => {controller.abort(); reject(new Error('Google sign-in took too long. Please try again.'));}, budget);
   });
   if (signal.aborted) abort();
   try {
@@ -18,7 +18,7 @@ export async function googleSessionRequest(url: string, init: RequestInit, signa
       const response = await fetch(url, {...init, signal: controller.signal});
       const text = await response.text();
       let body: any = {};
-      if (text.trim()) {try {body = JSON.parse(text);} catch {if (response.ok) throw Error('Google sign-in returned an incomplete response. Please try again.'); body = {message: text};}}
+      if (text.trim()) {try {body = JSON.parse(text);} catch {if (response.ok) throw Error('Google sign-in did not work. Please try again.'); body = {message: text};}}
       return {response, body};
     })()]);
   } finally {

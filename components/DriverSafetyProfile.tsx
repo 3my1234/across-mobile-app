@@ -32,21 +32,21 @@ export function DriverSafetyProfile({token, listingID, onClose, onOpenService}: 
     setProfile(null); setError(''); setLoading(true);
     void fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/drivers/${encodeURIComponent(listingID)}/safety-profile`, {signal: controller.signal, headers: {Authorization: `Bearer ${token}`}}).then(({response, body}) => {
       if (!active) return;
-      if (!response.ok || !validDriverSafetyProfile(body)) throw new Error('Reviewed photos are unavailable. Refresh nearby drivers or try again.');
+      if (!response.ok || !validDriverSafetyProfile(body)) throw new Error('The photos did not load. Refresh and try again.');
       setProfile(body);
-      expiration = setTimeout(() => {if (active) {setProfile(null); setError('These photo links have expired. Reload the reviewed photos before pickup.');}}, body.expires_in * 1000);
-    }).catch(() => {if (active) setError('Reviewed photos are unavailable. Refresh nearby drivers or try again.');}).finally(() => {if (active) setLoading(false);});
+      expiration = setTimeout(() => {if (active) {setProfile(null); setError('Please load the photos again before you enter.');}}, body.expires_in * 1000);
+    }).catch(() => {if (active) setError('The photos did not load. Refresh and try again.');}).finally(() => {if (active) setLoading(false);});
     return () => {active = false; controller.abort(); if (expiration) clearTimeout(expiration);};
   }, [token, listingID, retry]);
   const button = (label: string, action: () => void) => <Pressable accessibilityRole="button" onPress={action} style={{minHeight:48,padding:14,borderWidth:1,borderColor:theme.color('#00875E'),borderRadius:12}}><Text>{label}</Text></Pressable>;
   return <Modal animationType="slide" onRequestClose={onClose}><SafeAreaView style={{flex:1,backgroundColor:theme.color('#FFFFFF','backgroundColor')}}><ScrollView contentContainerStyle={{padding:16,gap:12}}>
-    {button('Close driver photos', onClose)}<Text accessibilityRole="header" style={{fontSize:20,fontWeight:'700'}}>Driver/rider and vehicle</Text>
+    {button('Close driver photos', onClose)}<Text accessibilityRole="header" style={{fontSize:20,fontWeight:'700'}}>Driver and vehicle</Text>
     <TransportSafetyNotice audience="customer"/>
-    {loading && <ActivityIndicator accessibilityLabel="Loading reviewed driver photos"/>}
-    {!!error && <><Text accessibilityRole="alert">{error}</Text>{button('Retry driver photos', () => setRetry(value => value + 1))}</>}
+    {loading && <ActivityIndicator accessibilityLabel="Loading driver photos"/>}
+    {!!error && <><Text accessibilityRole="alert">{error}</Text>{button('Try again', () => setRetry(value => value + 1))}</>}
     {profile && <>{profile.legacy_screening&&<Text accessibilityRole="alert">{profile.screening_notice}</Text>}<Text style={{fontSize:18,fontWeight:'700'}}>{profile.driver_name}</Text>{([
-      ['Face to compare at pickup', profile.face_photo_url], ['Exact vehicle / bike', profile.vehicle_photo_url], ['Number plate', profile.plate_photo_url]
-    ] as const).map(([label, uri]) => <View key={label} style={{gap:6}}><Text>{label}</Text>{uri?<ResilientImage uri={uri} fallbackUri="" accessibilityLabel={label} contentFit="contain" cachePolicy="memory" style={{width:'100%',height:260}}/>:<Text>No reviewed face photo is available for this earlier-approved driver. Ask for clarification before pickup.</Text>}</View>)}</>}
-    {button('View service and chat', onOpenService)}
+      ['Face of the driver', profile.face_photo_url], ['The car or motorcycle', profile.vehicle_photo_url], ['Number plate', profile.plate_photo_url]
+    ] as const).map(([label, uri]) => <View key={label} style={{gap:6}}><Text>{label}</Text>{uri?<ResilientImage uri={uri} fallbackUri="" accessibilityLabel={label} contentFit="contain" cachePolicy="memory" style={{width:'100%',height:260}}/>:<Text>We do not have a face photo for this driver. Ask the driver questions before you go.</Text>}</View>)}</>}
+    {button('See service and chat', onOpenService)}
   </ScrollView></SafeAreaView></Modal>;
 }

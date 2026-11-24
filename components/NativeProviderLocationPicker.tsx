@@ -16,7 +16,7 @@ export function validProviderPin(value: unknown): value is Pin {
 }
 
 // Native map renderer; no portal/WebView, Google key, or application API token.
-export function NativeProviderLocationPicker({initial, onChoose, onClose,title='Choose service / stock location',hint='Tap the map, or hold and drag the pin. Your post changes only after you confirm and save it.'}: {title?:string;hint?:string;initial?: Pin; onChoose: (pin: Pin) => void; onClose: () => void}) {
+export function NativeProviderLocationPicker({initial, onChoose, onClose,title='Choose your location',hint='Tap your place on the map, or hold and move the pin. Then tap "Use this location".'}: {title?:string;hint?:string;initial?: Pin; onChoose: (pin: Pin) => void; onClose: () => void}) {
   const c = useAccountDesign(), insets = useSafeAreaInsets();
   const [pin, setPin] = useState<Pin | null>(() => validProviderPin(initial) ? initial : null);
   const [camera, setCamera] = useState(() => ({centerCoordinate: validProviderPin(initial) ? [initial.longitude, initial.latitude] : [8.6753, 9.082], zoomLevel: validProviderPin(initial) ? 15 : 5}));
@@ -36,14 +36,14 @@ export function NativeProviderLocationPicker({initial, onChoose, onClose,title='
   };
   const run = async (action: () => Promise<void>) => {
     if (flight.current || closed.current) return; Keyboard.dismiss(); flight.current = true; setBusy(true); setError('');
-    try {await action();} catch (failure) {if (mounted.current && !closed.current) setError(failure instanceof Error ? failure.message : 'Location could not load. Retry or choose a pin on the map.');}
+    try {await action();} catch (failure) {if (mounted.current && !closed.current) setError(failure instanceof Error ? failure.message : 'We could not find where you are. Try again, or tap your place on the map.');}
     finally {flight.current = false; if (mounted.current && !closed.current) setBusy(false);}
   };
   const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{disabled, busy: busy && activeAction === label}} onPress={() => {setActiveAction(label); action();}} style={({pressed}) => [s.button, {backgroundColor: pressed ? c.soft : c.surface, borderColor: c.line, opacity: disabled && !busy ? .5 : 1}]}><View style={{flexDirection: 'row', gap: 8, alignItems: 'center'}}>{busy && activeAction === label && <ActivityIndicator accessibilityLabel={`${label} in progress`}/>}<Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></View></Pressable>;
   return <Modal animationType="slide" onRequestClose={close}><KeyboardFrame style={{flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: c.background}}>
     <ScrollView style={{maxHeight: '40%', flexGrow: 0}} contentContainerStyle={s.controls} keyboardShouldPersistTaps="handled"><Text style={s.title}>{title}</Text><Text>{hint}</Text>
-      <Input accessibilityLabel="Find a location on the map" value={query} editable={!busy} onChangeText={value => {setQuery(value); setResults([]);}} placeholder="Address, city or landmark" style={[s.input, {borderColor: c.line}]}/>
-      <View style={s.row}>{button('Search address', () => void run(async () => {const found = await providerAddressSearch(query); if (mounted.current && !closed.current) setResults(found);}), busy)}{button('Use GPS', () => void run(async () => {const value = await currentForegroundLocation(); if (mounted.current && !closed.current) move(value.coords);}), busy)}</View>
+      <Input accessibilityLabel="Find a location on the map" value={query} editable={!busy} onChangeText={value => {setQuery(value); setResults([]);}} placeholder="Address, city or a known place nearby" style={[s.input, {borderColor: c.line}]}/>
+      <View style={s.row}>{button('Search', () => void run(async () => {const found = await providerAddressSearch(query); if (mounted.current && !closed.current) setResults(found);}), busy)}{button('Use where I am now', () => void run(async () => {const value = await currentForegroundLocation(); if (mounted.current && !closed.current) move(value.coords);}), busy)}</View>
       {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
       {!!results.length && <ScrollView style={{maxHeight: 120}} keyboardShouldPersistTaps="handled">{results.map((point, index) => <View key={`${point.latitude}:${point.longitude}`}>{button(`Choose result ${index + 1}: ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`, () => move(point))}</View>)}</ScrollView>}
     </ScrollView>
@@ -55,8 +55,8 @@ export function NativeProviderLocationPicker({initial, onChoose, onClose,title='
       {!mapLoaded && !mapFailed && <View pointerEvents="none" style={s.loading}><ActivityIndicator/><Text>Loading map…</Text></View>}
     </View>
     <View style={s.controls}>
-      {mapFailed && <><Text accessibilityRole="alert" style={{color: c.danger}}>Map tiles could not load. Retry, use GPS, or return to manual coordinates.</Text>{button('Retry map', () => {setMapFailed(false); setMapLoaded(false); setMapVersion(value => value + 1);})}</>}
-      <Text>{pin ? `Selected: ${pin.latitude.toFixed(6)}, ${pin.longitude.toFixed(6)}` : 'Choose the actual location before confirming.'}</Text>
+      {mapFailed && <><Text accessibilityRole="alert" style={{color: c.danger}}>The map did not load. Check your internet and try again, or use where you are now.</Text>{button('Try again', () => {setMapFailed(false); setMapLoaded(false); setMapVersion(value => value + 1);})}</>}
+      <Text>{pin ? `Selected: ${pin.latitude.toFixed(6)}, ${pin.longitude.toFixed(6)}` : 'Tap your place on the map first.'}</Text>
       <View style={s.row}><View style={{flex: 1}}>{button('Use this location', () => {if (pin && !closed.current) {closed.current = true; onChoose({...pin});}}, busy || !pin)}</View><View>{button('Cancel', close)}</View></View>
     </View>
   </KeyboardFrame></Modal>;

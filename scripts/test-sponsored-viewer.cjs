@@ -26,12 +26,12 @@ function reset(){effects.forEach(e=>e?.cleanup?.());cells=[];effects=[];timers.c
  draw();await settle();nodes(tree).find(n=>n.props.onLayout).props.onLayout({nativeEvent:{layout:{width:400,height:800}}});draw();
  assert.equal(list().props.data.length,3);assert.equal(list().props.data[0].id,'a');assert.equal(list().props.getItemLayout(null,1).offset,800);
  let video=nodes(page(0)).find(n=>n.type===api.AdVideo);assert.ok(video);assert.equal(video.props.muted,false);assert.ok(!nodes(page(1)).some(n=>n.type===api.AdVideo),'offscreen video never mounted');
- button('Mute video').props.onPress();draw();assert.equal(nodes(page(0)).find(n=>n.type===api.AdVideo).props.muted,true);button('Unmute video').props.onPress();draw();assert.equal(nodes(page(0)).find(n=>n.type===api.AdVideo).props.muted,false);
+ button('Turn sound off').props.onPress();draw();assert.equal(nodes(page(0)).find(n=>n.type===api.AdVideo).props.muted,true);button('Turn sound on').props.onPress();draw();assert.equal(nodes(page(0)).find(n=>n.type===api.AdVideo).props.muted,false);
  tick(1000);assert.equal(events.filter(e=>e[1]==='impression').length,1);
  list().props.onScroll({nativeEvent:{contentOffset:{y:800}}});draw();assert.ok(!nodes(page(0)).some(n=>n.type===api.AdVideo),'scroll stops current decoder immediately');tick(120);current=b;draw();assert.equal(nodes(page(1)).find(n=>n.type===api.AdVideo).props.muted,false,'each new ad starts with audio');
  foreground('background');draw();assert.ok(!nodes(page(1)).some(n=>n.type===api.AdVideo),'background stops playback');foreground('active');draw();
  button('Pause video').props.onPress();draw();assert.equal(nodes(page(1)).find(n=>n.type===api.AdVideo).props.playing,false);button('Play video').props.onPress();draw();
- own=true;draw();assert.equal(button('Your listing',page(1)).props.disabled,true);await button('Your listing',page(1)).props.onPress();assert.equal(fetches,0,'cannot contact own business');own=false;
+ own=true;draw();assert.equal(button('This is yours',page(1)).props.disabled,true);await button('This is yours',page(1)).props.onPress();assert.equal(fetches,0,'cannot contact own business');own=false;
  owner=null;draw();await button('Message provider',page(1)).props.onPress();assert.equal(alerts.length,1);assert.equal(fetches,0);owner='buyer';draw();
  await button('Message provider',page(1)).props.onPress();await settle();draw();let chat=nodes(tree).find(n=>n.type==='Chat');assert.equal(chat.props.product.id,'b');assert.equal(chat.props.service,false);assert.ok(!nodes(page(1)).some(n=>n.type===api.AdVideo),'chat pauses viewer');tree.props.onRequestClose();draw();assert.ok(!nodes(tree).some(n=>n.type==='Chat'),'hardware back closes chat first');assert.equal(closed,0);
  button('See details',page(1)).props.onPress();assert.equal(details.id,'b');assert.equal(closed,1);
