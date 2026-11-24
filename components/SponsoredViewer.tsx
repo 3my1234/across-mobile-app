@@ -5,6 +5,7 @@ import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {useVideoPlayer,VideoView} from 'expo-video';
+import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
 import {ResilientImage} from './ResilientImage';
 import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage} from './discoveryClient';
@@ -25,6 +26,21 @@ export function sponsoredCards(cards:DiscoveryCard[],selected:DiscoveryCard) {
 export function sponsoredVideo(card:DiscoveryCard) {
  // The API's public-media policy is authoritative, including preserved paid media.
  return card.video_urls?.find(url=>typeof url==='string'&&/^https:\/\//i.test(url))||'';
+}
+// A Stream video's own opening frame. It has the video's shape, so playback starts in place.
+export function videoPoster(uri:string) {
+ const match=/^(https:\/\/[^/]+\.cloudflarestream\.com\/[a-f0-9]{32})\/manifest\/video\.m3u8/i.exec(uri);
+ return match?match[1]+'/thumbnails/thumbnail.jpg?time=0s&height=480':'';
+}
+// The product photo is never placed behind a video that is about to play: it is only for
+// adverts without video, videos that failed, and videos waiting for a tap.
+function AdBackdrop({card,waitingForTap,failed}:{card:DiscoveryCard;waitingForTap:boolean;failed:boolean}) {
+ const video=sponsoredVideo(card),poster=videoPoster(video);
+ if(video&&!failed){
+  if(poster)return <Image source={{uri:poster}} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]} contentFit="contain" cachePolicy="memory-disk" transition={0}/>;
+  if(!waitingForTap)return null;
+ }
+ return <ResilientImage uri={card.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>;
 }
 function AdVideo({uri,muted,onError,onWatched,onStarted,cached=false,playing=true,preload=false}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);
@@ -57,8 +73,8 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,cached=false,playing=tru
   const tick=setInterval(()=>{if(since!==null){const now=Date.now();watched.current?.(now-since);since=now;}},15000);
   return()=>{subscription.remove();clearInterval(tick);flush();};
  },[player]);
- // The cover photo behind is only a preview until the first video frame. After that the
- // backdrop stays solid, so a later pause to load never brings the photo back.
+ // The opening frame behind shows only until the first video frame. After that the
+ // backdrop stays solid, so a later pause to load never brings it back.
  // textureView keeps the video inside its own page while pages slide past each other.
  return <View style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{!preload&&(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
@@ -132,7 +148,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
-    <ResilientImage uri={item.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>
+    <AdBackdrop card={item} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
     {((row===index&&visible)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&!paused} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onError={()=>row===index?setFailed(previous=>new Set(previous).add(item.id)):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     <View style={[styles.caption,{bottom:inset.bottom+24}]}>
