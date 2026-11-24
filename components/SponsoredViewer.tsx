@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,FlatList,Modal,Pressable,StyleSheet,View} from 'react-native';
-import {prepareVideoCache,videoBufferOptions} from './listingVideoCache';
+import {hlsBufferOptions,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
@@ -26,10 +26,15 @@ export function sponsoredVideo(card:DiscoveryCard) {
  // The API's public-media policy is authoritative, including preserved paid media.
  return card.video_urls?.find(url=>typeof url==='string'&&/^https:\/\//i.test(url))||'';
 }
-function AdVideo({uri,muted,onError,onWatched,cached=false,playing=true}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;cached?:boolean;playing?:boolean}) {
+function AdVideo({uri,muted,onError,onWatched,onStarted,cached=false,playing=true,preload=false}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri); // Stream (HLS) adapts to the network; no MP4 disk cache.
  const player=useVideoPlayer(hls?{uri,contentType:'hls'}:{uri,useCaching:cached},player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
+ const [started,setStarted]=useState(false);
+ // Waiting ads hold only the opening seconds; the one being watched buffers further ahead.
+ useEffect(()=>{player.bufferOptions=hls&&!preload?hlsBufferOptions:videoBufferOptions;},[player,hls,preload]);
+ const startedHandler=useRef(onStarted);startedHandler.current=onStarted;
+ useEffect(()=>{if(started&&!preload)startedHandler.current?.();},[started,preload]);
  useEffect(()=>{player.muted=muted;},[player,muted]);
  useEffect(()=>{
   setLoading(player.status==='loading'||player.status==='idle');
@@ -48,13 +53,14 @@ function AdVideo({uri,muted,onError,onWatched,cached=false,playing=true}:{uri:st
  useEffect(()=>{
   let since:number|null=player.playing?Date.now():null;
   const flush=()=>{if(since!==null){watched.current?.(Date.now()-since);since=null;}};
-  const subscription=player.addListener('playingChange',event=>{if(event.isPlaying){if(since===null)since=Date.now();}else flush();});
+  const subscription=player.addListener('playingChange',event=>{if(event.isPlaying){setStarted(true);if(since===null)since=Date.now();}else flush();});
   const tick=setInterval(()=>{if(since!==null){const now=Date.now();watched.current?.(now-since);since=now;}},15000);
   return()=>{subscription.remove();clearInterval(tick);flush();};
  },[player]);
- // The cover photo behind is only a loading preview; once the video plays it gets a
- // solid backdrop, so the photo never shows around a video of a different shape.
- return <View style={[StyleSheet.absoluteFill,{backgroundColor:loading?'transparent':'#050A08'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} allowsPictureInPicture={false}/>{loading&&<ActivityIndicator color="#75FFCB" style={StyleSheet.absoluteFill}/>}</View>;
+ // The cover photo behind is only a preview until the first video frame. After that the
+ // backdrop stays solid, so a later pause to load never brings the photo back.
+ // textureView keeps the video inside its own page while pages slide past each other.
+ return <View style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{!preload&&(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
 export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
@@ -71,12 +77,17 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const watchTotals=useRef(new Map<string,number>());
  const addWatch=(item:DiscoveryCard,ms:number)=>{if(!(ms>0))return;const key=item.kind+':'+item.id;const total=(watchTotals.current.get(key)||0)+ms;watchTotals.current.set(key,total);recordDiscoveryWatch(item,total);};
  const autoplay=(item:DiscoveryCard)=>item.video_autoplay!==false||tapped.has(item.kind+':'+item.id);
+ // Get the next ad's opening seconds ready once the current video is playing.
+ const [startedID,setStartedID]=useState(''),[preloadFailed,setPreloadFailed]=useState(new Set<string>());
  const alive=useRef(true),busy=useRef(false),scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const inset=useSafeAreaInsets(),card=feed[index]||selected;
  const muted=sound.id===card.id?sound.muted:false;
  const access=useBusinessContact(token,card.provider_id);
  const visible=active&&foreground&&settled&&!chat&&!opening;
  const playing=visible&&!paused;
+ const adKey=(item:DiscoveryCard)=>item.kind+':'+item.id;
+ const currentReady=startedID===adKey(card)||!sponsoredVideo(card)||failed.has(card.id);
+ const canPreload=(item:DiscoveryCard,row:number)=>row===index+1&&active&&foreground&&!chat&&!opening&&currentReady&&!preloadFailed.has(adKey(item));
  useEffect(()=>{alive.current=true;const subscription=AppState.addEventListener('change',state=>{setForeground(state==='active');if(state!=='active')setSound({id:'',muted:false});});return()=>{alive.current=false;subscription.remove();if(scrollTimer.current)clearTimeout(scrollTimer.current);};},[]);
  useEffect(()=>{setPaused(false);},[card.id]);
  useEffect(()=>{
@@ -113,16 +124,16 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   }catch(error){if(alive.current)Alert.alert('The chat did not open',error instanceof Error?error.message:'Please try again.');}
   finally{busy.current=false;if(alive.current)setOpening(false);}
  }
- return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
+ return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed]} onScroll={event=>{
+   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
     <ResilientImage uri={item.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>
-    {row===index&&visible&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id} uri={sponsoredVideo(item)} cached={cacheReady===true} playing={!paused} muted={muted} onWatched={ms=>addWatch(item,ms)} onError={()=>setFailed(previous=>new Set(previous).add(item.id))}/>}
+    {((row===index&&visible)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&!paused} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onError={()=>row===index?setFailed(previous=>new Set(previous).add(item.id)):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     <View style={[styles.caption,{bottom:inset.bottom+24}]}>
      <View style={{flex:1,gap:7}}>

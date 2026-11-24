@@ -13,6 +13,8 @@ export function customerEntryEnabled():Promise<boolean>{
    if(response.ok&&typeof body?.sponsored_entry_enabled==='boolean'){
     cached={at:Date.now(),enabled:body.sponsored_entry_enabled};return cached.enabled;
    }
+   // No such file is a settled answer: do not make every switch wait for it again.
+   if(response.status===404)cached={at:Date.now(),enabled:true};
   }catch{/* The Home button remains available if configuration cannot be read. */}
   return true;
  })().finally(()=>{flight=null;});

@@ -9,6 +9,7 @@ async function run(){
  assert.equal(await enabled(),false);assert.equal(await enabled(),false);assert.equal(requests,1,'config is cached for one minute');
  now+=60001;reply={response:{ok:true},body:{sponsored_entry_enabled:true}};assert.equal(await enabled(),true);assert.equal(requests,2);
  now+=60001;reply=new Error('offline');assert.equal(await enabled(),true,'network errors preserve access');
+ now+=60001;reply={response:{ok:false,status:404},body:null};const before=requests;assert.equal(await enabled(),true);assert.equal(await enabled(),true);assert.equal(requests,before+1,'a missing file is remembered for a minute');
  console.log('Customer entry config passed: on/off, one-minute cache and offline fallback.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
