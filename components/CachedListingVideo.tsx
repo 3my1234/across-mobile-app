@@ -3,12 +3,11 @@ import {ActivityIndicator,AppState,Modal,Pressable,StyleSheet,View} from 'react-
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {useVideoPlayer,VideoView} from 'expo-video';
 import {ThemedText as Text} from './ThemeProvider';
-import {hlsBufferOptions,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
+import {hlsBufferOptions,listingVideoSource,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
 function Player({uri,cached,muted}:{uri:string;cached:boolean;muted:boolean}) {
  const [state,setState]=useState('loading'),[fullscreen,setFullscreen]=useState(false),[silent,setSilent]=useState(muted);
- // Stream (HLS) videos adapt quality to the network; only single-file MP4s use the disk cache.
  const hls=/\.m3u8(\?|$)/i.test(uri);
- const player=useVideoPlayer(hls?{uri,contentType:'hls'}:{uri,useCaching:cached},p=>{p.loop=true;p.muted=muted;p.staysActiveInBackground=false;p.bufferOptions=hls?hlsBufferOptions:videoBufferOptions;});
+ const player=useVideoPlayer(listingVideoSource(uri,cached),p=>{p.loop=true;p.muted=muted;p.staysActiveInBackground=false;p.bufferOptions=hls?hlsBufferOptions:videoBufferOptions;});
  useEffect(()=>{player.play();const sub=player.addListener('statusChange',event=>setState(event.status));setState(player.status);return()=>sub.remove();},[player]);
  useEffect(()=>{player.muted=silent;},[player,silent]);
  // Native Android fullscreen starts another Activity. Keeping fullscreen inside

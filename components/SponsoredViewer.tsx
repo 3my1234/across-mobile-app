@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,FlatList,Modal,Pressable,StyleSheet,View} from 'react-native';
-import {hlsBufferOptions,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
+import {hlsBufferOptions,listingVideoSource,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
@@ -27,8 +27,8 @@ export function sponsoredVideo(card:DiscoveryCard) {
  return card.video_urls?.find(url=>typeof url==='string'&&/^https:\/\//i.test(url))||'';
 }
 function AdVideo({uri,muted,onError,onWatched,onStarted,cached=false,playing=true,preload=false}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
- const hls=/\.m3u8(\?|$)/i.test(uri); // Stream (HLS) adapts to the network; no MP4 disk cache.
- const player=useVideoPlayer(hls?{uri,contentType:'hls'}:{uri,useCaching:cached},player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
+ const hls=/\.m3u8(\?|$)/i.test(uri);
+ const player=useVideoPlayer(listingVideoSource(uri,cached),player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
  const [started,setStarted]=useState(false);
  // Waiting ads hold only the opening seconds; the one being watched buffers further ahead.
