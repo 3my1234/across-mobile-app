@@ -55,15 +55,17 @@ export function monthDays(year: number, month: number): (number | null)[] {
   return cells;
 }
 
+// Never show a technical network message to a person.
+const reach: typeof fetchJSONWithTimeout = (...args) => fetchJSONWithTimeout(...args).catch(() => {throw Error('No connection. Check your internet and try again.');});
 export async function loadFlights(listing: string): Promise<FlightRoute[]> {
-  const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(listing)}/flights`, {cache: 'no-store'}, 12000);
+  const {response, body} = await reach(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(listing)}/flights`, {cache: 'no-store'}, 12000);
   // A server without flight cards simply has none; chat still works.
   if (response.status === 404) return [];
   if (!response.ok) throw Error('The flights did not load. Please try again.');
   return (Array.isArray(body.items) ? body.items : []).filter((item: FlightRoute) => item && typeof item.id === 'string' && typeof item.from_city === 'string' && Number(item.price) > 0);
 }
 export async function requestFlight(token: string, listing: string, input: {route: string; date: string; passengers: number; note: string; key: string}): Promise<{id: string; conversation_id: string}> {
-  const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(listing)}/requests`, {method: 'POST', headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
+  const {response, body} = await reach(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(listing)}/requests`, {method: 'POST', headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
     body: JSON.stringify({request_type: 'booking', flight_route_id: input.route, travel_date: input.date, party_size: input.passengers, message: input.note.trim(), idempotency_key: input.key})}, 15000);
   if (!response.ok) throw Error(typeof body?.message === 'string' && body.message ? body.message : 'Your request did not send. Please try again.');
   if (!body?.id) throw Error('Your request did not send. Please try again.');

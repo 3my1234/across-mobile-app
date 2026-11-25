@@ -43,7 +43,7 @@ const ok=body=>({response:{ok:true,status:200},body}),no=(status,message)=>({res
  const bodies=calls.slice(1).map(x=>JSON.parse(x.options.body));assert.equal(new Set(bodies.map(b=>b.idempotency_key)).size,1,'a retry is the same request');assert.equal(bodies[0].flight_route_id,'r1');assert.equal(bodies[0].party_size,2);assert.equal(bodies[0].message,'Morning');assert.match(bodies[0].travel_date,/^\d{4}-\d{2}-\d{2}$/);assert.ok(!('price' in bodies[0]),'the customer never sends a price');assert.ok(!JSON.stringify(bodies).match(/passport/i));
  // Android back steps out of the form, then out of the menu.
  replies=[ok({items:list})];m=open();await m.wait();await m.press('Abuja to Lagos');m.modal().props.onRequestClose();m.draw();assert.equal(closed,0);assert.ok(m.button('Just write a message'));m.modal().props.onRequestClose();assert.equal(closed,1);
- replies=[no(503,'')];m=open();await m.wait();replies=[ok({items:list})];await m.press('Tap to try again');assert.ok(m.button('Abuja to Lagos'));
+ replies=[TypeError("Cannot read property 'x' of undefined")];m=open();await m.wait();assert.match(m.text(),/No connection/);assert.doesNotMatch(m.text(),/undefined/,'no technical words');replies=[no(503,'')];m=open();await m.wait();replies=[ok({items:list})];await m.press('Tap to try again');assert.ok(m.button('Abuja to Lagos'));
  closed=0;replies=[ok({items:[]})];m=open();await m.wait();assert.equal(closed,1,'no prices yet: straight to the chat');
  closed=0;replies=[no(404,'')];m=open();await m.wait();assert.equal(closed,1,'an older server still lets people chat');
 
