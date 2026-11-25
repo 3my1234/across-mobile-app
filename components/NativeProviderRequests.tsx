@@ -8,6 +8,8 @@ import {useAccountDesign} from './AccountDesign';
 import {KeyboardFrame} from './KeyboardFrame';
 import {providerRequest} from './nativeProviderApi';
 import {bookingActions, bookingFilters, bookingTransition, ProviderBooking} from './providerBookingPolicy';
+import {FlightSummary} from './FlightRequestCard';
+import {flightStatusLabel} from './flightCards';
 import {loadBookingImages} from './providerBookingImages';
 import {ProviderPostImages} from './ProviderPostImages';
 
@@ -64,11 +66,11 @@ export function NativeProviderRequests({embedded = false, token, onClose, reques
       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6}}>{bookingFilters.map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{checked: status === value, disabled: busy}} disabled={busy} onPress={() => setStatus(value)} style={{padding: 10, borderRadius: 12, backgroundColor: status === value ? c.soft : c.surface}}><Text>{value || 'All'}</Text></Pressable>)}</View></>}
       {(loading || busy) && <ActivityIndicator/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
       {items.map(item => <View key={item.id} style={{padding: 16, gap: 8, borderWidth: 1, borderColor: c.line, borderRadius: 16, backgroundColor: c.surface}}>
-        <Text style={{fontSize: 18, fontWeight: '700'}}>{item.listing_title}</Text><Text>{item.request_type} · {item.status} · People: {item.party_size}</Text>
+        <Text style={{fontSize: 18, fontWeight: '700'}}>{item.listing_title}</Text><Text>{item.flight ? `Flight request · ${flightStatusLabel(item.status)}` : `${item.request_type} · ${item.status} · People: ${item.party_size}`}</Text>
         {!!item.listing_id && (photos[item.listing_id] === undefined ? <Text>Loading photos…</Text> : photos[item.listing_id] === null ? <Text>The photos did not load. Refresh to try again.</Text> : <ProviderPostImages title={item.listing_title} urls={photos[item.listing_id] || []}/>)}
-        <Text>{item.starts_at ? new Date(item.starts_at).toLocaleString() : 'Agree on a time with the customer'}{item.ends_at ? ` – ${new Date(item.ends_at).toLocaleString()}` : ''}</Text>
+        {item.flight && <FlightSummary flight={item.flight}/>}{!item.flight && <Text>{item.starts_at ? new Date(item.starts_at).toLocaleString() : 'Agree on a time with the customer'}{item.ends_at ? ` – ${new Date(item.ends_at).toLocaleString()}` : ''}</Text>}
         <Text>{item.message || 'No message.'}</Text>{item.buyer && <><Text>{item.buyer.full_name}</Text><Text selectable>{item.buyer.email}{item.buyer.phone ? ` · ${item.buyer.phone}` : ''}</Text></>}
-        {bookingActions(item.status).map(next => <View key={next}>{button(next === 'accepted' ? 'Accept' : next === 'rejected' ? 'Reject' : 'Complete', () => update(item, next), loading)}</View>)}
+        {bookingActions(item.status).map(next => <View key={next}>{button(item.flight ? next === 'accepted' ? 'Available' : next === 'rejected' ? 'Not available' : 'Customer has the ticket' : next === 'accepted' ? 'Accept' : next === 'rejected' ? 'Reject' : 'Complete', () => update(item, next), loading)}</View>)}
       </View>)}
       {!items.length && !loading && !error && <Text>Nothing here yet.</Text>}
       {!!cursor && button('Show more', () => void load(cursor), loading || photosLoading)}{button('Refresh', () => void load(), loading)}

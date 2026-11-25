@@ -5,7 +5,7 @@ const react={createElement:(type,props,...children)=>({type,props:props||{},chil
 const policyScope={exports:{}};vm.runInNewContext(compile(fs.readFileSync('components/providerPublishingPolicy.ts','utf8')),policyScope);
 const stepsScope={exports:{},require:()=>policyScope.exports};vm.runInNewContext(compile(fs.readFileSync('components/providerListingSteps.ts','utf8')),stepsScope);
 const steps=stepsScope.exports,policy=policyScope.exports,limits={post_limit:20,max_images:8,max_videos:1,max_video_seconds:180};
-const scope={exports:{},require:name=>{
+const scope={exports:{},require:name=>{if(name==='./flightCards')return {isFlightService:(a='',b='')=>/flight/i.test(a+' '+b),flightStatusLabel:x=>x};
  if(name==='react')return react;
  if(name==='react-native')return{Modal:'Modal',Pressable:'Button',ScrollView:'Scroll',View:'View',Switch:'Switch',useWindowDimensions:()=>({width:360,height:740,fontScale:1.4})};
  if(name==='react-native-safe-area-context')return{useSafeAreaInsets:()=>({top:24,bottom:20})};

@@ -42,6 +42,8 @@ import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
 import {locationAtLogin} from './components/loginLocation';
+import {ProductTour,replayTour,tourTarget} from './components/ProductTour';
+import {setFlightHome} from './components/flightCards';
 import Constants from "expo-constants";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import {ActivityIndicator, Alert, Animated, AppState, Dimensions, Image,
@@ -557,6 +559,7 @@ function AcrossApp() {
 	if (privyReady && !privyUser && googleSessionClearing) setGoogleSessionClearing(false);
 	}, [privyReady, privyUser, oauthBusy, googleSessionClearing, stage]);
 
+  useEffect(() => {setFlightHome(catalogCity);}, [catalogCity]);
   useEffect(() => {
     if (stage !== "app" || !token || locationBootstrapTokenRef.current === token) return;
     locationBootstrapTokenRef.current = token;
@@ -1966,7 +1969,7 @@ function AcrossApp() {
           </Animated.View>
           <Animated.View style={{ transform: [{ translateY: searchTranslate }], backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
             <View style={{ paddingHorizontal: 14, paddingVertical: 6 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: theme.color("#E8E8E8", "borderColor"), borderRadius: 999, paddingHorizontal: 14, height: 38, backgroundColor: theme.color("#F5F5F5", "backgroundColor") }}>
+              <View ref={tourTarget('customer','home-search')} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: theme.color("#E8E8E8", "borderColor"), borderRadius: 999, paddingHorizontal: 14, height: 38, backgroundColor: theme.color("#F5F5F5", "backgroundColor") }}>
                 <Ionicons name="search" size={18} color={theme.color("#8C8C8C")} />
                 <TextInput style={{ flex: 1, color: theme.color("#191919", "color"), fontWeight: "600" }} placeholder="Search products, categories..." placeholderTextColor={theme.color("#8C8C8C")} value={searchQuery} onChangeText={setSearchQuery} />
                 {searchQuery.length > 0 && <Pressable onPress={() => setSearchQuery("")}><Ionicons name="close-circle" size={18} color={theme.color("#8C8C8C")} /></Pressable>}
@@ -2060,6 +2063,7 @@ function AcrossApp() {
               </View>
             )}
             <Pressable accessibilityLabel="Open My business" style={s.quickLinkCard} onPress={()=>{setProviderWorkspaceRoute('');setProviderWorkspaceVisible(true);}}><AccountIcon name="storefront-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>My business / Start selling</Text><Text style={s.quickLinkMeta}>Sell products or offer services with this same account.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
+            <Pressable style={s.quickLinkCard} onPress={()=>{setActiveTab('home');replayTour('customer');}}><AccountIcon name="help-circle-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Show me around</Text><Text style={s.quickLinkMeta}>A short guide to the app.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
             <Pressable style={s.quickLinkCard} onPress={()=>setShowReferrals(true)}><AccountIcon name="gift-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Invite people and earn XP</Text><Text style={s.quickLinkMeta}>Share your code and see what you have earned.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
             <View onLayout={event=>{rewardsOffset.current=event.nativeEvent.layout.y;}}>{xpReserved>0&&<Text style={s.muted}>{xpReserved} XP kept aside for a payment you have not finished.</Text>}<XPRewardSummary balance={xpBalance} claimed={xpClaimed} busy={busy} onClaim={()=>void claimDailyXP()}/></View>
             {withdrawalEnabled && token && <View style={accountCard}><XPWithdrawalPanel key={token} token={token} balance={xpBalance} onRefresh={()=>loadXPBalance(token)}/></View>}
@@ -2203,7 +2207,7 @@ function AcrossApp() {
       {!keyboardVisible && <View style={[s.bottomNavWrap, { paddingBottom: bottomInset }]}>
         <View style={s.bottomNav}>
           {NAV_ITEMS.map(item => { const active = activeTab === item.key; const badge = item.key === "cart" && totals.items > 0 ? totals.items : 0; return (
-			<Pressable key={item.key} style={s.bottomNavItem} onPress={() => { setActiveTab(item.key); }}>
+			<Pressable key={item.key} ref={tourTarget('customer','tab-'+item.key)} collapsable={false} style={s.bottomNavItem} onPress={() => { setActiveTab(item.key); }}>
               <View style={s.bottomNavIconWrap}>{item.key === "account" && profileAvatar ? <Image source={{ uri: profileAvatar }} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: active ? 2 : 0, borderColor: theme.color("#FF4747", "borderColor"), backgroundColor: theme.color("#F0F0F0", "backgroundColor") }} /> : <Ionicons name={active ? item.activeIcon : item.icon} size={22} color={(active?accountColors.accent:accountColors.muted)} />}{badge > 0 && <View style={s.bottomNavBadge}><Text style={s.bottomNavBadgeText}>{badge > 99 ? "99+" : badge}</Text></View>}</View>
               <Text style={[s.bottomNavLabel, active && [s.bottomNavLabelActive,{color:accountColors.accent}]]}>{item.label}</Text>
             </Pressable>
@@ -2264,6 +2268,7 @@ function AcrossApp() {
           {token && <AccountDeletionRequest key={token} token={token} onOpenSupport={()=>{setProviderToolReturn(null);setShowSettings(false);setSelectedTicket(null);setTicketMessages([]);setSupportCursor('');setActiveTab('support');}}/>}
           <Pressable style={[accountDesign.action,{borderColor:accountColors.danger,backgroundColor:accountColors.dark?'#382329':'#FFF0F1'}]} onPress={()=>{setShowSettings(false);void logout();}}><Ionicons name="log-out-outline" size={21} color={accountColors.danger}/><Text style={{fontWeight:'700',color:accountColors.danger}}>Sign out</Text></Pressable>
         </ScrollView></View></Modal>
+      {token&&<ProductTour key={`tour:${token}`} kind="customer" token={token} ready={stage==='app'&&activeTab==='home'&&!providerWorkspaceVisible&&!showCustomerEntryAds&&!selectedProduct&&!keyboardVisible}/>}
       {token&&(providerWorkspaceVisible||showCustomerEntryAds)&&<CustomerEntryCover/>}
       {providerWorkspaceVisible&&token&&<ProviderWorkspace key={token} token={token} notificationUnreadCount={unreadCount} onNotificationReadAll={()=>{void loadNotifications(token);}} route={providerWorkspaceRoute} onOpenNotification={notification=>{void openNotification(notification);}} onClose={()=>{setProviderWorkspaceVisible(false);setActiveTab('home');setShowCustomerEntryAds(true);void loadProfile(token);}} onSignedOut={()=>void logout()} onOpenSettings={()=>{setProviderToolReturn({token,route:'view=more'});setProviderWorkspaceVisible(false);setActiveTab('account');setShowSettings(true);}} onOpenSupport={ticketId=>{setProviderToolReturn({token,route:'view=more'});void openNotification({notification_type:'ticket_reply',ticket_id:ticketId});}}/>}
       {!providerWorkspaceVisible&&token&&showCustomerEntryAds&&<CustomerEntryAds key={token} token={token} market={{country:catalogCountry,state:catalogState,city:catalogCity}} onClose={()=>setShowCustomerEntryAds(false)} onDetails={openDiscoveryCard}/>}

@@ -14,6 +14,7 @@ import {providerChatHistory} from "./chatHistoryCache";
 import { KeyboardFrame } from "./KeyboardFrame";
 import { useTheme, useThemedStyles, ThemedText as Text, ThemedTextInput as TextInput } from "./ThemeProvider";
 import {mergeChatMessages} from "./chatImages";
+import {isFlightService,FlightRequest} from './flightCards';
 import { ProviderConversation } from "./ProviderConversation";
 import { servicePriceLabel } from "./servicePricing";
 import { ReviewStars } from "./ReviewStars";
@@ -98,6 +99,7 @@ type Conversation = {
   last_message_at: string;
   unread_count: number;
   subscription_active: boolean;
+  flight?: boolean;
 };
 type ConversationMessage = {
   location?:ChatLocation|null;
@@ -105,6 +107,7 @@ type ConversationMessage = {
   sender_type: "buyer" | "provider";
   body: string;
   media_urls?:string[];
+  flight_request?:FlightRequest|null;
   created_at: string;
 };
 
@@ -457,7 +460,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       if (chatActor.current !== actor || selectedRef.current?.id !== listing.id) return;
       const existing = (body.items || []).find((item: Conversation)=>item.listing_id === listing.id);
       const conversation: Conversation = existing || {id:"",listing_id:listing.id,listing_title:listing.title,counterpart_name:listing.provider_name,provider_identity:listing.provider_identity,status:"open",last_message:"",last_message_at:"",unread_count:0,subscription_active:listing.contact_available !== false};
-      await openConversation(conversation);
+      await openConversation({...conversation,flight:isFlightService(listing.category,listing.title)});
     } catch (messageError) { if(chatActor.current===actor && selectedRef.current?.id===listing.id) Alert.alert("The chat did not open", messageError instanceof Error ? messageError.message : "Please try again."); }
     finally { if(chatActor.current===actor){chatOpening.current=false;setOpeningChat(false);} }
   }
@@ -666,7 +669,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const detailBottomPadding = bottomInset + BOTTOM_NAV_HEIGHT + 32;
 
   if (active && selectedConversation) {
-    return <ProviderConversation customerSafety receiptContext={{channel:'business',conversationId:selectedConversation.id}} token={token || ""} key={`${token}:${selectedConversation.id || selectedConversation.listing_id}`} title={selectedConversation.listing_title} provider={selectedConversation.counterpart_name} identity={selectedConversation.provider_identity} messages={conversationMessages} busy={chatSending} loading={chatLoading} paused={!selectedConversation.subscription_active || selectedConversation.status!=="open"} error={chatError} hasEarlier={!!conversationCursor} bottomInset={0}
+    return <ProviderConversation customerSafety receiptContext={{channel:'business',conversationId:selectedConversation.id}} token={token || ""} key={`${token}:${selectedConversation.id || selectedConversation.listing_id}`} title={selectedConversation.listing_title} provider={selectedConversation.counterpart_name} identity={selectedConversation.provider_identity} flights={selectedConversation.flight?{role:'customer',listingID:selectedConversation.listing_id,title:selectedConversation.listing_title,onSent:id=>{const current=conversationRef.current;if(!current)return;const next={...current,id:current.id||id};conversationRef.current=next;setSelectedConversation(next);threadETags.current.delete(next.id);void loadConversationMessages(next,'',true);void loadConversations(true);}}:undefined} messages={conversationMessages} busy={chatSending} loading={chatLoading} paused={!selectedConversation.subscription_active || selectedConversation.status!=="open"} error={chatError} hasEarlier={!!conversationCursor} bottomInset={0}
       onClose={()=>{threadRequest.current++;threadInFlight.current=false;conversationRef.current=null;setSelectedConversation(null);void loadConversations(true);}}
       onSend={sendConversationMessage} onEarlier={()=>{if(conversationCursor&&!threadInFlight.current)void loadConversationMessages(selectedConversation,conversationCursor);}} onRefresh={()=>void loadConversationMessages(selectedConversation)}/>;
   }
@@ -722,7 +725,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             {contactAccess.own&&<Text style={styles.fieldHelp}>This is your own service, so you cannot message yourself.</Text>}
             {!!contactAccess.error&&<Text accessibilityRole="alert" style={{color:'#C62828'}}>{contactAccess.error}</Text>}
             <Pressable disabled={openingChat||contactAccess.checking||contactAccess.own&&(!contactAccess.canManage||!onManageListing)} style={[styles.primary, (openingChat||contactAccess.checking||contactAccess.own&&!contactAccess.canManage) && styles.disabled]} onPress={() => void startConversation()}>
-              <Text style={styles.primaryText}>{contactAccess.checking?"Please wait...":contactAccess.error?"Try again":contactAccess.own?(contactAccess.canManage&&onManageListing?"Manage my service":"This is your service"):openingChat ? "Opening chat..." : "Message provider"}</Text>
+              <Text style={styles.primaryText}>{contactAccess.checking?"Please wait...":contactAccess.error?"Try again":contactAccess.own?(contactAccess.canManage&&onManageListing?"Manage my service":"This is your service"):openingChat ? "Opening chat..." : isFlightService(selected.category,selected.title) ? "See flights and message" : "Message provider"}</Text>
             </Pressable>
             <Pressable disabled={requiresSafetyAcknowledgement && !safetyAcknowledged} style={[styles.secondary, requiresSafetyAcknowledgement && !safetyAcknowledged && styles.disabled]} onPress={revealContact}>
               <Text style={styles.secondaryText}>See phone and email</Text>

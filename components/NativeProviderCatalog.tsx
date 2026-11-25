@@ -1,4 +1,5 @@
 import {prepareListingPhoto} from './prepareListingPhoto';
+import {NativeProviderFlights} from './NativeProviderFlights';
 import {ListingVideoPreview} from './CachedListingVideo';
 import {saveListingDraft,readListingDraft,clearListingDraft,type SavedListingDraft} from './providerDraftStorage';
 import {prepareProviderVideo} from './prepareProviderVideo';
@@ -57,6 +58,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
   // The phone encoder cannot run in the background; uploads and server checks can continue.
   useEffect(()=>{const listener=AppState.addEventListener('change',state=>{if(state==='background'&&videoPhase.current==='preparing')videoPreparation.current?.abort();});return()=>{listener.remove();videoPreparation.current?.abort();};},[]);
   const [videoJobs,setVideoJobs]=useState<{key:string;status:string;url?:string;thumbnail_url?:string}[]>([]);
+  const [flightService, setFlightService] = useState<{id: string; title: string} | null>(null);
   const [availability, setAvailability] = useState<{id: string; title: string; media_urls?: string[]} | null>(null);
   const [search, setSearch] = useState(''), [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -250,6 +252,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
     });
     return () => onNavigationGuard(null);
   }, [onNavigationGuard, draft]);
+  if (flightService) return <NativeProviderFlights embedded={embedded} token={token} service={flightService} onClose={() => setFlightService(null)}/>;
   if (availability) return <NativeProviderAvailability embedded={embedded} token={token} service={availability} onClose={() => setAvailability(null)}/>;
   const noun=kind==='products'?'product':'service';
   const next=()=>{if(!draft||!policy)return;const errors=listingStepErrors(kind,draft,policy,confirmed,step);if(Object.keys(errors).length){focusError(errors);return;}goStep(step+1);};
@@ -265,7 +268,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
         <View style={{flexDirection:'row',gap:8,alignItems:'center'}}><Input accessibilityLabel="Search my items" value={search} onChangeText={setSearch} onSubmitEditing={()=>{if(query===search)void load();else setQuery(search);}} placeholder="Search your items" returnKeyType="search" style={[s.input,{borderColor:c.line,flex:1}]}/>{button('Search',()=>{if(query===search)void load();else setQuery(search);},loading)}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{['','draft','pending','approved','rejected','suspended','archived'].map(status=><Pressable key={status} accessibilityRole="radio" accessibilityState={{checked:statusFilter===status,disabled:busy||loading}} disabled={busy||loading} onPress={()=>setStatusFilter(status)} style={[s.button,{paddingHorizontal:16,borderColor:c.line,backgroundColor:statusFilter===status?c.accent:c.surface}]}><Text style={{textTransform:'capitalize',color:statusFilter===status?(c.dark?'#08251B':'#FFF'):c.text}}>{status?postStatusLabels[status]||status:'All'}</Text></Pressable>)}</ScrollView>
         {!loading&&!items.length&&<Text>Nothing here yet. Tap "+ Add {noun}" to start.</Text>}
-        <ProviderPostGrid items={items} kind={kind} busy={busy||loading} onEdit={edit} onArchive={item=>transition(item,true)} onSubmit={item=>transition(item,false)} onAvailability={item=>setAvailability({id:item.id,title:item.title,media_urls:item.media_urls})}/>
+        <ProviderPostGrid items={items} kind={kind} busy={busy||loading} onEdit={edit} onArchive={item=>transition(item,true)} onSubmit={item=>transition(item,false)} onFlights={item=>setFlightService({id:item.id,title:item.title})} onAvailability={item=>setAvailability({id:item.id,title:item.title,media_urls:item.media_urls})}/>
         {!!cursor&&button('Show more',()=>void load(cursor,true),loading)}{button('Refresh',()=>void load(),loading)}
       </>:<>
         <View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text accessibilityLiveRegion="polite" style={{fontWeight:'700'}}>Step {step+1} of 4</Text><View style={{flex:1,flexDirection:'row',alignItems:'center'}}>{[0,1,2,3].map(index=><View key={index} style={{flex:1,flexDirection:'row',alignItems:'center'}}><View style={{width:22,height:22,borderRadius:11,borderWidth:2,borderColor:index<=step?c.accent:c.muted,backgroundColor:index<=step?c.accent:c.surface,alignItems:'center',justifyContent:'center'}}>{index<step&&<Text style={{color:c.dark?'#08251B':'#FFF',fontSize:12}}>{'\u2713'}</Text>}</View>{index<3&&<View style={{flex:1,height:2,backgroundColor:index<step?c.accent:c.line}}/>}</View>)}</View></View>

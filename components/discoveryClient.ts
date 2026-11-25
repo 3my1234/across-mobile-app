@@ -39,6 +39,8 @@ function accountOf(owner:string){
  return owner;
 }
 const topicKey=(owner:string|null)=>'atl:discovery-topics:'+(owner?Array.from(accountOf(owner)).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261).toString(36):'guest');
+// A short per-account label for things remembered on this phone; never the token itself.
+export const accountTag=(owner:string|null)=>topicKey(owner).split(':').pop()||'guest';
 function storage(){const s=AsyncStorage as unknown as {getItem?:(k:string)=>Promise<string|null>;setItem?:(k:string,v:string)=>Promise<void>};return typeof s?.getItem==='function'&&typeof s?.setItem==='function'?s as {getItem:(k:string)=>Promise<string|null>;setItem:(k:string,v:string)=>Promise<void>}:null;}
 function mergeTopics(first:string[],second:string[]){return Array.from(new Set([...first,...second].map(v=>String(v).trim().slice(0,40)).filter(Boolean))).slice(0,topicLimit);}
 function loadTopics(owner:string|null){

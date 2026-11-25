@@ -12,7 +12,7 @@ import {mergeChatMessages} from "./chatImages";
 import {catchUpChat} from './chatCatchup';
 import {ProviderConversation,ProviderMessage} from "./ProviderConversation";
 
-export function ProductSellerChat({product,token,onClose,service=false}:{product:Pick<Product,'id'|'title'|'provider_name'|'provider_identity'>;token:string;onClose:()=>void;service?:boolean}) {
+export function ProductSellerChat({product,token,onClose,service=false,flightService=false}:{flightService?:boolean;product:Pick<Product,'id'|'title'|'provider_name'|'provider_identity'>;token:string;onClose:()=>void;service?:boolean}) {
  const inset=useSafeAreaInsets();
  const [messages,setMessages]=useState<ProviderMessage[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[cursor,setCursor]=useState(""),[paused,setPaused]=useState(false),[realtimeReady,setRealtimeReady]=useState(false);
  const etag=useRef("");
@@ -79,5 +79,5 @@ export function ProductSellerChat({product,token,onClose,service=false}:{product
   }catch(problem){if(alive.current)setError(problem instanceof Error?problem.message:"Message did not send");throw problem;}
   finally{sending.current=false;if(alive.current)setBusy(false);}
  }
- return <ProviderConversation customerSafety receiptContext={{channel:'business',conversationId:conversation.current}} token={token} title={product.title} provider={product.provider_name || "Seller"} identity={product.provider_identity} messages={messages} busy={busy} loading={loading} paused={paused} error={error} hasEarlier={!!cursor} bottomInset={inset.bottom} onClose={onClose} onSend={send} onEarlier={()=>void load(cursor)} onRefresh={()=>void load()}/>;
+ return <ProviderConversation flights={service&&flightService?{role:'customer',listingID:product.id,title:product.title,onSent:id=>{invalidate();etag.current='';if(id&&!conversation.current)conversation.current=id;void load('',true);}}:undefined} customerSafety receiptContext={{channel:'business',conversationId:conversation.current}} token={token} title={product.title} provider={product.provider_name || "Seller"} identity={product.provider_identity} messages={messages} busy={busy} loading={loading} paused={paused} error={error} hasEarlier={!!cursor} bottomInset={inset.bottom} onClose={onClose} onSend={send} onEarlier={()=>void load(cursor)} onRefresh={()=>void load()}/>;
 }
