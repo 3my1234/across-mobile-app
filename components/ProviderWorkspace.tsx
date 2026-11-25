@@ -39,6 +39,9 @@ type Document = {id: string; document_type: string; status: string; review_notes
 type Props = {notificationUnreadCount?:number;onNotificationReadAll?:()=>void;token: string; route?: string; onClose: () => void; onSignedOut: () => void; onOpenSupport: (ticketId?: string) => void; onOpenReferrals?: () => void; onOpenSettings?: () => void; onOpenNotification?: (notification: Record<string, unknown>) => void};
 
 // Provider tools are native in every build; the web workspace is retired.
+// The last business account seen in this session, so the screen opens at once and then
+// refreshes. Kept in memory only, for one signed-in person; the server still decides access.
+let lastAccount: {token: string; provider: ProviderAccount | null} | null = null;
 export function ProviderWorkspace(props: Props) {
   return <NativeProviderAccount {...props}/>;
 }
@@ -56,9 +59,10 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   const back = () => guarded(() => {const previous = history[history.length - 1]; setHistory(old => old.slice(0, -1)); setView(previous?.view || 'overview'); setLegacyRoute(previous?.route || '');});
   const tab = (next: string) => guarded(() => {setHistory([]); setView(next); setLegacyRoute('');});
   const callbacks = useRef({onOpenSupport}); callbacks.current = {onOpenSupport};
-  const [provider, setProvider] = useState<ProviderAccount | null>(null);
+  const remembered = lastAccount?.token === token && lastAccount.provider ? lastAccount : null;
+  const [provider, setProvider] = useState<ProviderAccount | null>(remembered?.provider ?? null);
   useEffect(()=>{if(provider?.is_driver)void refreshAutomaticDriverAvailability(token);},[token,provider?.id,provider?.is_driver,provider?.verification_status,provider?.subscription?.status,provider?.subscription?.current_period_end]);
-  const [ready, setReady] = useState(false), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(!!remembered), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentDriver,setDocumentDriver]=useState(false);
@@ -92,7 +96,7 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
       try {account = await providerRequest(token, '/providers/me');}
       catch (failure) {if (failure instanceof ProviderRequestError && failure.status === 404) account = null; else throw failure;}
       if (!mounted.current || version !== generation.current) return;
-      setProvider(account); setReady(true);
+      lastAccount = {token, provider: account}; setProvider(account); setReady(true);
 
     } catch (failure) {
       if (mounted.current && version === generation.current) setError(failure instanceof Error ? failure.message : 'We could not load your business account. Try again below.');

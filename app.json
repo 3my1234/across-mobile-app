@@ -66,6 +66,7 @@
           "isAndroidForegroundServiceEnabled": true
         }
       ],
+      "./plugins/withConnectionHealth.js",
       "@maplibre/maplibre-react-native",
       "expo-iap",
       "react-native-compressor",

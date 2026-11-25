@@ -14,6 +14,14 @@ export function cachedDiscoveryFeed(context:Context):Feed|null {
  discoverySession(context.owner);const entry=feeds.get(feedKey(context));
  return entry&&Date.now()-entry.at<feedRetainMS?entry.value:null;
 }
+// Listings already on this phone for the same place and kind, whatever the interests were.
+// They fill a page at once on a slow connection while the fresh list loads.
+export function recentDiscoveryFeed(context:Context):Feed|null {
+ discoverySession(context.owner);const wanted=JSON.parse(feedKey(context)).slice(0,-1).join('|');
+ let best:{at:number;value:Feed}|null=null;
+ for(const [key,entry] of feeds)if(Date.now()-entry.at<30*60000&&(!best||entry.at>best.at)&&JSON.parse(key).slice(0,-1).join('|')===wanted)best=entry;
+ return best?best.value:null;
+}
 let actor:string|null|undefined, session='', topics:string[]=[], pending: {receipt:string;type:string;visible_ms?:number;watched_ms?:number}[]=[], timer:ReturnType<typeof setTimeout>|undefined, sending=false, epoch=0, navigation=0;
 const seen = new Set<string>();
 const recentlyVisible=new Map<string,number>();
@@ -65,6 +73,9 @@ async function loadDiscoveryFeed(context:Context):Promise<Feed> {
  if(context.kind&&!context.sourceID)query.set('promoted_limit','12');
  if(context.sourceID){query.set('source_id',context.sourceID);query.set('source_kind',context.sourceKind||'product');}
  const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/discovery?${query}`,{cache:'no-store'},10000);
+ // The listing being viewed may be off (a driver who is offline): that is not a failure,
+ // there is just nothing related to it.
+ if(context.sourceID&&response.status===404)return {similar:[],recommended:[],promoted:[]};
  if(!response.ok)throw Error('This did not load. Please try again.');
  const valid=(list:unknown)=>Array.isArray(list)?list.filter((item:any)=>['product','service'].includes(item?.kind)&&typeof item.id==='string'&&typeof item.receipt==='string'&&Array.isArray(item.image_urls)):[];
  return {similar:valid(body.similar) as DiscoveryCard[],recommended:valid(body.recommended) as DiscoveryCard[],promoted:valid(body.promoted) as DiscoveryCard[]};

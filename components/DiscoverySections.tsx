@@ -7,7 +7,7 @@ import {useAccountDesign} from './AccountDesign';
 import {ResilientImage} from './ResilientImage';
 import {SponsoredViewer,sponsoredVideo} from './SponsoredViewer';
 import {useCatalogFreshness} from './catalogFreshness';
-import {cachedDiscoveryFeed,discoveryFeed,DiscoveryCard,recordDiscovery,rememberDiscoveryTopics} from './discoveryClient';
+import {cachedDiscoveryFeed,discoveryFeed,recentDiscoveryFeed,DiscoveryCard,recordDiscovery,rememberDiscoveryTopics} from './discoveryClient';
 
 // Continuous half-card viewability, measured in window coordinates, also works
 // when this horizontal rail sits below a vertically scrolling detail screen.
@@ -104,7 +104,7 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
   let tries=0,again:ReturnType<typeof setTimeout>|undefined;
   // Retry a brief failure quietly before asking the person to tap.
   const load=(force=false)=>{if(AppState.currentState!=='active')return;if(again)clearTimeout(again);void discoveryFeed(context,force).then(next=>{if(alive&&version===sequence.current){tries=0;setData(next);setError('');}}).catch(()=>{if(!alive||version!==sequence.current)return;if(tries<2){tries++;again=setTimeout(()=>load(force),1500*tries);}else{tries=0;setError('This did not load. Tap to try again.');}});};
-  const delay=setTimeout(()=>load(retry>0),300),timer=setInterval(()=>load(),60000);
+  const delay=setTimeout(()=>load(retry>0),sourceID?0:300),timer=setInterval(()=>load(),60000);
   const foreground=AppState.addEventListener('change',state=>{if(state==='active')load();});
   return()=>{alive=false;clearTimeout(delay);if(again)clearTimeout(again);clearInterval(timer);foreground.remove();};
  },[owner,country,state,city,search,kind,sourceKind,sourceID,active,retry]);
@@ -112,13 +112,19 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
  // often emptied this section. When few listings are related, fill up with the same kind
  // of listing, which the server ranks by what this person opened and contacted.
  const related=data&&sourceID?[...data.promoted,...data.similar]:[];
- const short=!!data&&!!sourceID&&related.length<4;
+ const short=!!sourceID&&related.length<4;
  useEffect(()=>{
-  setMore([]);if(!short||!active)return;
-  let alive=true;void discoveryFeed({owner,country,state,city,kind:listingKind}).then(feed=>{if(alive)setMore([...feed.promoted,...feed.recommended]);}).catch(()=>{/* the related listings stay */});
+  setMore([]);if(!sourceID||!active)return;
+  const general={owner,country,state,city,kind:listingKind},ready=recentDiscoveryFeed(general);
+  if(ready)setMore([...ready.promoted,...ready.recommended]);
+  // Known to be enough: no need to ask for more.
+  if(data&&!short)return;
+  let alive=true;void discoveryFeed(general).then(feed=>{if(alive)setMore([...feed.promoted,...feed.recommended]);}).catch(()=>{/* what is already shown stays */});
   return()=>{alive=false;};
- },[short,active,owner,country,state,city,listingKind,sourceID]);
+  // Both requests start together: waiting for one before the other doubled the delay.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[active,owner,country,state,city,listingKind,sourceID,!data||short]);
  const shown=new Set<string>([listingKind+':'+sourceID]);
- const cards=!data?[]:!sourceID?data.promoted:[...related,...(short?more:[])].filter(card=>{const key=card.kind+':'+card.id;if(shown.has(key))return false;shown.add(key);return true;}).slice(0,8);
- return <View>{!data&&!error&&<ActivityIndicator accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{data&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd({cards,selected:card});}}}/>}{ad&&active&&<SponsoredViewer market={{country,state,city,search}} cards={ad.cards} selected={ad.selected} token={owner} active={active} onClose={()=>setAd(null)} onDetails={onOpen}/>}</View>;
+ const cards=!sourceID?data?.promoted||[]:[...related,...(short?more:[])].filter(card=>{const key=card.kind+':'+card.id;if(shown.has(key))return false;shown.add(key);return true;}).slice(0,8);
+ return <View>{!data&&!error&&!cards.length&&<ActivityIndicator accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&!cards.length&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{(data||!!cards.length)&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd({cards,selected:card});}}}/>}{ad&&active&&<SponsoredViewer market={{country,state,city,search}} cards={ad.cards} selected={ad.selected} token={owner} active={active} onClose={()=>setAd(null)} onDetails={onOpen}/>}</View>;
 }
