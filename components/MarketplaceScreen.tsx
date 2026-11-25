@@ -249,9 +249,9 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       return null;
     }
 
-    let position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    let position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false });
     if (position.coords.accuracy == null || position.coords.accuracy > 5000) {
-      position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
+      position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest, mayShowUserSettingsDialog: false });
     }
     const accuracy = position.coords.accuracy ?? undefined;
     if (accuracy == null || accuracy > 10000) throw new Error("Your phone could not find where you are. Go outside or near a window, turn off any VPN, and try again.");

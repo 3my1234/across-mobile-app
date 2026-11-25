@@ -41,7 +41,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import * as Notifications from "expo-notifications";
-import * as Location from "expo-location";
+import {locationAtLogin} from './components/loginLocation';
 import Constants from "expo-constants";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import {ActivityIndicator, Alert, Animated, AppState, Dimensions, Image,
@@ -272,6 +272,7 @@ function AcrossApp() {
   const buyerCoordinatesRef = useRef<{ latitude: number; longitude: number } | null>(null);
   const lastNotificationResponseId = useRef("");
   const locationBootstrapTokenRef = useRef("");
+  const freshLoginTokenRef = useRef("");
   const [cartStorageReady, setCartStorageReady] = useState(false);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [xpBalance, setXpBalance] = useState(0);
@@ -563,24 +564,9 @@ function AcrossApp() {
 
     (async () => {
       try {
-        let permission = await Location.getForegroundPermissionsAsync();
-        if (cancelled) return;
-        if (permission.status === "undetermined" && permission.canAskAgain) {
-          permission = await Location.requestForegroundPermissionsAsync();
-        }
-        if (cancelled || !permission.granted) return;
-
-        const servicesEnabled = await Location.hasServicesEnabledAsync();
-        if (!cancelled && !servicesEnabled && Platform.OS === "android") {
-          await Location.enableNetworkProviderAsync();
-        }
-        let position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-        if (position.coords.accuracy == null || position.coords.accuracy > 5000) {
-          position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
-        }
-        if (cancelled) return;
-        if (position.coords.accuracy == null || position.coords.accuracy > 10000) return;
-        const coordinates = { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy };
+        const position = await locationAtLogin(freshLoginTokenRef.current === token, () => !cancelled);
+        if (cancelled || !position) return;
+        const coordinates = { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy ?? undefined };
         buyerCoordinatesRef.current = coordinates;
         const query = new URLSearchParams({ latitude: String(coordinates.latitude), longitude: String(coordinates.longitude), radius_km: "100", limit: "100" });
         const response = await fetchWithTimeout(`${API_URL}/api/v1/marketplace/nearby?${query.toString()}`);
@@ -867,6 +853,7 @@ function AcrossApp() {
       sessionStartup.current?.cancel();
       if (bootTimer.current) clearTimeout(bootTimer.current);
       sessionTokenRef.current = session.access_token;
+      freshLoginTokenRef.current = session.access_token;
       setToken(session.access_token); setStage('app'); setReferralCode('');
     },
   });

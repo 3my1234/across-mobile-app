@@ -12,7 +12,7 @@ let requested;const capture=load('components/chatLocationCapture.ts',{'expo-loca
  assert.equal(Object.keys(draft.pin).includes('capturedAt'),false,'draft metadata cannot break the existing JSONB wire constraint');
  // Exercise actual acquisition helper, including its unchanged driver defaults.
  let granted=true,held=false,reads=[],timers=new Map(),seq=0;
- const native={Accuracy:{Balanced:3,High:4},getForegroundPermissionsAsync:async()=>({granted}),requestForegroundPermissionsAsync:async()=>({granted:false}),getCurrentPositionAsync:async options=>{reads.push(options);return held?new Promise(()=>{}):position;}};
+ const native={Accuracy:{Balanced:3,High:4},hasServicesEnabledAsync:async()=>true,getForegroundPermissionsAsync:async()=>({granted}),requestForegroundPermissionsAsync:async()=>({granted:false}),getCurrentPositionAsync:async options=>{reads.push(options);return held?new Promise(()=>{}):position;}};
  const helper=load('components/foregroundLocation.ts',{'expo-location':native},{setTimeout:(fn,ms)=>{const id=++seq;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)});
  await helper.currentForegroundLocation();assert.equal(reads[0].accuracy,3,'working driver availability keeps Balanced accuracy');assert.equal(timers.size,0);
  await helper.currentForegroundLocation(undefined,{accuracy:4,timeoutMs:20000});assert.equal(reads[1].accuracy,4);assert.equal(timers.size,0);
