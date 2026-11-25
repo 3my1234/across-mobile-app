@@ -43,7 +43,7 @@ export function postMediaError(policy: PostPolicy, images: string[], videos: str
   return '';
 }
 export function makeServiceDraft(provider: ProviderPost): ProviderPost {
-  return {listing_type: 'artisan', title: '', description: '', category: '', contact_email: provider.contact_email || '', contact_phone: provider.contact_phone || '', address_line: '', city: provider.city || '', state: provider.state || '', country_code: provider.country_code || 'NG', currency_code: 'NGN', pricing_unit: '', price: null, capacity: 1, media_urls: [], attributes: {price_mode: 'quote', price_notes: '', video_urls: []}, latitude: null, longitude: null, service_radius_km: 25, is_mobile_service: false, is_available_now: false};
+  return {listing_type: 'artisan', title: '', description: '', category: '', contact_email: provider.contact_email || '', contact_phone: provider.contact_phone || '', address_line: '', city: provider.city || '', state: provider.state || '', country_code: provider.country_code || 'NG', currency_code: 'NGN', pricing_unit: '', price: null, capacity: 1, media_urls: [], attributes: {price_mode: 'quote', price_notes: '', video_urls: []}, latitude: null, longitude: null, service_radius_km: 25, is_mobile_service: false, is_available_now: true};
 }
 export class PostDraftValidationError extends Error {
   constructor(public field: string, message: string) {super(message); this.name = 'PostDraftValidationError';}
