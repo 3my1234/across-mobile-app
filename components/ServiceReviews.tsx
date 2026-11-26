@@ -47,7 +47,7 @@ export function ServiceReviews({ listingId }: { listingId: string }) {
       {!!item.review_text && <Text style={styles.body}>{item.review_text}</Text>}
       <Text style={styles.date}>{new Date(item.created_at).toLocaleDateString()}</Text>
     </View>)}
-    {!busy && !error && !items.length && <Text style={styles.body}>No reviews yet. After your work is finished, open My requests to write a review.</Text>}
+    {!busy && !error && !items.length && <Text style={styles.body}>No reviews yet. After the provider replies to you in chat, you can rate them here.</Text>}
     {!!error && <><Text style={styles.error}>{error}</Text><Pressable disabled={busy} onPress={() => void load()} style={styles.button}><Text style={styles.score}>Try again</Text></Pressable></>}
     {busy && <ActivityIndicator color={theme.color("#FF4747")} />}
     {!!cursor && !error && <Pressable disabled={busy} onPress={() => void load(cursor)} style={styles.button}><Text style={styles.score}>Show more reviews</Text></Pressable>}

@@ -517,14 +517,14 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
                 {!!r.media_urls?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.reviewMediaRow}>{r.media_urls.map((uri,index)=><Pressable key={`${r.id}-${index}`} accessibilityLabel={`View review photo ${index+1}`} onPress={()=>{setGalleryPhotos(r.media_urls);setGalleryIndex(index);setGalleryOpen(true);}}><ResilientImage uri={uri} style={styles.reviewMedia} resizeMode="cover"/></Pressable>)}</ScrollView>}
                 <Pressable accessibilityLabel="Share this review" style={styles.reviewShare} onPress={()=>void Share.share({message:`${r.author} rated ${product.title} ${r.rating}/5 on Atlantic Express. ${r.review_text}\nhttps://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={15} color={theme.color("#595959")}/><Text style={styles.reviewShareText}>Share</Text></Pressable>
               </View>)}
-              {!loading && !reviewError && reviews.length===0 && <Text style={styles.reviewText}>No reviews yet. People who buy it can write a review after they get it.</Text>}
+              {!loading && !reviewError && reviews.length===0 && <Text style={styles.reviewText}>No reviews yet. After the seller replies to you in chat, you can review it here.</Text>}
               {!loading && !!reviewError && <Text style={styles.reviewError}>{reviewError}</Text>}
               {reviewHasMore && <Pressable style={[styles.reviewMoreButton, reviewLoadingMore && styles.disabled]} disabled={reviewLoadingMore} onPress={loadMoreReviews}><Text style={styles.secondaryButtonText}>{reviewLoadingMore ? "Loading..." : "Show more reviews"}</Text></Pressable>}
             </View>
             {canReview && (
               <View style={styles.reviewForm}>
                 <Text style={styles.detailSectionTitle}>{hasExistingReview ? "Change your review" : "Your review"}</Text>
-                <Text style={styles.muted}>{hasExistingReview ? "You can change your stars, words or photos any time." : "Your first review after delivery gives you 1 XP. You can withdraw cash from 1,000 XP."}</Text>
+                <Text style={styles.muted}>{hasExistingReview ? "You can change your stars, words or photos any time." : "Your first review gives you 1 XP. You can withdraw cash from 1,000 XP."}</Text>
                 <View style={styles.starRow}><ReviewStars rating={reviewRating} size={32} disabled={reviewBusy} onChange={setReviewRating} /></View>
                 <TextInput ref={reviewInputRef} editable={!reviewBusy} style={styles.reviewInput} value={reviewText} onChangeText={setReviewText} onFocus={revealReviewEditor} placeholder="Tell people what you think" multiline textAlignVertical="top" />
                 <View style={styles.reviewActionRow}><Pressable style={[styles.reviewSecondaryButton, reviewBusy && styles.disabled]} onPress={pickReviewImage} disabled={reviewBusy}><Text style={styles.secondaryButtonText}>Add photo</Text></Pressable><Pressable style={[styles.detailCartButton, reviewBusy && styles.disabled]} onPress={saveReview} disabled={reviewBusy}><Text style={styles.primaryButtonText}>{reviewBusy ? "Saving..." : hasExistingReview ? "Save changes" : "Post review"}</Text></Pressable></View>

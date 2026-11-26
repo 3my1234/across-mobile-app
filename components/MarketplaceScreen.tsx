@@ -15,6 +15,7 @@ import { KeyboardFrame } from "./KeyboardFrame";
 import { useTheme, useThemedStyles, ThemedText as Text, ThemedTextInput as TextInput } from "./ThemeProvider";
 import {mergeChatMessages} from "./chatImages";
 import {isFlightService,FlightRequest} from './flightCards';
+import {ServiceReviewForm} from './ServiceReviewForm';
 import { ProviderConversation } from "./ProviderConversation";
 import { servicePriceLabel } from "./servicePricing";
 import { ReviewStars } from "./ReviewStars";
@@ -144,6 +145,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const styles = useThemedStyles(baseStyles);
   const { width: viewportWidth } = useWindowDimensions();
   const [showDrivers,setShowDrivers]=useState(false);
+  const [reviewVersion,setReviewVersion]=useState(0);
   const [showJobs,setShowJobs]=useState(!!initialJobId),[jobLinkTarget,setJobLinkTarget]=useState(initialJobId),[jobConversation,setJobConversation]=useState('');
   useEffect(()=>{if(initialJobId){setJobLinkTarget(initialJobId);setShowJobs(true);onJobLinkHandled?.();}},[initialJobId]);
   const [mode, setMode] = useState<"explore" | "requests" | "messages">(initialMode);
@@ -705,7 +707,8 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             <Text style={styles.sectionTitle}>About this service</Text>
             <Text style={styles.body}>{selected.description}</Text>
           </View>
-          <ServiceReviews listingId={selected.id} />
+          <ServiceReviews key={`${selected.id}:${reviewVersion}`} listingId={selected.id} />
+          <ServiceReviewForm token={token} listingID={selected.id} onSaved={() => setReviewVersion(value => value + 1)}/>
           {requiresSafetyAcknowledgement && (
             <View style={styles.warning}>
               <Ionicons name="warning" size={22} color={theme.color("#9A5B00")} />

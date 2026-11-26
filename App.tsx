@@ -44,6 +44,7 @@ import * as Notifications from "expo-notifications";
 import {locationAtLogin} from './components/loginLocation';
 import {ProductTour,replayTour,tourTarget} from './components/ProductTour';
 import {setFlightHome} from './components/flightCards';
+import {OfflineBar} from './components/OfflineBar';
 import Constants from "expo-constants";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import {ActivityIndicator, Alert, Animated, AppState, Dimensions, Image,
@@ -1940,6 +1941,7 @@ function AcrossApp() {
       {!providerWorkspaceVisible && <>
       {providerToolReturn?.token === token && activeTab === 'support' && <Pressable accessibilityRole="button" accessibilityLabel="Back to My business" onPress={returnToProvider} style={{padding: 14, minHeight: 44}}><Text>Back</Text></Pressable>}
       <DriverPresenceNotice token={token}/>
+      <OfflineBar top={insets.top}/>
       {/* Notification Bell */}
       <View style={{ position: "absolute", top: insets.top + 4, right: 12, zIndex: 100,flexDirection:'row',alignItems:'center' }}>
         <NotificationBell count={unreadCount} expanded={showNotifications} onPress={()=>setShowNotifications(value=>!value)}/>

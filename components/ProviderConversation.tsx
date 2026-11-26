@@ -17,7 +17,7 @@ import {ChatPhotoViewer} from "./ChatPhotoViewer";
 import { KeyboardFrame } from "./KeyboardFrame";
 import { useTheme, useThemedStyles, ThemedText as Text, ThemedTextInput as TextInput } from "./ThemeProvider";
 import {ProviderPanelBackContext} from './ProviderPanel';
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {ActivityIndicator, Alert, AppState, BackHandler, Image, ScrollView, FlatList, Platform, Pressable, StyleSheet,   View} from "react-native";
 import * as Crypto from "expo-crypto";
 import { uploadChatImage } from "./chatImages";
@@ -98,7 +98,10 @@ export function ProviderConversation(props: Props) {
   const nearBottom = useRef(true);
   const sending = useRef(false);
   const last = props.messages[props.messages.length - 1];
-  useEffect(() => { if(nearBottom.current) requestAnimationFrame(() => list.current?.scrollToEnd({animated:false})); }, [last?.id]);
+  // The list is drawn from the bottom (newest first), so a long chat opens at its newest
+  // message instead of drawing from the top and then jumping down.
+  const newestFirst = useMemo(() => [...props.messages].reverse(), [props.messages]);
+  useEffect(() => { if(nearBottom.current) list.current?.scrollToOffset({offset:0,animated:false}); }, [last?.id]);
   const send = async () => {
     const text=draft.trim();if((!text && !photos.length && !pin) || uploading || locating || props.busy || props.paused || sending.current)return;
     sending.current=true;setSendingMessage(true);setSendError('');
@@ -119,10 +122,9 @@ export function ProviderConversation(props: Props) {
     {flightMenu&&!!flightListing&&<FlightMenu token={props.token} listingID={flightListing} title={props.flights?.title||props.title} onClose={()=>setFlightMenu(false)} onSent={id=>{setFlightMenu(false);nearBottom.current=true;props.flights?.onSent?.(id);}}/>}
     {props.toolbar}
     {!!props.error&&!sendError && <Pressable onPress={props.onRefresh}><Text style={s.error}>{props.error} · Tap to try again</Text></Pressable>}
-    <FlatList ref={list} onViewableItemsChanged={onVisibleMessages} viewabilityConfig={visibilityConfig} data={props.messages} keyExtractor={message=>message.id} style={s.fill} contentContainerStyle={[s.thread,props.roomStyle&&{backgroundColor:theme.dark?"#080F0B":"#F0F8F3",gap:1}]} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{minIndexForVisible:0}}
-      onScroll={event=>{const {contentOffset,contentSize,layoutMeasurement}=event.nativeEvent;nearBottom.current=contentSize.height-contentOffset.y-layoutMeasurement.height<100;}} scrollEventThrottle={100}
-      onContentSizeChange={()=>{if(nearBottom.current)list.current?.scrollToEnd({animated:false});}}
-      ListHeaderComponent={props.hasEarlier ? <Pressable disabled={props.loading} onPress={()=>{nearBottom.current=false;props.onEarlier();}} style={s.earlier}><Text style={s.meta}>{props.loading ? "Loading…" : "Earlier messages"}</Text></Pressable> : props.roomStyle?<Text style={{fontSize:11,textAlign:"center",paddingBottom:12}}>Welcome to the room · {props.title}</Text>:null}
+    <FlatList ref={list} onViewableItemsChanged={onVisibleMessages} viewabilityConfig={visibilityConfig} data={newestFirst} inverted keyExtractor={message=>message.id} style={s.fill} contentContainerStyle={[s.thread,props.roomStyle&&{backgroundColor:theme.dark?"#080F0B":"#F0F8F3",gap:1}]} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{minIndexForVisible:0,autoscrollToTopThreshold:100}}
+      onScroll={event=>{nearBottom.current=event.nativeEvent.contentOffset.y<100;}} scrollEventThrottle={100}
+      ListFooterComponent={props.hasEarlier ? <Pressable disabled={props.loading} onPress={()=>{nearBottom.current=false;props.onEarlier();}} style={s.earlier}><Text style={s.meta}>{props.loading ? "Loading…" : "Earlier messages"}</Text></Pressable> : props.roomStyle?<Text style={{fontSize:11,textAlign:"center",paddingBottom:12}}>Welcome to the room · {props.title}</Text>:null}
       ListEmptyComponent={props.loading ? <ActivityIndicator color={theme.color("#FF4747")}/> : !props.error ? <Text style={s.meta}>{props.roomStyle ? "Messages will show here." : `Send ${props.provider} a message to start.`}</Text> : null}
       renderItem={({item})=>props.roomStyle?<TownHallMessage message={item} receipt={receipts[item.id]} onPhoto={setViewPhoto} onReply={message=>{if(!sending.current&&!props.paused&&!props.busy)setReply(message);}}/>:<View style={[s.bubble,(item.is_mine ?? item.sender_type==="buyer") ? s.mine : s.theirs,{backgroundColor:(item.is_mine ?? item.sender_type==="buyer")?(theme.dark?"#005C4B":"#D9FDD3"):(theme.dark?"#202C33":"#FFF")}]}>{item.sender_name && !item.is_mine && <Text style={s.meta}>{item.sender_name}</Text>}{item.flight_request?<FlightRequestCard token={props.token} request={item.flight_request} role={props.flights?.role||'customer'} onAnswered={props.onRefresh}/>:<ChatMessageText style={s.message} text={item.body}/>}<LocationPin pin={item.location}/>{(item.media_urls || []).map(uri=><ChatPhoto key={uri.split('?')[0]} uri={uri} width={200} height={180} onOpen={setViewPhoto}/>)}<View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",gap:5}}><Text style={s.time}>{new Date(item.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</Text>{(item.is_mine??item.sender_type==="buyer")&&<MessageReceipt receipt={receipts[item.id]}/>}</View></View>}/>
     {props.paused && <Text style={s.error}>{props.pausedLabel || "You cannot message this person now. Please try again later."}</Text>}
