@@ -14,9 +14,11 @@ interface Props {
   cartQuantity: number;
   onPress: () => void;
   onAdd?: () => void;
+  // Lists without review numbers (recommendations) leave out the stars rather than show "New".
+  hideRating?: boolean;
 }
 
-export function ProductCard({ product, cartQuantity, onPress, onAdd }: Props) {
+export function ProductCard({ product, cartQuantity, onPress, onAdd, hideRating = false }: Props) {
   const theme = useTheme();
   const styles = useThemedStyles(baseStyles);
   const currentPrice = Number(product.price);
@@ -36,12 +38,12 @@ export function ProductCard({ product, cartQuantity, onPress, onAdd }: Props) {
         <Text style={styles.title} numberOfLines={4}>{product.title}</Text>
         <ProviderIdentity identity={product.provider_identity}/>{!!product.description && <Text style={styles.description} numberOfLines={3}>{product.description}</Text>}{product.provider_identity?.verified && product.provider_identity.paid_active && <Text style={styles.metaText}>Promoted</Text>}
         {!!product.category_path?.length && <Text style={styles.category} numberOfLines={1}>{product.category_path[product.category_path.length-1]}</Text>}
-        <View style={styles.ratingRow}>
+        {!hideRating && <View style={styles.ratingRow}>
           <ReviewStars rating={product.average_rating} size={12} />
           <Text style={styles.ratingText}>
             {product.review_count > 0 ? `${product.average_rating.toFixed(1)} (${product.review_count})` : "New"}
           </Text>
-        </View>
+        </View>}
         {typeof product.distance_km === "number" && <Text style={styles.nearby}>{product.distance_km.toFixed(1)} km away</Text>}
         {product.fulfillment_mode === "merchant_cross_border" && product.stock_state !== "import_on_demand" && product.inventory_country_code && <Text style={styles.abroad}>Ships from {product.inventory_country_code}</Text>}
         <View style={styles.footer}>

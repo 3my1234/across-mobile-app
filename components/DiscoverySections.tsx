@@ -2,7 +2,10 @@ import React,{useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,ActivityIndicator,AppState,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {ProviderIdentity} from './ProviderIdentity';
-import {ThemedText as Text} from './ThemeProvider';
+import {ThemedText as Text, useThemedStyles} from './ThemeProvider';
+import {StyleSheet} from 'react-native';
+import {ProductCard} from './ProductCard';
+import type {Product} from './types';
 import {useAccountDesign} from './AccountDesign';
 import {ResilientImage} from './ResilientImage';
 import {SponsoredViewer,sponsoredVideo} from './SponsoredViewer';
@@ -16,12 +19,27 @@ export function discoveryViewable(x:number,y:number,width:number,height:number,s
  const visible=Math.max(0,Math.min(x+width,screenWidth)-Math.max(x,0))*Math.max(0,Math.min(y+height,screenHeight)-Math.max(y,0));
  return visible/area>=.5;
 }
+// Recommendations look exactly like the catalogue cards on Home and Services.
+function asProduct(card:DiscoveryCard):Product{
+ return {id:card.id,title:card.title,description:'',image_urls:card.image_urls,category_path:card.categories||[],price:Number(card.price||0),compare_at_price:Number(card.compare_at_price||0)||undefined,currency:card.currency,provider_identity:card.provider_identity,provider_name:card.provider_name,average_rating:0,review_count:0} as unknown as Product;
+}
+function ServiceTile({card,onPress}:{card:DiscoveryCard;onPress:()=>void}) {
+ const s=useThemedStyles(serviceStyles);
+ const price=card.price===null||card.price_mode==='quote'?'Ask for the price':`${card.price_mode==='from'?'From ':''}${card.currency} ${Number(card.price).toLocaleString('en-NG')}`;
+ return <Pressable accessibilityRole="button" accessibilityLabel={card.title} style={s.card} onPress={onPress}>
+  <View style={s.gallery}><ResilientImage uri={card.image_urls[0]||''} style={s.photo} resizeMode="cover"/>{card.placement==='promoted'&&<Text style={s.badge}>Sponsored</Text>}</View>
+  <View style={s.body}><Text numberOfLines={4} style={s.title}>{card.title}</Text><Text style={s.price}>{price}</Text>{!!card.city&&<Text numberOfLines={1} style={s.meta}>{card.city}</Text>}<ProviderIdentity identity={card.provider_identity}/></View>
+ </Pressable>;
+}
+const serviceStyles=StyleSheet.create({card:{flex:1,backgroundColor:'#FFF',borderRadius:16,overflow:'hidden',borderWidth:1,borderColor:'#ECECEC'},gallery:{height:160,backgroundColor:'#EEE'},photo:{width:'100%',height:160},badge:{position:'absolute',left:6,top:6,fontSize:10,fontWeight:'800',color:'#FFFFFF',backgroundColor:'#087B58',paddingHorizontal:5,paddingVertical:2,borderRadius:5,overflow:'hidden'},body:{padding:8},title:{fontSize:12,lineHeight:17,fontWeight:'800',color:'#191919'},price:{fontSize:15,fontWeight:'900',color:'#FF4747',marginTop:3},meta:{color:'#777',fontSize:12,marginTop:3}});
 function Rail({title,cards,active,onOpen,compact=false}:{title:string;cards:DiscoveryCard[];active:boolean;onOpen:(card:DiscoveryCard)=>void;compact?:boolean}) {
  const c=useAccountDesign(),screen=useWindowDimensions(),refs=useRef(new Map<string,View>()),entered=useRef(new Map<string,number>()),measuring=useRef(new Set<string>());
  // Wide, shallow promotions leave room for the ordinary catalogue below.
  const tileWidth=Math.round(Math.max(200,screen.width-24)),stride=tileWidth+12;
  // Recommendations fill a two-column grid, like the rest of the catalogue.
  const gridWidth=Math.floor((screen.width-36)/2);
+ // The same columns as Home (products) and Services (services).
+ const productColumns=screen.width<390?2:3,productWidth=Math.floor((screen.width-16-8*(productColumns-1))/productColumns),serviceWidth=Math.floor((screen.width-24)/2);
  const bannerHeight=Math.ceil(16+72*Math.max(1,screen.fontScale||1));
  const imageWidth=Math.round(Math.min(126,tileWidth*.31)),imageHeight=bannerHeight-16;
  const row=useRef<View|null>(null),scroll=useRef<ScrollView|null>(null),viewport=useRef({width:screen.width,content:0,x:0}),interaction=useRef({touching:false,until:0});
@@ -85,7 +103,7 @@ function Rail({title,cards,active,onOpen,compact=false}:{title:string;cards:Disc
  return <View ref={row} collapsable={false} style={{paddingVertical:compact?8:12,gap:8,...(compact?{borderBottomWidth:1,borderBottomColor:c.accent,marginBottom:8}:{})}}>
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:12}}>{compact&&<Ionicons name="megaphone" size={21} color={c.accent} style={{marginRight:7}}/>}<Text style={{fontSize:compact?17:18,fontWeight:'700',flex:1}}>{title}</Text>{compact&&cards.length>1&&<Pressable accessibilityRole="button" accessibilityLabel={paused?'Play adverts':'Pause adverts'} onPress={()=>setPaused(value=>!value)} style={{padding:8,minHeight:44,flexDirection:'row',alignItems:'center',gap:4}}><Ionicons name={paused?'play-circle-outline':'pause-circle-outline'} size={18} color={c.accent}/><Text style={{fontSize:12,color:c.accent}}>{paused?'Play':'Pause'}</Text></Pressable>}</View>
   {!cards.length&&compact&&<View style={{marginHorizontal:12,padding:12,borderRadius:12,borderWidth:1,borderColor:c.line}}><Text style={{fontSize:12,color:c.muted}}>No sponsored {title.toLowerCase().includes('product')?'products':'services'} available right now.</Text></View>}
-  {!!cards.length&&!compact&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:12,paddingHorizontal:12}}>{cards.map(card=>tile(card,0))}</View>}
+  {!!cards.length&&!compact&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8,paddingHorizontal:8}}>{cards.map(card=><View key={card.kind+card.id} ref={node=>{if(node)refs.current.set(card.kind+card.id,node);else refs.current.delete(card.kind+card.id);}} collapsable={false} style={{width:card.kind==='product'?productWidth:serviceWidth,flexDirection:'row'}}>{card.kind==='product'?<ProductCard product={asProduct(card)} cartQuantity={0} hideRating onPress={()=>onOpen(card)}/>:<ServiceTile card={card} onPress={()=>onOpen(card)}/>}</View>)}</View>}
   {!!cards.length&&compact&&<ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:12,gap:12}} snapToInterval={compact?stride:undefined} decelerationRate={compact?'fast':'normal'} scrollEventThrottle={100} onLayout={event=>{viewport.current.width=event.nativeEvent.layout.width;updatePosition();}} onContentSizeChange={width=>{viewport.current.content=width;updatePosition();}} onScroll={event=>{viewport.current.x=event.nativeEvent.contentOffset.x;updatePosition();}} onTouchStart={()=>{interaction.current.touching=true;}} onTouchEnd={touchEnd} onTouchCancel={touchEnd} onScrollBeginDrag={()=>{interaction.current.touching=true;}} onScrollEndDrag={touchEnd}>
    {cards.map((card,cardIndex)=>tile(card,cardIndex))}
   </ScrollView>}

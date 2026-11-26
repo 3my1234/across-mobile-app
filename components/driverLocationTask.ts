@@ -46,7 +46,8 @@ export async function startMinimizedDriverLocation(token:string,provider:string,
   recordDriverEvent(token,'service_start');
   await storage(()=>SecureStore.setItemAsync(KEY,JSON.stringify(lease)));
   if(current!==lease)return false;
-  await Location.startLocationUpdatesAsync(DRIVER_LOCATION_TASK,{accuracy:Location.Accuracy.Balanced,timeInterval:30000,distanceInterval:0,deferredUpdatesInterval:30000,foregroundService:{notificationTitle:'ATL Xpress: you are online',notificationBody:'Customers can find you. Open ATL Xpress to go offline.',notificationColor:'#12805F',killServiceOnDestroy:true}});
+  await Location.startLocationUpdatesAsync(DRIVER_LOCATION_TASK,{// Every 20 seconds, sent at once (not saved up), so the 2-minute online window never runs out.
+  accuracy:Location.Accuracy.Balanced,timeInterval:20000,distanceInterval:0,foregroundService:{notificationTitle:'ATL Xpress: you are online',notificationBody:'Customers can find you. Open ATL Xpress to go offline.',notificationColor:'#12805F',killServiceOnDestroy:true}});
   if(current!==lease){await Location.stopLocationUpdatesAsync(DRIVER_LOCATION_TASK);return false;}
   recordDriverEvent(token,'service_ready');return true;
  }catch(error){if(current===lease){current=null;await storage(()=>SecureStore.deleteItemAsync(KEY));}recordDriverEvent(token,'service_start_failed');throw error;}})();registration=starting;try{return await starting;}finally{if(registration===starting)registration=null;}

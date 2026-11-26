@@ -5,7 +5,7 @@ import {TransportSafetyNotice} from './TransportSafetyNotice';
 import {setAutomaticDriverAvailability} from './automaticDriverAvailability';
 import {transportServiceKind} from './transportServices';
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Platform, Pressable, View} from 'react-native';
+import {ActivityIndicator, Alert, Linking, Platform, Pressable, View} from 'react-native';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {providerRequest} from './nativeProviderApi';
@@ -58,6 +58,7 @@ export function NativeProviderDriver({token, providerID, onManage}: {token: stri
     {button('Refresh', () => {setPage(''); setReload(value => value + 1);}, loading || busy || online)}
     <View style={{minHeight:36}}><Text numberOfLines={5} accessibilityLiveRegion="polite">{message}</Text></View>
     {button('Available for customers', () => {if(actionFlight.current)return;actionFlight.current=true;setBusy(true);void setAutomaticDriverAvailability(providerID,true).then(()=>presence?.start(selected)).catch(failure=>setError(failure.message)).finally(()=>{actionFlight.current=false;setBusy(false);});}, loading || !items.some(item => item.id === selected && item.status === 'approved') || !presence || online || starting || busy)}
+    {online&&Platform.OS==='android'&&<View style={{padding:12,gap:8,borderRadius:12,borderWidth:1,borderColor:'#C9A24A'}}><Text style={{fontWeight:'700'}}>Stay visible when you leave the app</Text><Text>While you are online, you should see the message "ATL Xpress: you are online" at the top of your phone. Some phones stop apps to save battery. Open your phone settings for ATL Xpress, tap Battery, and choose Unrestricted (or turn off battery saving for ATL Xpress).</Text>{button('Open phone settings', () => {void Linking.openSettings().catch(()=>{});})}</View>}
     {button('Go offline', () => {if(actionFlight.current)return;actionFlight.current=true;setBusy(true); void Promise.all([setAutomaticDriverAvailability(providerID,false),presence?.stop()]).catch(failure=>setError(failure.message)).finally(() => {actionFlight.current=false;setBusy(false);});}, !presence || busy)}
     {button('Copy details for Support', () => {void Clipboard.setStringAsync(JSON.stringify({feature:'driver-continuity-v2',application_version:Application.nativeApplicationVersion,build:Application.nativeBuildVersion,platform:Platform.OS,generated_at:new Date().toISOString(),timeline:driverLocationTimeline(token)},null,2)).then(()=>Alert.alert('Copied. Paste it in your message to Support.','If going online is not working, copy these details and send them to Support. They do not include your location or password.')).catch(()=>setError('Could not copy. Please try again.'));})}
   </View>;

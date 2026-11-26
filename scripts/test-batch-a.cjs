@@ -48,5 +48,7 @@ function mount(file,name,props,mods,extra={}){
  // Guides for Chats and Town Hall exist and are short.
  const tour=fs.readFileSync('components/ProductTour.tsx','utf8');for(const k of ["chats:","'townhall-customer':","'townhall-provider':"])assert.ok(tour.includes(k),k);
  assert.match(fs.readFileSync('components/CommunityScreen.tsx','utf8'),/<ProductTour kind="chats"/);assert.match(hall,/<ProductTour kind=\{allowCreate&&canCreate\?'townhall-customer':'townhall-provider'\}/);
+ const ds=fs.readFileSync('components/DiscoverySections.tsx','utf8');assert.match(ds,/<ProductCard product=\{asProduct\(card\)\} cartQuantity=\{0\} hideRating/,'products use the Home card');assert.match(ds,/productColumns=screen\.width<390\?2:3/,'same columns as Home');assert.match(ds,/serviceWidth,flexDirection:'row'\}\}/,'cards sit in a row so they keep their height');assert.match(ds,/<ServiceTile card=\{card\}/,'services use the Services card');
+ const task=fs.readFileSync('components/driverLocationTask.ts','utf8');assert.match(task,/timeInterval:20000/);assert.ok(!task.includes('deferredUpdatesInterval'),'locations are sent at once, not saved up');assert.match(fs.readFileSync('components/NativeProviderDriver.tsx','utf8'),/choose Unrestricted/);
  console.log('Batch A passed: offline detection and reconnect, reviews after a reply, Town Hall wording and instant filters, chat order and guides.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
