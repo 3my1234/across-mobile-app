@@ -16,6 +16,7 @@ import { useTheme, useThemedStyles, ThemedText as Text, ThemedTextInput as TextI
 import {mergeChatMessages} from "./chatImages";
 import {isFlightService,FlightRequest} from './flightCards';
 import {ServiceReviewForm} from './ServiceReviewForm';
+import {FlightSearch} from './FlightSearch';
 import { ProviderConversation } from "./ProviderConversation";
 import { servicePriceLabel } from "./servicePricing";
 import { ReviewStars } from "./ReviewStars";
@@ -145,6 +146,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const styles = useThemedStyles(baseStyles);
   const { width: viewportWidth } = useWindowDimensions();
   const [showDrivers,setShowDrivers]=useState(false);
+  const [showFlights,setShowFlights]=useState(false);
   const [reviewVersion,setReviewVersion]=useState(0);
   const [showJobs,setShowJobs]=useState(!!initialJobId),[jobLinkTarget,setJobLinkTarget]=useState(initialJobId),[jobConversation,setJobConversation]=useState('');
   useEffect(()=>{if(initialJobId){setJobLinkTarget(initialJobId);setShowJobs(true);onJobLinkHandled?.();}},[initialJobId]);
@@ -748,6 +750,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   }
 
   if(showJobs)return <JobsScreen token={token||''} active={active&&discoveryActive} initialJobId={jobLinkTarget} onClose={()=>{setShowJobs(false);setJobLinkTarget('');}} onConversation={id=>{setShowJobs(false);setJobConversation(id);}}/>;
+  if(showFlights)return <FlightSearch token={token} onClose={()=>setShowFlights(false)} onSent={id=>{setShowFlights(false);if(id){initialConversationHandled.current='';setJobConversation(id);}}}/>;
   if(showDrivers)return <NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{setShowDrivers(false);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver is no longer available.');await openListing(await response.json());}catch(error){Alert.alert('Driver not available',error instanceof Error?error.message:'Please refresh the page.');}})();}}/>;
   return (
     <View style={styles.fill}>
@@ -759,7 +762,10 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       </View>
       {mode === "explore" ? (
         <>
-          <Pressable accessibilityLabel="Find drivers and delivery riders near you" onPress={()=>{if(!token){Alert.alert("Sign in","Sign in to find nearby drivers.");return;}setShowDrivers(true);}} style={{padding:12,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16,marginHorizontal:12,marginTop:8}}><Text style={{fontWeight:"700"}}>🚗 Drivers nearby · Find a ride</Text></Pressable>
+          <View style={{flexDirection:"row",gap:8,marginHorizontal:12,marginTop:8}}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Find drivers and delivery riders near you" onPress={()=>{if(!token){Alert.alert("Sign in","Sign in to find nearby drivers.");return;}setShowDrivers(true);}} style={{flex:1,flexDirection:"row",alignItems:"center",gap:8,padding:12,minHeight:52,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16}}><Ionicons name="car-outline" size={20} color={theme.dark?"#69E4BB":"#087B58"}/><Text style={{flex:1,fontWeight:"700"}}>Drivers nearby</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Find and compare flights" onPress={()=>setShowFlights(true)} style={{flex:1,flexDirection:"row",alignItems:"center",gap:8,padding:12,minHeight:52,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16}}><Ionicons name="airplane-outline" size={20} color={theme.dark?"#69E4BB":"#087B58"}/><Text style={{flex:1,fontWeight:"700"}}>Flights</Text></Pressable>
+          </View>
           <View style={styles.searchTools}>
             <View style={styles.search}><Ionicons name="search" size={18} color={theme.color("#777")} /><TextInput value={search} onChangeText={setSearch} placeholder="Search services" style={styles.searchInput} returnKeyType="search" /></View>
             <Pressable hitSlop={4} accessibilityLabel={nearby ? "Refresh my location" : "Find services near me"} style={[styles.nearbyButton, nearby && styles.nearbyButtonActive]} onPress={() => void refreshNearby()}><Ionicons name={nearby ? "refresh" : "location-outline"} size={16} color={theme.color(nearby ? "#FFFFFF" : "#FF4747")} /><Text maxFontSizeMultiplier={1.2} style={[styles.nearbyText, nearby && styles.nearbyTextActive]}>Near me</Text></Pressable>

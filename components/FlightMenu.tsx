@@ -34,7 +34,7 @@ function Calendar({value, onChange}: {value: string; onChange: (day: string) => 
 }
 
 // What a customer sees first when they contact a flight service: prices, then one short form.
-export function FlightMenu({token, listingID, title, onClose, onSent}: {token: string; listingID: string; title: string; onClose: () => void; onSent: (conversationID: string) => void}) {
+export function FlightMenu({token, listingID, title, onClose, onSent, initialRouteID = ''}: {token: string; listingID: string; title: string; onClose: () => void; onSent: (conversationID: string) => void; initialRouteID?: string}) {
   const c = useAccountDesign(), inset = useSafeAreaInsets();
   const [routes, setRoutes] = useState<FlightRoute[] | null>(null), [error, setError] = useState(''), [type, setType] = useState<FlightType | ''>(''), [search, setSearch] = useState('');
   const [route, setRoute] = useState<FlightRoute | null>(null), [date, setDate] = useState(''), [people, setPeople] = useState(1), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [failure, setFailure] = useState('');
@@ -42,6 +42,9 @@ export function FlightMenu({token, listingID, title, onClose, onSent}: {token: s
   useEffect(() => {alive.current = true; return () => {alive.current = false;};}, []);
   const load = useCallback(() => {setError(''); void loadFlights(listingID).then(items => {if (alive.current) setRoutes(items);}).catch(problem => {if (alive.current) setError(problem instanceof Error ? problem.message : 'The flights did not load. Please try again.');});}, [listingID]);
   useEffect(load, [load]);
+  // Chosen from the flight search: go straight to the short form.
+  const opened = useRef(false);
+  useEffect(() => {if (!initialRouteID || opened.current || !routes) return; opened.current = true; const found = routes.find(item => item.id === initialRouteID); if (found) setRoute(found);}, [routes, initialRouteID]);
   // Nothing listed yet: go straight to the chat.
   const empty = routes !== null && routes.length === 0, close = useRef(onClose); close.current = onClose;
   useEffect(() => {if (empty) close.current();}, [empty]);

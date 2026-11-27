@@ -21,7 +21,10 @@ export const flightStatusLabel = (status: string) => ({pending: 'Waiting for an 
 
 // The person's own city first, then local flights, then by name.
 let home = '';
-export function setFlightHome(city = '') {home = city.trim().toLowerCase();}
+let homeName = '';
+export function setFlightHome(city = '') {homeName = city.trim(); home = homeName.toLowerCase();}
+export const flightHome = () => homeName;
+export type FlightOffer = FlightRoute & {listing_id: string; listing_title: string; provider_id?: string; provider_identity?: import('./ProviderIdentity').ProviderIdentityData};
 export function sortFlights(routes: FlightRoute[], city = home) {
   const near = (route: FlightRoute) => city && (route.from_city.toLowerCase().includes(city) || city.includes(route.from_city.toLowerCase())) ? 0 : 1;
   return [...routes].sort((a, b) => near(a) - near(b) || (a.flight_type === b.flight_type ? 0 : a.flight_type === 'local' ? -1 : 1) || a.from_city.localeCompare(b.from_city) || a.to_city.localeCompare(b.to_city));
@@ -63,6 +66,16 @@ export async function loadFlights(listing: string): Promise<FlightRoute[]> {
   if (response.status === 404) return [];
   if (!response.ok) throw Error('The flights did not load. Please try again.');
   return (Array.isArray(body.items) ? body.items : []).filter((item: FlightRoute) => item && typeof item.id === 'string' && typeof item.from_city === 'string' && Number(item.price) > 0);
+}
+export async function searchFlights(from = '', to = '', type: FlightType | '' = ''): Promise<FlightOffer[]> {
+  const query = new URLSearchParams();
+  if (from.trim()) query.set('from', from.trim().slice(0, 60));
+  if (to.trim()) query.set('to', to.trim().slice(0, 60));
+  if (type) query.set('type', type);
+  const {response, body} = await reach(`${API_URL}/api/v1/marketplace/flights?${query}`, {cache: 'no-store'}, 12000);
+  if (response.status === 404) return [];
+  if (!response.ok) throw Error('The flights did not load. Please try again.');
+  return (Array.isArray(body.items) ? body.items : []).filter((item: FlightOffer) => item && typeof item.id === 'string' && typeof item.listing_id === 'string' && Number(item.price) > 0);
 }
 export async function requestFlight(token: string, listing: string, input: {route: string; date: string; passengers: number; note: string; key: string}): Promise<{id: string; conversation_id: string}> {
   const {response, body} = await reach(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(listing)}/requests`, {method: 'POST', headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
