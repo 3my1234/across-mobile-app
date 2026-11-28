@@ -5,8 +5,10 @@ const ctx={exports:{},Math,Number,String};vm.runInNewContext(ts.transpileModule(
 assert.equal(s.watchedEnough(2999,10000),false);assert.equal(s.watchedEnough(3000,10000),true,'a 10-second video: 3 seconds');
 assert.equal(s.watchedEnough(9999,600000),false);assert.equal(s.watchedEnough(10000,600000),true,'a 10-minute video: 10 seconds, not 3 minutes');
 assert.equal(s.watchedEnough(10000),true,'length not known yet: 10 seconds');assert.equal(s.watchedEnough(5000),false);
-// Small numbers are left out.
-assert.deepEqual({...s.advertStatLabels({views:9,asked:2,reviews:0,rating:0})},{views:'',asked:'',rating:'',stars:0});
+// Shown from 1; nothing at 0.
+assert.deepEqual({...s.advertStatLabels({views:0,asked:0,reviews:0,rating:0})},{views:'',asked:'',rating:'',stars:0});
+assert.deepEqual({...s.advertStatLabels({views:1,asked:1})},{views:'1 view',asked:'1 person asked',rating:'',stars:0});
+assert.equal(s.advertStatLabels({views:2,asked:2}).asked,'2 people asked');
 assert.deepEqual({...s.advertStatLabels({views:10,asked:3,reviews:1,rating:5})},{views:'10 views',asked:'3 people asked',rating:'5.0 (1)',stars:5});
 assert.equal(s.advertStatLabels({views:1250}).views,'1.2k views');assert.equal(s.advertStatLabels({views:1000}).views,'1k views');assert.equal(s.advertStatLabels({views:2_340_000}).views,'2.3m views');
 assert.equal(s.advertStatLabels({reviews:12,rating:4.66}).rating,'4.7 (12)');assert.equal(s.advertStatLabels(null).views,'');assert.equal(s.advertStatLabels(undefined).rating,'');
@@ -17,4 +19,4 @@ assert.match(viewer,/still\?setTimeout\(\(\)=>countView\(card\),2000\)/,'photo a
 assert.match(viewer,/if\(viewed\.current\.has\(key\)\)return;viewed\.current\.add\(key\)/,'one view per advert');
 assert.match(viewer,/<AdvertNumbers stats=\{item\.stats\}\/>/);assert.match(viewer,/size=\{13\}/,'small, compared with the catalogue');
 assert.match(fs.readFileSync('components/discoveryClient.ts','utf8'),/'contact_tap'\|'view'/);
-console.log('Advert numbers passed: 30% or 10 seconds, 2 seconds for photos, once per advert, small numbers hidden.');
+console.log('Advert numbers passed: 30% or 10 seconds, 2 seconds for photos, once per advert, shown from 1.');
