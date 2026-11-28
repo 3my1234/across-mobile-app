@@ -9,6 +9,7 @@ import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
 import {ResilientImage} from './ResilientImage';
 import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage} from './discoveryClient';
+import {advertStatLabels,watchedEnough} from './advertStats';
 import {ProductSellerChat} from './ProductSellerChat';
 import {isFlightService} from './flightCards';
 import {useBusinessContact} from './useBusinessContact';
@@ -43,10 +44,20 @@ function AdBackdrop({card,waitingForTap,failed}:{card:DiscoveryCard;waitingForTa
  }
  return <ResilientImage uri={card.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>;
 }
-function AdVideo({uri,muted,onError,onWatched,onStarted,cached=false,playing=true,preload=false}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
+// Small numbers under the title: views, people who asked, and stars.
+function AdvertNumbers({stats}:{stats?:DiscoveryCard['stats']}) {
+ const labels=advertStatLabels(stats);
+ if(!labels.views&&!labels.asked&&!labels.rating)return null;
+ const item=(icon:React.ComponentProps<typeof Ionicons>['name'],text:string,color='#FFF')=><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Ionicons name={icon} size={13} color={color}/><Text style={{color:'#FFF',fontSize:12,fontWeight:'600'}}>{text}</Text></View>;
+ return <View accessibilityRole="text" style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',columnGap:12,rowGap:4}}>
+  {!!labels.rating&&item('star',labels.rating,'#FFC83D')}{!!labels.views&&item('eye-outline',labels.views)}{!!labels.asked&&item('chatbubble-ellipses-outline',labels.asked)}
+ </View>;
+}
+function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);
  const player=useVideoPlayer(listingVideoSource(uri,cached),player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
+ const durationHandler=useRef(onDuration);durationHandler.current=onDuration;
  const [started,setStarted]=useState(false);
  // Waiting ads hold only the opening seconds; the one being watched buffers further ahead.
  useEffect(()=>{player.bufferOptions=hls&&!preload?hlsBufferOptions:videoBufferOptions;},[player,hls,preload]);
@@ -59,6 +70,7 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,cached=false,playing=tru
   const subscription=player.addListener('statusChange',event=>{
    setLoading(event.status==='loading'||event.status==='idle');
    if(event.status==='error')errorHandler.current();
+   if(event.status==='readyToPlay'&&player.duration>0)durationHandler.current?.(player.duration*1000);
   });
   return()=>subscription.remove();
  },[player]);
@@ -94,7 +106,10 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  // Providers past their monthly watch allowance are tap-to-play; tapping is the viewer's choice.
  const [tapped,setTapped]=useState(new Set<string>());
  const watchTotals=useRef(new Map<string,number>());
- const addWatch=(item:DiscoveryCard,ms:number)=>{if(!(ms>0))return;const key=item.kind+':'+item.id;const total=(watchTotals.current.get(key)||0)+ms;watchTotals.current.set(key,total);recordDiscoveryWatch(item,total);};
+ // A real view: 30% of the video or 10 seconds (2 seconds for a photo), once per advert.
+ const durations=useRef(new Map<string,number>()),viewed=useRef(new Set<string>());
+ const countView=(item:DiscoveryCard)=>{const key=item.kind+':'+item.id;if(viewed.current.has(key))return;viewed.current.add(key);recordDiscovery(item,'view');};
+ const addWatch=(item:DiscoveryCard,ms:number)=>{if(!(ms>0))return;const key=item.kind+':'+item.id;const total=(watchTotals.current.get(key)||0)+ms;watchTotals.current.set(key,total);recordDiscoveryWatch(item,total);if(watchedEnough(total,durations.current.get(key)))countView(item);};
  const autoplay=(item:DiscoveryCard)=>item.video_autoplay!==false||tapped.has(item.kind+':'+item.id);
  // Get the next ad's opening seconds ready once the current video is playing.
  const [startedID,setStartedID]=useState(''),[preloadFailed,setPreloadFailed]=useState(new Set<string>());
@@ -114,8 +129,12 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  useEffect(()=>{
   if(!playing)return;
   const timer=setTimeout(()=>recordDiscovery(card,'impression',1000),1000);
-  return()=>clearTimeout(timer);
- },[playing,card]);
+  // A photo advert (or a video showing its photo) is viewed after 2 seconds on screen.
+  const still=!sponsoredVideo(card)||failed.has(card.id)||!autoplay(card);
+  const photo=still?setTimeout(()=>countView(card),2000):undefined;
+  return()=>{clearTimeout(timer);if(photo)clearTimeout(photo);};
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[playing,card,failed,tapped]);
  const more=useCallback(async()=>{
   if(paging.current||!hasMore||!active||!foreground||chat||pageError)return;
   paging.current=true;setPageLoading(true);
@@ -156,13 +175,14 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     <AdBackdrop card={item} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
     {/* A swipe pauses the video instead of closing it: a half swipe resumes at once, and the
         prepared next video is the same one that plays when the swipe lands. */}
-    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
+    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     <View style={[styles.caption,{bottom:inset.bottom+24}]}>
      <View style={{flex:1,gap:7}}>
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
       <Text style={styles.copy}>{item.provider_identity?.name||item.provider_name||'Provider'}</Text>
       <Text numberOfLines={3} style={styles.title}>{item.title}</Text>
+      <AdvertNumbers stats={item.stats}/>
       <Text style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for the price':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
       {failed.has(item.id)&&<Text style={styles.copy}>The video did not load. Here is the photo.</Text>}
       <Text style={[styles.copy,{fontSize:12,marginTop:12}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?'More adverts':"You've seen all the adverts for now"}</Text>

@@ -4,7 +4,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout, mapProduct} from './utils';
 import type {Product} from './types';
 import type {ProviderIdentityData} from './ProviderIdentity';
-export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted';label?:string;receipt:string;video_autoplay?:boolean};
+export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted';label?:string;receipt:string;video_autoplay?:boolean;stats?:import('./advertStats').AdvertStats};
 type Context = {owner:string|null;country:string;state?:string;city?:string;search?:string;kind?:'product'|'service';sourceKind?:'product'|'service';sourceID?:string};
 type Feed = {similar:DiscoveryCard[];recommended:DiscoveryCard[];promoted:DiscoveryCard[]};
 const feeds=new Map<string,{at:number;value:Feed}>(), flights=new Map<string,Promise<Feed>>();
@@ -84,7 +84,7 @@ async function loadDiscoveryFeed(context:Context):Promise<Feed> {
 }
 // Queue only genuine UI events. Serving a feed does not enqueue impressions.
 // No private chat text, account identifiers or raw history is sent/stored.
-export function recordDiscovery(card:DiscoveryCard,type:'impression'|'click'|'detail_open'|'contact_tap',visibleMS?:number) {
+export function recordDiscovery(card:DiscoveryCard,type:'impression'|'click'|'detail_open'|'contact_tap'|'view',visibleMS?:number) {
  if(type==='impression'&&(!visibleMS||visibleMS<1000))return;
  if(type==='impression'){recentlyVisible.delete(card.kind+':'+card.id);recentlyVisible.set(card.kind+':'+card.id,Date.now());if(recentlyVisible.size>24)recentlyVisible.delete(recentlyVisible.keys().next().value!);}
  const key=card.receipt+':'+type;if(seen.has(key))return;if(seen.size>=2000)seen.delete(seen.values().next().value!);seen.add(key);

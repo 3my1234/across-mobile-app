@@ -1,0 +1,20 @@
+// Advert numbers: what counts as a view, and which numbers are shown.
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
+const ctx={exports:{},Math,Number,String};vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/advertStats.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,ctx);const s=ctx.exports;
+// 30% of the video or 10 seconds, whichever comes first.
+assert.equal(s.watchedEnough(2999,10000),false);assert.equal(s.watchedEnough(3000,10000),true,'a 10-second video: 3 seconds');
+assert.equal(s.watchedEnough(9999,600000),false);assert.equal(s.watchedEnough(10000,600000),true,'a 10-minute video: 10 seconds, not 3 minutes');
+assert.equal(s.watchedEnough(10000),true,'length not known yet: 10 seconds');assert.equal(s.watchedEnough(5000),false);
+// Small numbers are left out.
+assert.deepEqual({...s.advertStatLabels({views:9,asked:2,reviews:0,rating:0})},{views:'',asked:'',rating:'',stars:0});
+assert.deepEqual({...s.advertStatLabels({views:10,asked:3,reviews:1,rating:5})},{views:'10 views',asked:'3 people asked',rating:'5.0 (1)',stars:5});
+assert.equal(s.advertStatLabels({views:1250}).views,'1.2k views');assert.equal(s.advertStatLabels({views:1000}).views,'1k views');assert.equal(s.advertStatLabels({views:2_340_000}).views,'2.3m views');
+assert.equal(s.advertStatLabels({reviews:12,rating:4.66}).rating,'4.7 (12)');assert.equal(s.advertStatLabels(null).views,'');assert.equal(s.advertStatLabels(undefined).rating,'');
+// Where it is connected.
+const viewer=fs.readFileSync('components/SponsoredViewer.tsx','utf8');
+assert.match(viewer,/if\(watchedEnough\(total,durations\.current\.get\(key\)\)\)countView\(item\)/,'video views use the 30% or 10 second rule');
+assert.match(viewer,/still\?setTimeout\(\(\)=>countView\(card\),2000\)/,'photo adverts after 2 seconds');
+assert.match(viewer,/if\(viewed\.current\.has\(key\)\)return;viewed\.current\.add\(key\)/,'one view per advert');
+assert.match(viewer,/<AdvertNumbers stats=\{item\.stats\}\/>/);assert.match(viewer,/size=\{13\}/,'small, compared with the catalogue');
+assert.match(fs.readFileSync('components/discoveryClient.ts','utf8'),/'contact_tap'\|'view'/);
+console.log('Advert numbers passed: 30% or 10 seconds, 2 seconds for photos, once per advert, small numbers hidden.');
