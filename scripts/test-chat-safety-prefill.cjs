@@ -22,12 +22,13 @@ const load=(f,extra={})=>{const ctx={exports:{},URL,Date,Math,Number,String,Erro
  assert.deepEqual(JSON.parse(sent.options.body),{source:'marketplace',conversation_id:'c',message_id:'m'});
 
  // Where it is connected
- const chat=fs.readFileSync('components/ProviderConversation.tsx','utf8');
+ const chat=fs.readFileSync('components/ProviderConversation.tsx','utf8'),sheet=fs.readFileSync('components/SafetySheet.tsx','utf8');
  assert.match(chat,/onLongPress=\{canSafety&&!\(item\.is_mine \?\? item\.sender_type==="buyer"\)&&!item\.flight_request\?/,'press and hold only on messages from the other person');
  assert.match(chat,/accessibilityLabel="Safety: check a message or report this person"/,'shield button in the chat header');
  assert.match(chat,/<SafetySheet token=\{props\.token\} source=\{safetyChannel\}/);
+ assert.match(chat,/<ChatMessageText style=\{s\.message\} text=\{item\.body\} onMessageMenu=\{canSafety&&/,'holding the text opens the safety menu, not the old 3-button box');
+ assert.match(sheet,/option\('Copy message'/,'copy and share stay available in the new menu');
  assert.match(chat,/canSafety=!!safetyChannel&&!!safetyConversation&&!props\.roomStyle/);
- const sheet=fs.readFileSync('components/SafetySheet.tsx','utf8');
  assert.match(sheet,/We send only this message, the few messages before it and its photos to our AI partner \(Anthropic\)/,'people are told what is sent before the first check');
  assert.match(sheet,/It cannot confirm that a person, payment or item is real\./);
  assert.match(sheet,/The other person is not told who reported them\./);
