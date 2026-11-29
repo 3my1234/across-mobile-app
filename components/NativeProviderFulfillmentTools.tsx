@@ -1,8 +1,8 @@
-import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
+import {KeyboardScrollView as ScrollView,KeyboardFlatList as FlatList} from './KeyboardScroll';
 import {ProviderPanel} from './ProviderPanel';
 import {ProviderPostImages} from './ProviderPostImages';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, FlatList, Pressable,  Switch, View} from 'react-native';
+import {ActivityIndicator, Alert, Pressable,  Switch, View} from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as Print from 'expo-print';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';

@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Modal, Pressable, ScrollView, View} from 'react-native';
+import {ActivityIndicator, Modal, Pressable, View} from 'react-native';
+import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {Ionicons} from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';

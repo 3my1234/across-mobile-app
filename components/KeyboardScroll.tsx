@@ -23,17 +23,25 @@ function useInputReveal(scroll:React.RefObject<ScrollView|FlatList<unknown>|null
    const responder=container&&'getScrollResponder' in container?container.getScrollResponder():null;
    if(!node||!responder)return;
    const editor=focused.current;
-   const native=responder as unknown as {measure?:TextInput['measure'];scrollTo?:(options:{y:number;animated:boolean})=>void};
-   if(typeof editor.measure==='function'&&typeof native.measure==='function') {
-    native.measure((_x:number,_y:number,_w:number,h:number,_px:number,top:number)=>{
+   // The scroll responder is the ScrollView component, which cannot measure itself; its
+   // native view can. Without this the fallback below ignored the header and tab bar and
+   // parked the field behind the keyboard.
+   const native=responder as unknown as {scrollTo?:(options:{y:number;animated:boolean})=>void;getInnerViewRef?:()=>unknown;getNativeScrollRef?:()=>{measure?:TextInput['measure']}|null};
+   const frame=(native.getNativeScrollRef?.()??responder) as {measure?:TextInput['measure']};
+   if(typeof editor.measure==='function'&&typeof frame.measure==='function') {
+    frame.measure((_x:number,_y:number,_w:number,h:number,_px:number,top:number)=>{
      editor.measure((_ix,_iy,_iw,height,_ipx,y)=>{
       if(focused.current!==editor||!editor.isFocused()||h<=0||height<=0)return;
       const bottom=Math.min(top+h,keyboardTop.current??Infinity)-12,upper=top+12;
       const delta=height>bottom-upper?y-upper:y<upper?y-upper:y+height>bottom?y+height-bottom:0;
       if(Math.abs(delta)<3)return; // Already visible: typing must never recenter the form.
-      const next=Math.max(0,offset.current+delta);
-      offset.current=next;
-      native.scrollTo?.({y:next,animated:false});
+      const scrollBy=(current:number)=>{const next=Math.max(0,current+delta);offset.current=next;native.scrollTo?.({y:next,animated:false});};
+      // Read where the form really is: the input's place inside the content minus its place
+      // on screen. A remembered offset can be stale (a fling, a resize) and scrolled the
+      // wrong way, hiding the field.
+      const inner=native.getInnerViewRef?.();
+      if(inner&&typeof editor.measureLayout==='function')editor.measureLayout(inner as Parameters<TextInput['measureLayout']>[0],(_lx,contentY)=>{if(focused.current===editor&&editor.isFocused())scrollBy(contentY-(y-top));},()=>scrollBy(offset.current));
+      else scrollBy(offset.current);
      });
     });
    }else if('scrollResponderScrollNativeHandleToKeyboard' in responder)responder.scrollResponderScrollNativeHandleToKeyboard(node,12,true);

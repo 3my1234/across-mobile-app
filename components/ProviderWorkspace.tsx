@@ -15,7 +15,7 @@ import {NativeReferrals} from './NativeReferrals';
 import {NativeProviderNotifications} from './NativeProviderNotifications';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ProductTour, replayTour, tourTarget} from './ProductTour';
-import {ActivityIndicator, Image, Modal, Pressable, RefreshControl,  StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Image, Keyboard, Modal, Pressable, RefreshControl,  StyleSheet, View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -49,6 +49,9 @@ export function ProviderWorkspace(props: Props) {
 export function NativeProviderAccount({token, route = '', onClose, onOpenSupport, onOpenSettings, onOpenNotification, notificationUnreadCount=0, onNotificationReadAll}: Props) {
   const c = useAccountDesign(), insets = useSafeAreaInsets();
   const [notificationsOpen,setNotificationsOpen]=useState(false);
+  // While typing, the tabs give their space to the form, as on the customer side.
+  const [typing,setTyping]=useState(false);
+  useEffect(()=>{const show=Keyboard.addListener('keyboardDidShow',()=>setTyping(true)),hide=Keyboard.addListener('keyboardDidHide',()=>setTyping(false));return()=>{show.remove();hide.remove();};},[]);
   const panelBackHandlers = useRef(new Map<symbol, () => void>());
   const registerPanelBack = useCallback((handler: () => void) => {const key = Symbol(); panelBackHandlers.current.set(key, handler); return () => {panelBackHandlers.current.delete(key);};}, []);
   const [view, setView] = useState<string>(() => nativeProviderView(route)), [legacyRoute, setLegacyRoute] = useState(route);
@@ -211,7 +214,7 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
     <View style={{flex: 1}}>{!ready ? <ActivityIndicator accessibilityLabel="Loading your account"/> : !provider ? <ScrollView contentContainerStyle={{padding: 16}}><NativeProviderOnboarding token={token} onSaved={async isDriver => {setKind(''); setView('verification'); await load();}} onRefresh={() => void load()}/>{row('Switch to customer', 'swap-horizontal-outline', onClose)}</ScrollView> : tools}</View>
     {provider&&roots.includes(view)&&!notificationsOpen&&<TownHallBubble token={token} bottomInset={insets.top+insets.bottom} onOpen={()=>go('messages','view=messages&mode=town-hall')}/>}
     {notificationsOpen&&<NativeProviderNotifications key={token} embedded popover top={56} token={token} hasProvider={!!provider} onReadAll={onNotificationReadAll} onClose={()=>setNotificationsOpen(false)} onOpen={notification=>{setNotificationsOpen(false);onOpenNotification?.(notification);}}/>}
-    <View accessibilityLabel="Provider navigation" style={[s.tabs, {backgroundColor: c.surface, borderColor: c.line}]}>{([['overview', 'Overview', 'home-outline'], ['catalog', 'Listings', 'list-outline'], ['messages', 'Chats', 'chatbubbles-outline'], ['more', 'More', 'ellipsis-horizontal']] as const).map(([id, label, icon]) => <Pressable key={id} ref={tourTarget('provider','tab-'+id)} collapsable={false} accessibilityRole="tab" accessibilityState={{selected: selected === id, disabled: busy}} disabled={busy} onPress={() => tab(id)} style={({pressed}) => ({flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60, gap: 4, backgroundColor: pressed ? c.soft : c.surface})}><Ionicons name={icon} size={22} color={selected === id ? c.accent : c.muted}/><Text style={{fontSize: 11, color: selected === id ? c.accent : c.muted}}>{label}</Text></Pressable>)}</View>
+    {!typing&&<View accessibilityLabel="Provider navigation" style={[s.tabs, {backgroundColor: c.surface, borderColor: c.line}]}>{([['overview', 'Overview', 'home-outline'], ['catalog', 'Listings', 'list-outline'], ['messages', 'Chats', 'chatbubbles-outline'], ['more', 'More', 'ellipsis-horizontal']] as const).map(([id, label, icon]) => <Pressable key={id} ref={tourTarget('provider','tab-'+id)} collapsable={false} accessibilityRole="tab" accessibilityState={{selected: selected === id, disabled: busy}} disabled={busy} onPress={() => tab(id)} style={({pressed}) => ({flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60, gap: 4, backgroundColor: pressed ? c.soft : c.surface})}><Ionicons name={icon} size={22} color={selected === id ? c.accent : c.muted}/><Text style={{fontSize: 11, color: selected === id ? c.accent : c.muted}}>{label}</Text></Pressable>)}</View>}
     <ProductTour kind="provider" token={token} ready={ready&&!!provider&&view==='overview'&&!notificationsOpen&&!error}/>
   </KeyboardFrame></Modal></ProviderPanelBackContext.Provider>;
 }

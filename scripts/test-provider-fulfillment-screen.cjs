@@ -47,7 +47,7 @@ function button(label,root=tree){const result=nodes(root).find(node=>node.type==
  const writes=calls.filter(call=>call.method==='PATCH');assert.equal(writes.length,1);assert.equal(writes[0].token,'synthetic-owner');assert.equal(JSON.parse(writes[0].body).orders[0].expected_version,1);
  release();held=null;await settle();assert.equal(status,'accepted');
  button('Package lists').props.onPress();await settle();button('See and print').props.onPress();await settle();
- const list=nodes(tree).find(node=>node.type==='FlatList');assert.ok(list);const manifestRow=list.props.renderItem({item:list.props.data[0]});assert.equal(nodes(manifestRow).find(n=>n.type==='Gallery').props.urls[0],'https://media.example.test/manifest.jpg');const before=calls.length;
+ const list=nodes(tree).find(node=>node.type==='List');assert.ok(list);const manifestRow=list.props.renderItem({item:list.props.data[0]});assert.equal(nodes(manifestRow).find(n=>n.type==='Gallery').props.urls[0],'https://media.example.test/manifest.jpg');const before=calls.length;
  button('Print package list',list.props.ListHeaderComponent).props.onPress();await settle();assert.equal(calls.length,before+1,'printing must re-fetch owned manifest details');assert.ok(printed.includes('&lt;script&gt;'));assert.ok(!printed.includes('<script>'));
  hooks.forEach(hook=>hook?.cleanup?.());confirm();await settle();assert.equal(calls.filter(call=>call.method==='PATCH').length,1,'a dismissed confirmation cannot write after unmount');
  console.log('Native fulfillment screen passed: confirmed single-flight bulk tracking, versions, owned fresh manifest print and unmounted-action protection.');

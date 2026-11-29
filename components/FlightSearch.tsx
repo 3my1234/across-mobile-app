@@ -1,5 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, BackHandler, Pressable, ScrollView, View} from 'react-native';
+import {ActivityIndicator, BackHandler, Pressable, View} from 'react-native';
+import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
+import {KeyboardFrame} from './KeyboardFrame';
 import {Ionicons} from '@expo/vector-icons';
 import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
@@ -27,7 +29,7 @@ export function FlightSearch({token, onClose, onSent}: {token: string | null; on
   useEffect(() => {search();}, []);
   const swap = () => {const a = from, b = to; setFrom(b); setTo(a); search({from: b, to: a});};
   const field = (label: string, value: string, change: (v: string) => void, hint: string) => <View style={{flex: 1, gap: 4}}><Text style={{fontSize: 12, fontWeight: '700', color: c.muted}}>{label}</Text><Input accessibilityLabel={label} value={value} onChangeText={change} onSubmitEditing={() => search()} returnKeyType="search" maxLength={60} placeholder={hint} placeholderTextColor={c.muted} style={{minHeight: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: c.line, color: c.text}}/></View>;
-  return <View style={{flex: 1, backgroundColor: c.background}}>
+  return <KeyboardFrame style={{flex: 1, backgroundColor: c.background}}>
     <View style={{flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8, backgroundColor: c.surface}}><Pressable accessibilityRole="button" accessibilityLabel="Back to services" onPress={onClose} style={{padding: 12}}><Ionicons name="arrow-back" size={24} color={c.text}/></Pressable><Ionicons name="airplane" size={20} color={c.accent}/><Text style={{flex: 1, fontSize: 18, fontWeight: '800'}}>Flights</Text></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 12, paddingBottom: 32}}>
       <View style={{padding: 12, gap: 10, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface}}>
@@ -46,5 +48,5 @@ export function FlightSearch({token, onClose, onSent}: {token: string | null; on
       </Pressable>)}
     </ScrollView>
     {chosen && token && <FlightMenu token={token} listingID={chosen.listing_id} title={chosen.listing_title} initialRouteID={chosen.id} onClose={() => setChosen(null)} onSent={id => {setChosen(null); onSent(id);}}/>}
-  </View>;
+  </KeyboardFrame>;
 }

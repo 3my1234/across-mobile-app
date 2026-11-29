@@ -26,6 +26,13 @@ let scroll=scrollRender(),provider=scroll.children[0];provider.props.value(input
 listeners.keyboardDidShow();flush();assert.equal(scrolls.length,2,'reveal again after the keyboard finishes opening');scroll.props.onLayout({});flush();assert.equal(scrolls.length,3,'reveal after native viewport resize');focus=false;provider.props.value(input);flush();assert.equal(scrolls.length,3,'stale or blurred inputs cannot move a new form');
 focus=true;provider.props.value(input);slots.forEach(s=>s?.cleanup?.());assert.equal(tasks.size,0);assert.equal(Object.keys(listeners).length,0,'unmount removes keyboard listeners');
 slots=[];index=0;effects=[];scroll=scrollRender(true);assert.equal(scroll.type,'Context','virtualized list headers inherit the same focus coordinator');scroll.props.value(input);flush();assert.equal(scrolls.length,4);slots.forEach(s=>s?.cleanup?.());
+// Found on the emulator: the ScrollView component cannot measure itself, so the reveal never ran and
+// React Native's fallback parked fields behind the tab bar and keyboard. Measure its native view and read
+// the real scroll position from the input's place in the content.
+{const src=fs.readFileSync('components/KeyboardScroll.tsx','utf8');assert.match(src,/native\.getNativeScrollRef\?\.\(\)\?\?responder/);assert.match(src,/editor\.measureLayout\(inner/);assert.match(src,/scrollBy\(contentY-\(y-top\)\)/);
+ const ws=fs.readFileSync('components/ProviderWorkspace.tsx','utf8');assert.match(ws,/\{!typing&&<View accessibilityLabel="Provider navigation"/,'provider tabs step aside while typing');
+ for(const f of ['FlightSearch','FlightMenu'])assert.match(fs.readFileSync(`components/${f}.tsx`,'utf8'),/KeyboardScrollView as ScrollView/,f+' reveals the field being typed');
+ assert.match(fs.readFileSync('components/FlightSearch.tsx','utf8'),/<KeyboardFrame style=/);}
 console.log('Keyboard inputs passed: multiline growth/cap, retained draft, caller events/ref, reset, nearest-scroll reveal, post-keyboard/layout reveal, coalescing, stale focus and cleanup. Physical device acceptance remains required.');
 
 // Reproduce the visible-field jitter: repeated layout/selection while typing must not scroll.
