@@ -40,7 +40,7 @@ export function NativeReferrals({embedded = false, token, onClose, onOpenXP}: {e
     } finally {if(version===epoch.current){flight.current=false;setSaving(false);}}
   }
   const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" disabled={disabled||saving} onPress={action} style={{padding: 14, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.soft}}><Text>{label}</Text></Pressable>;
-  const share = () => {if (summary) void Share.share({message: `Join ATL Xpress as a customer or provider. Enter my referral code ${summary.custom_code||summary.code} when creating your new account, then verify your email. Visit https://atlxpres.com to learn about ATL Xpress.`}).catch(() => setError('Sharing did not open. You can copy your code instead.'));};
+  const share = () => {if (summary) void Share.share({message: `Join ATL Xpres as a customer or provider. Enter my referral code ${summary.custom_code||summary.code} when creating your new account, then verify your email. Visit https://atlxpres.com to learn about ATL Xpres.`}).catch(() => setError('Sharing did not open. You can copy your code instead.'));};
   return <ProviderPanel embedded={embedded} onClose={onClose}><View style={{flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: c.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 16}}>
     {button('Back', onClose)}<Text style={{fontSize: 24, fontWeight: '700'}}>Invite people and earn XP</Text>
     {loading && <ActivityIndicator/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}

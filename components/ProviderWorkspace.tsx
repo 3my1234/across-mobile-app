@@ -142,7 +142,7 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
       const asset = result.assets[0]; file = {uri: asset.uri, mime: asset.mimeType || '', bytes: asset.size || 0, name: asset.name};
     } else {
       const permission = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : {granted: true};
-      if (!permission.granted) throw new Error(source === 'camera' ? 'Please allow the camera so you can take the photo. You can do this in your phone settings.' : 'Please allow ATL Xpress to see your photos. You can do this in your phone settings.');
+      if (!permission.granted) throw new Error(source === 'camera' ? 'Please allow the camera so you can take the photo. You can do this in your phone settings.' : 'Please allow ATL Xpres to see your photos. You can do this in your phone settings.');
       const options: ImagePicker.ImagePickerOptions = {mediaTypes: ['images'], quality: 1, allowsEditing: false};
       const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await chooseLibraryMedia(options);
       if (result.canceled) return;

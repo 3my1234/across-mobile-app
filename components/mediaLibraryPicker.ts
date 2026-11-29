@@ -48,7 +48,7 @@ export async function chooseLibraryMedia(options: ImagePicker.ImagePickerOptions
       return fallback;
     }
   } catch {
-    Alert.alert('Could not open your photos', 'Please try again. If it still does not work, close ATL Xpress and open it again.');
+    Alert.alert('Could not open your photos', 'Please try again. If it still does not work, close ATL Xpres and open it again.');
     return cancelled;
   } finally {
     choosing = false;
@@ -91,7 +91,7 @@ export async function captureListingMedia(video=false,seconds=180):Promise<Image
  if(choosing)return cancelled;choosing=true;
  try {
   const permission=await ImagePicker.requestCameraPermissionsAsync();
-  if(!permission.granted){Alert.alert('Please allow the camera','Open your phone settings and allow ATL Xpress to use the camera. You can still choose from Gallery or Files.');return cancelled;}
+  if(!permission.granted){Alert.alert('Please allow the camera','Open your phone settings and allow ATL Xpres to use the camera. You can still choose from Gallery or Files.');return cancelled;}
   return await ImagePicker.launchCameraAsync({mediaTypes:video?['videos']:['images'],allowsEditing:false,quality:1,videoMaxDuration:Math.min(600,seconds),videoQuality:ImagePicker.UIImagePickerControllerQualityType.High});
  }catch{Alert.alert('The camera did not open','Take it with your phone camera, then come back and choose it from Gallery. Your work is saved.');return cancelled;}
  finally{choosing=false;}
