@@ -4,7 +4,7 @@ import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {flightVerificationChecklist, verificationChecklist} from './nativeProviderPolicy';
 import {useAccountDesign} from './AccountDesign';
 import {providerRequest} from './nativeProviderApi';
-import {ProviderApplication, providerApplicationPayload, providerTypes} from './providerOnboardingPolicy';
+import {ProviderApplication, prefillProviderApplication, providerApplicationPayload, providerTypes} from './providerOnboardingPolicy';
 
 export function NativeProviderOnboarding({token, onSaved, onRefresh}: {token: string; onSaved: (isDriver: boolean) => Promise<void>; onRefresh: () => void}) {
   const c = useAccountDesign();
@@ -12,7 +12,10 @@ export function NativeProviderOnboarding({token, onSaved, onRefresh}: {token: st
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const flight = useRef(false), mounted = useRef(true);
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
-  const input = (key: Exclude<keyof ProviderApplication, 'is_driver' | 'is_flight_seller' | 'provider_type' | 'transport_role'>, label: string, multiline = false) => <View key={key} style={{gap: 6}}><Text>{label}</Text><Input accessibilityLabel={label} editable={!busy} value={form[key]} onChangeText={value => setForm(old => ({...old, [key]: value}))} multiline={multiline} autoCapitalize={key === 'contact_email' || key === 'website_url' ? 'none' : 'sentences'} keyboardType={key === 'contact_email' ? 'email-address' : key === 'contact_phone' ? 'phone-pad' : 'default'} style={{borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 12, minHeight: multiline ? 85 : 46}}/></View>;
+  // Fill in what they already told us (email, phone, address, city, state) without overwriting typing.
+  const countryTouched = useRef(false);
+  useEffect(() => {let live = true; void providerRequest(token, '/profile').then(profile => {if (live && mounted.current) setForm(old => prefillProviderApplication(old, profile, !countryTouched.current));}).catch(() => {}); return () => {live = false;};}, [token]);
+  const input = (key: Exclude<keyof ProviderApplication, 'is_driver' | 'is_flight_seller' | 'provider_type' | 'transport_role'>, label: string, multiline = false) => <View key={key} style={{gap: 6}}><Text>{label}</Text><Input accessibilityLabel={label} editable={!busy} value={form[key]} onChangeText={value => {if (key === 'country_code') countryTouched.current = true; setForm(old => ({...old, [key]: value}));}} multiline={multiline} autoCapitalize={key === 'contact_email' || key === 'website_url' ? 'none' : 'sentences'} keyboardType={key === 'contact_email' ? 'email-address' : key === 'contact_phone' ? 'phone-pad' : 'default'} style={{borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 12, minHeight: multiline ? 85 : 46}}/></View>;
   const submit = async () => {
     if (flight.current) return; flight.current = true; setBusy(true); setError('');
     try {const payload = providerApplicationPayload(form); await providerRequest(token, '/providers/onboarding', {method: 'POST', body: JSON.stringify(payload)}); if (mounted.current) await onSaved(payload.is_driver);}

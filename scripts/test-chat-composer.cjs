@@ -9,7 +9,7 @@ const compile=s=>ts.transpileModule(s,{compilerOptions:{jsx:ts.JsxEmit.React,mod
 const policy={exports:{},Number,encodeURIComponent};vm.runInNewContext(compile(fs.readFileSync('components/chatLocation.ts','utf8')),policy);
 const captured={exports:{},Number,Date:{now:()=>now},Error,require:name=>name==='expo-location'?{Accuracy:{High:4}}:name==='./chatLocation'?policy.exports:deps[name]};vm.runInNewContext(compile(fs.readFileSync('components/chatLocationCapture.ts','utf8')),captured);
 deps['./chatLocationCapture']=captured.exports;deps['./NativeProviderLocationPicker']={NativeProviderLocationPicker:'Picker'};
-deps['./messageReceipts']={useMessageReceipts:()=>({})};deps['./MessageReceipt']={MessageReceipt:'Receipt'};
+deps['./messageReceipts']={useMessageReceipts:()=>({})};deps['./chatSafety']={safetySource:()=>null};deps['./SafetySheet']={SafetySheet:'Safety'};deps['./MessageReceipt']={MessageReceipt:'Receipt'};
 const ctx={exports:{},Error,require:name=>deps[name]||{},requestAnimationFrame:fn=>fn()};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/ProviderConversation.tsx','utf8'),{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,ctx);
 const props={token:'buyer',title:'Product',provider:'Seller',messages:[],busy:false,loading:true,paused:false,error:'',hasEarlier:false,bottomInset:0,onClose(){},onEarlier(){},onRefresh(){},onSend:(...args)=>new Promise((resolve,reject)=>requests.push({args,resolve,reject}))};

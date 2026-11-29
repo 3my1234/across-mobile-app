@@ -4,6 +4,17 @@ export const providerTypes = [
   ['mixed', 'I sell products AND offer services'], ['other', 'Something else'],
 ] as const;
 export type ProviderApplication = {business_name: string; provider_type: string; provider_type_other: string; description: string; contact_email: string; contact_phone: string; website_url: string; address_line: string; city: string; state: string; country_code: string; is_driver: boolean; is_flight_seller?: boolean; transport_role?: string};
+// What the person already gave at sign-up or in Account fills the business form, so they
+// never type it twice. Only empty boxes are filled: anything they typed or changed stays.
+export type SavedProfile = {email?: string; phone?: string; address?: string; city?: string; state?: string; country_code?: string};
+export function prefillProviderApplication(form: ProviderApplication, profile: SavedProfile | null | undefined, untouchedCountry = true): ProviderApplication {
+  if (!profile) return form;
+  const next = {...form};
+  const fill = (key: 'contact_email' | 'contact_phone' | 'address_line' | 'city' | 'state', value?: string) => {if (!next[key].trim() && typeof value === 'string' && value.trim()) next[key] = value.trim();};
+  fill('contact_email', profile.email); fill('contact_phone', profile.phone); fill('address_line', profile.address); fill('city', profile.city); fill('state', profile.state);
+  if (untouchedCountry && typeof profile.country_code === 'string' && /^[A-Za-z]{2}$/.test(profile.country_code.trim())) next.country_code = profile.country_code.trim().toUpperCase();
+  return next;
+}
 export function providerApplicationPayload(form: ProviderApplication) {
   const payload = {...form};
   for (const key of Object.keys(payload) as (keyof ProviderApplication)[]) if (key !== 'is_driver' && key !== 'is_flight_seller') (payload[key] as string) = String(payload[key]).trim();

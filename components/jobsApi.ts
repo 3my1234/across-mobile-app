@@ -57,6 +57,10 @@ export function jobDeadlineISO(value: string) { const match = /^(\d{4})-(\d{2})-
     throw Error('This date is not correct. Please check it.'); return date.toISOString(); }
 export function jobMailURL(email: string, title: string) { if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) || /[\r\n]/.test(email))
     throw Error('This email address is not correct.'); return `mailto:${email}?subject=${encodeURIComponent(`Application for ${title}`)}`; }
+export function withBusinessPlace(job: Job, place: {city?: string; state?: string; country_code?: string}): Job {
+  const text = (value?: string) => typeof value === 'string' ? value.trim() : '';
+  return {...job, city: job.city || text(place.city), state: job.state || text(place.state), country_code: /^[A-Z]{2}$/i.test(text(place.country_code)) ? text(place.country_code).toUpperCase() : job.country_code};
+}
 export function newJob(id: string): Job { return { id, image_urls:[], provider_id: '', title: '', city: '', state: '', country_code: 'NG', work_type: 'full_time', work_duration: '', description: '', requirements: '', pay_min: null, pay_max: null, currency_code: 'NGN', pay_period: 'month', application_method: 'chat', application_url: '', application_email: '', application_instructions: '', deadline: null, status: 'draft', revision: 0 }; }
 export function jobLinkID(raw: string): string | null { try {
     const u = new URL(raw);

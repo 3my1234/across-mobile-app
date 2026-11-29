@@ -1,6 +1,6 @@
 const fs = require('node:fs'), vm = require('node:vm'), ts = require('typescript'), assert = require('node:assert/strict');
 let hooks = [], index = 0, effects = [], changed = false, tree, saved = 0, held, fail = false;
-const calls = [];
+const calls = []; let profileReads = 0;
 const react = {
   createElement: (type, props, ...children) => ({type, props: props || {}, children: children.flat(Infinity)}),
   useState: initial => {const i = index++; if (!(i in hooks)) hooks[i] = typeof initial === 'function' ? initial() : initial; return [hooks[i], next => {hooks[i] = typeof next === 'function' ? next(hooks[i]) : next; changed = true;}];},
@@ -17,7 +17,7 @@ const context = {exports: {}, require: name => {
   if (name === './AccountDesign') return {useAccountDesign: () => ({})};
   if (name === './providerOnboardingPolicy') return policy;
   if (name === './nativeProviderPolicy') return verificationPolicy;
-  if (name === './nativeProviderApi') return {providerRequest: async (token, path, options) => {calls.push({token, path, ...options}); if (held) await held; if (fail) throw Error('Synthetic submission not confirmed'); return {id: 'synthetic-business'};}};
+  if (name === './nativeProviderApi') return {providerRequest: async (token, path, options) => {if (path === '/profile') {profileReads++; return {email: 'owner@example.test', phone: '08030000000', city: 'Ikeja', state: 'Lagos', country_code: 'NG'};} calls.push({token, path, ...options}); if (held) await held; if (fail) throw Error('Synthetic submission not confirmed'); return {id: 'synthetic-business'};}};
   throw Error('Unexpected import ' + name);
 }};
 vm.runInNewContext(compile('components/NativeProviderOnboarding.tsx'), context);
@@ -28,6 +28,8 @@ const submit = () => nodes(tree).find(n => n.type === 'Button' && text(n) === 'R
 async function settle() {for (let i = 0; i < 6; i++) {await new Promise(resolve => setImmediate(resolve)); if (changed) render();}}
 (async () => {
   render(); submit().props.onPress(); await settle(); assert.equal(calls.length, 0, 'invalid business cannot be submitted');
+  assert.equal(profileReads, 1, 'saved sign-up details are read once');
+  {const box = label => nodes(tree).find(n => n.type === 'Input' && n.props.accessibilityLabel === label); assert.equal(box('Email address').props.value, 'owner@example.test', 'email from sign-up is filled in'); assert.equal(box('Phone number').props.value, '08030000000', 'phone from sign-up is filled in'); assert.equal(box('City').props.value, 'Ikeja');}
   for (const [label, value] of [['Business name (the name customers will see)', 'Synthetic business'], ['Email address', 'owner@example.test'], ['Phone number', '+2340000000000'], ['City', 'Lagos'], ['State', 'Lagos']]) nodes(tree).find(n => n.props.accessibilityLabel === label).props.onChangeText(value);
   nodes(tree).find(n => n.props.accessibilityRole === 'radio').props.onPress(); nodes(tree).find(n => n.type === 'Switch').props.onValueChange(true); render();
   nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Car driver')).props.onPress();render();
