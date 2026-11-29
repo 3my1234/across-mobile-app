@@ -15,7 +15,7 @@ import {NativeReferrals} from './NativeReferrals';
 import {NativeProviderNotifications} from './NativeProviderNotifications';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ProductTour, replayTour, tourTarget} from './ProductTour';
-import {ActivityIndicator, Image, Keyboard, Modal, Pressable, RefreshControl,  StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Image, Keyboard, Modal, Pressable, RefreshControl,  StyleSheet, Switch, View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -23,7 +23,7 @@ import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {TransportSafetyNotice} from './TransportSafetyNotice';
 import {useAccountDesign} from './AccountDesign';
 import {ResilientImage} from './ResilientImage';
-import {hasPaidProviderAccess, nativeProviderView, privateDocumentPreviewURL, providerRouteContext, providerSupportTicket, ProviderAccount, verificationFileError, verificationKinds, driverPhotoKinds, driverExpiryKinds, verificationExpiryError} from './nativeProviderPolicy';
+import {hasPaidProviderAccess, nativeProviderView, privateDocumentPreviewURL, providerRouteContext, providerSupportTicket, ProviderAccount, verificationFileError, verificationKinds, driverPhotoKinds, driverExpiryKinds, flightPaperKinds, flightExpiryKinds, verificationExpiryError} from './nativeProviderPolicy';
 import {acknowledgeProviderRoute, providerRequest, ProviderRequestError, putProviderPhoto} from './nativeProviderApi';
 import {NativeProviderCatalog} from './NativeProviderCatalog';
 import {NativeProviderOnboarding} from './NativeProviderOnboarding';
@@ -70,6 +70,7 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentDriver,setDocumentDriver]=useState(false);
+  const [documentFlight,setDocumentFlight]=useState(false);
   const [documentLegacy,setDocumentLegacy]=useState(false);
   const [documentRevision,refreshDocumentReview]=useState(0);
   const [kind, setKind] = useState<string>('');
@@ -110,7 +111,7 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   useEffect(() => {
     if (view !== 'verification' || !provider?.id) return;
     let current = true;setDocumentLegacy(false);
-    void providerRequest(token, '/providers/me/verification-documents').then(data => {if (current) {setDocuments(data.items || []);setDocumentDriver(data.is_driver===true);setDocumentLegacy(data.legacy_driver_screening===true);}}).catch(failure => {if (current) setError(failure instanceof Error ? failure.message : 'Your documents did not load. Please try again.');});
+    void providerRequest(token, '/providers/me/verification-documents').then(data => {if (current) {setDocuments(data.items || []);setDocumentDriver(data.is_driver===true);setDocumentFlight(data.is_flight_seller===true);setDocumentLegacy(data.legacy_driver_screening===true);}}).catch(failure => {if (current) setError(failure instanceof Error ? failure.message : 'Your documents did not load. Please try again.');});
     return () => {current = false;};
   }, [token, view, provider?.id,documentRevision]);
 
@@ -186,11 +187,12 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
         {row('Show me around', 'help-circle-outline', () => {tab('overview'); replayTour('provider');})}{row('Switch to customer', 'swap-horizontal-outline', onClose)}<Text>Shop with this same account. To come back here, open Account.</Text>
       </>}
 {provider && view === 'verification' && <View style={{gap:12}}>
- <ProviderVerificationDocuments legacy={documentLegacy} driver={!!provider.is_driver||documentDriver} documents={documents} busy={busy||loading||provider.is_active===false} onSelect={setKind} onView={id=>previewDocument(id)}/>
+ {!provider.is_driver&&!documentDriver&&<View style={[s.card,{backgroundColor:c.surface,borderColor:c.line,gap:6}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,fontWeight:'700'}}>I sell flight tickets (travel agency or airline)</Text><Switch accessibilityLabel="I sell flight tickets" disabled={busy||loading||provider.is_active===false} value={!!provider.is_flight_seller||documentFlight} onValueChange={on=>void run(async()=>{await providerRequest(token,'/providers/me/flight-seller',{method:'POST',body:JSON.stringify({on})});setDocumentFlight(on);setNotice(on?'Upload your CAC certificate and NCAA licence below. Customers see your flights once our team approves them.':'Flight selling is off. Customers no longer see your flights.');await load();refreshDocumentReview(n=>n+1);})}/></View><Text style={{fontSize:12,color:c.muted}}>Turn this on to add flight routes and prices. You will need your CAC certificate and NCAA licence.</Text></View>}
+ <ProviderVerificationDocuments legacy={documentLegacy} flight={!!provider.is_flight_seller||documentFlight} driver={!!provider.is_driver||documentDriver} documents={documents} busy={busy||loading||provider.is_active===false} onSelect={setKind} onView={id=>previewDocument(id)}/>
  {(provider.is_driver||documentDriver)&&<TransportSafetyNotice audience="driver"/>}
  {!!kind&&<View key={kind} onLayout={()=>verificationScroll.current?.scrollToEnd({animated:true})} style={[s.card,{backgroundColor:c.surface,borderColor:c.accent,gap:10}]}>
   <Text style={{fontSize:17,fontWeight:'700'}}>Upload {verificationKinds.find(([value])=>value===kind)?.[1]||'ID'}</Text>
-  {driverPhotoKinds.includes(kind) && !['driver_face','driver_vehicle','driver_plate'].includes(kind) && <><Text>{!documentLegacy&&driverExpiryKinds.includes(kind) ? 'Date the document expires (you must enter this)' : 'Date the document expires, if it has one (optional)'}</Text><Input accessibilityLabel="Document expiry date" placeholder="YYYY-MM-DD" value={expiresOn} onChangeText={setExpiresOn} editable={!busy} autoCapitalize="none" style={{borderWidth:1,borderColor:c.line,padding:12,borderRadius:10}}/></>}
+  {(flightPaperKinds.includes(kind)||driverPhotoKinds.includes(kind) && !['driver_face','driver_vehicle','driver_plate'].includes(kind)) && <><Text>{flightExpiryKinds.includes(kind)||!documentLegacy&&driverExpiryKinds.includes(kind) ? 'Date the document expires (you must enter this)' : 'Date the document expires, if it has one (optional)'}</Text><Input accessibilityLabel="Document expiry date" placeholder="YYYY-MM-DD" value={expiresOn} onChangeText={setExpiresOn} editable={!busy} autoCapitalize="none" style={{borderWidth:1,borderColor:c.line,padding:12,borderRadius:10}}/></>}
   {button('Take photo and send',()=>uploadDocument('camera'),provider.is_active===false||loading)}
   {button('Choose photo and send',()=>uploadDocument('library'),provider.is_active===false||loading)}
   {button('Choose a document or photo',()=>uploadDocument('file'),provider.is_active===false||loading)}

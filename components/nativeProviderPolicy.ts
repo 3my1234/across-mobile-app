@@ -1,6 +1,6 @@
 export type ProviderAccount = {
   id: string; business_name: string; verification_status: string; verification_notes?: string;
-  is_active: boolean; is_driver?: boolean; transport_role?: '' | 'driver' | 'rider'; contact_email?: string; contact_phone?: string;
+  is_active: boolean; is_driver?: boolean; is_flight_seller?: boolean; transport_role?: '' | 'driver' | 'rider'; contact_email?: string; contact_phone?: string;
   can_sell_products?: boolean; can_offer_services?: boolean;
   description?: string; website_url?: string; address_line?: string; city?: string; state?: string; country_code?: string;
   provider_identity?: {id?:string; name:string; avatar_url?:string; banner_url?:string; verified:boolean; paid_active?:boolean; tier?:''|'bronze'|'silver'|'gold'|'diamond'; label?:string};
@@ -14,9 +14,20 @@ export const verificationKinds = [
   ['driver_face', 'Clear face photo (shown to customers)'],
   ['vehicle_registration', 'Vehicle registration / licence'], ['vehicle_insurance', 'Vehicle insurance'],
   ['roadworthiness', 'Roadworthiness certificate'], ['driver_lasrra', 'Lagos LASRRA card'], ['driver_lasdri', 'Lagos LASDRI card'],
+  ['cac_certificate', 'CAC certificate'], ['ncaa_licence', 'NCAA licence'], ['iata_certificate', 'IATA accreditation'], ['nanta_certificate', 'NANTA membership'],
 ] as const;
 export const driverPhotoKinds = ['drivers_license', 'driver_face', 'driver_vehicle', 'driver_plate', 'vehicle_registration', 'vehicle_insurance', 'roadworthiness', 'driver_lasrra', 'driver_lasdri'];
 export const driverExpiryKinds = ['drivers_license', 'vehicle_insurance', 'roadworthiness'];
+// Flight sellers: the NCAA licence (or an airline's NCAA AOC) is renewed, so its expiry date is needed.
+export const flightExpiryKinds = ['ncaa_licence'];
+export const flightPaperKinds = ['cac_certificate', 'ncaa_licence', 'iata_certificate', 'nanta_certificate'];
+export const flightVerificationChecklist = () => [
+  {kind:'government_id',label:'Government ID of the owner or manager',group:'Identity',icon:'card-outline',required:true,help:'Must upload. A clear photo of a NIN slip, international passport, voter card or driver licence. Only our team sees this.'},
+  {kind:'cac_certificate',label:'CAC certificate',group:'Business',icon:'business-outline',required:true,help:'Must upload. Your business registration certificate from the Corporate Affairs Commission (BN or RC number). Only our team sees this.'},
+  {kind:'ncaa_licence',label:'NCAA licence',group:'Business',icon:'airplane-outline',required:true,help:'Must upload, with its expiry date. Your NCAA travel agency licence. An airline uploads its NCAA Air Operator Certificate (AOC) here. Only our team sees this.'},
+  {kind:'iata_certificate',label:'IATA accreditation',group:'Optional',icon:'ribbon-outline',required:false,help:'Optional. If you are IATA accredited, upload the certificate showing your IATA number.'},
+  {kind:'nanta_certificate',label:'NANTA membership',group:'Optional',icon:'people-outline',required:false,help:'Optional. Your National Association of Nigeria Travel Agencies membership certificate.'},
+];
 export function requiredDriverDocuments(provider: Pick<ProviderAccount, 'country_code' | 'state'>) {
   return ['drivers_license', 'driver_face', 'driver_vehicle', 'driver_plate', 'vehicle_registration'];
 }
@@ -34,7 +45,7 @@ export function latestVerificationDocument(documents:VerificationDocument[],kind
 export function verificationDocumentStatus(document:VerificationDocument|undefined,kind:string,now=Date.now(),legacy=false) {
   if(!document)return {label:'Not uploaded yet',tone:'danger' as const,submitted:false};
   const expired=!legacy&&!!document.expires_on && document.expires_on<new Date(now).toISOString().slice(0,10);
-  if(expired || (!legacy&&kind==='drivers_license'&&document.status==='approved'&&!document.expires_on))return {label:expired?'Expired - upload a new one':'Please upload again',tone:'danger' as const,submitted:false};
+  if(expired || (!legacy&&(kind==='drivers_license'||kind==='ncaa_licence')&&document.status==='approved'&&!document.expires_on))return {label:expired?'Expired - upload a new one':'Please upload again',tone:'danger' as const,submitted:false};
   if(document.status==='approved')return {label:'Approved',tone:'success' as const,submitted:true};
   if(document.status==='pending')return {label:'Being checked',tone:'pending' as const,submitted:true};
   return {label:'Please upload again',tone:'danger' as const,submitted:false};
@@ -44,7 +55,7 @@ export function identityVerificationDocument(documents:VerificationDocument[]) {
   return choices.find(document=>verificationDocumentStatus(document,document.document_type).label==='Approved') || choices.find(document=>document.status==='pending') || choices[0];
 }
 export function verificationExpiryError(kind: string, value: string, now = Date.now(),legacy=false) {
-  if (!value.trim()) return !legacy&&driverExpiryKinds.includes(kind) ? 'Enter the expiry date printed on this document.' : '';
+  if (!value.trim()) return (!legacy&&driverExpiryKinds.includes(kind))||flightExpiryKinds.includes(kind) ? 'Enter the expiry date printed on this document.' : '';
   const date = Date.parse(value.trim() + 'T00:00:00Z');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value.trim()) || !Number.isFinite(date) || new Date(date).toISOString().slice(0, 10) !== value.trim() || date < Math.floor(now / 86400000) * 86400000) return 'Enter a current expiry date as YYYY-MM-DD.';
   return '';
