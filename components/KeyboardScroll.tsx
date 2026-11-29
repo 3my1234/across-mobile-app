@@ -32,7 +32,8 @@ function useInputReveal(scroll:React.RefObject<ScrollView|FlatList<unknown>|null
     frame.measure((_x:number,_y:number,_w:number,h:number,_px:number,top:number)=>{
      editor.measure((_ix,_iy,_iw,height,_ipx,y)=>{
       if(focused.current!==editor||!editor.isFocused()||h<=0||height<=0)return;
-      const bottom=Math.min(top+h,keyboardTop.current??Infinity)-12,upper=top+12;
+      // Leave a clear gap: some phones report the keyboard a little lower than it really is.
+      const bottom=Math.min(top+h,keyboardTop.current??Infinity)-28,upper=top+12;
       const delta=height>bottom-upper?y-upper:y<upper?y-upper:y+height>bottom?y+height-bottom:0;
       if(Math.abs(delta)<3)return; // Already visible: typing must never recenter the form.
       const scrollBy=(current:number)=>{const next=Math.max(0,current+delta);offset.current=next;native.scrollTo?.({y:next,animated:false});};

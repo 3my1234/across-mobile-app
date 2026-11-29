@@ -35,6 +35,7 @@ import {NativeProviderOrders} from './NativeProviderOrders';
 import {NativeProviderSubscription} from './NativeProviderSubscription';
 import {NativeProviderOverviewSummary} from './NativeProviderOverviewSummary';
 import {KeyboardFrame} from './KeyboardFrame';
+import {ExpiryDateChooser} from './ExpiryDateChooser';
 
 type Document = {id: string; document_type: string; status: string; review_notes?: string; expires_on?: string};
 type Props = {notificationUnreadCount?:number;onNotificationReadAll?:()=>void;token: string; route?: string; onClose: () => void; onSignedOut: () => void; onOpenSupport: (ticketId?: string) => void; onOpenReferrals?: () => void; onOpenSettings?: () => void; onOpenNotification?: (notification: Record<string, unknown>) => void};
@@ -75,8 +76,12 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   const [documentRevision,refreshDocumentReview]=useState(0);
   const [kind, setKind] = useState<string>('');
   const verificationScroll=useRef<React.ElementRef<typeof ScrollView>|null>(null);
+  // Scroll the upload card into view once when it opens; tapping a date must not move the screen.
+  const revealedKind=useRef('');
   const [expiresOn, setExpiresOn] = useState('');
-  useEffect(() => {setExpiresOn('');}, [kind]);
+  // A chosen file waits here until its expiry date is tapped; nothing is sent twice.
+  const [picked, setPicked] = useState<{uri: string; mime: string; bytes: number; name: string} | null>(null);
+  useEffect(() => {setExpiresOn(''); setPicked(null); if (!kind) revealedKind.current = '';}, [kind]);
   const readFlight = useRef(false);
   const generation = useRef(0), mutation = useRef(false), mounted = useRef(true);
   const invalidate = useCallback(() => {generation.current++; readFlight.current = false;}, []);
@@ -124,11 +129,11 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   };
   const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" accessibilityState={{disabled: disabled || busy}} disabled={disabled || busy} onPress={action} style={[s.button, {backgroundColor: c.soft, borderColor: c.line, opacity: disabled ? .55 : 1}]}><Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></Pressable>;
   const card = (title: string, children: React.ReactNode) => <View style={[s.card, {backgroundColor: c.surface, borderColor: c.line}]}><Text style={s.title}>{title}</Text>{children}</View>;
+  const expiryShown = (value: string) => flightPaperKinds.includes(value)||driverPhotoKinds.includes(value) && !['driver_face','driver_vehicle','driver_plate'].includes(value);
+  // Choose the file first; if the document still needs its expiry date, keep the file
+  // and ask for the date instead of refusing the tap.
   const uploadDocument = (source: 'camera' | 'library' | 'file') => void run(async () => {
     const documentKind = kind;
-    const expiry = expiresOn.trim();
-    const expiryError = verificationExpiryError(documentKind, expiry,Date.now(),documentLegacy);
-    if (expiryError) throw new Error(expiryError);
     let file: {uri: string; mime: string; bytes: number; name: string};
     if (source === 'file') {
       const driverPhoto = driverPhotoKinds.includes(documentKind);
@@ -146,12 +151,22 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
     if (!mounted.current) return;
     const validation = verificationFileError(documentKind, file.mime, file.bytes);
     if (validation) throw new Error(validation);
+    if (verificationExpiryError(documentKind, expiresOn.trim(), Date.now(), documentLegacy)) {setPicked(file); return;}
+    await sendDocument(documentKind, file, expiresOn.trim());
+  });
+  const sendPicked = () => void run(async () => {
+    if (!picked) return;
+    const expiryError = verificationExpiryError(kind, expiresOn.trim(), Date.now(), documentLegacy);
+    if (expiryError) throw new Error(expiryError);
+    await sendDocument(kind, picked, expiresOn.trim());
+  });
+  const sendDocument = async (documentKind: string, file: {uri: string; mime: string; bytes: number; name: string}, expiry: string) => {
     const signed = await providerRequest(token, '/providers/me/uploads/presign', {method: 'POST', body: JSON.stringify({filename: file.name, mime_type: file.mime, purpose: 'verification'})});
     await putProviderPhoto(signed.upload_url, file.uri, file.mime);
     // Never replay this mutation automatically after an ambiguous timeout.
     await providerRequest(token, '/providers/me/verification-documents', {method: 'POST', body: JSON.stringify({document_type: documentKind, document_url: signed.view_url, ...(expiry ? {expires_on: expiry} : {})})});
-    if (mounted.current) {setNotice('Document sent. Our team will check it.'); setKind(''); await load(); const data = await providerRequest(token, '/providers/me/verification-documents'); if (mounted.current) setDocuments(data.items || []);}
-  });
+    if (mounted.current) {setNotice('Document sent. Our team will check it.'); setPicked(null); setKind(''); await load(); const data = await providerRequest(token, '/providers/me/verification-documents'); if (mounted.current) setDocuments(data.items || []);}
+  };
   const previewDocument = (id: string) => void run(async () => {
     // Fetch a new short-lived signed link. Never persist links in the app cache.
     const data = await providerRequest(token, '/providers/me/verification-documents');
@@ -190,12 +205,19 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
  {!provider.is_driver&&!documentDriver&&<View style={[s.card,{backgroundColor:c.surface,borderColor:c.line,gap:6}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,fontWeight:'700'}}>I sell flight tickets (travel agency or airline)</Text><Switch accessibilityLabel="I sell flight tickets" disabled={busy||loading||provider.is_active===false} value={!!provider.is_flight_seller||documentFlight} onValueChange={on=>void run(async()=>{await providerRequest(token,'/providers/me/flight-seller',{method:'POST',body:JSON.stringify({on})});setDocumentFlight(on);setNotice(on?'Upload your CAC certificate and NCAA licence below. Customers see your flights once our team approves them.':'Flight selling is off. Customers no longer see your flights.');await load();refreshDocumentReview(n=>n+1);})}/></View><Text style={{fontSize:12,color:c.muted}}>Turn this on to add flight routes and prices. You will need your CAC certificate and NCAA licence.</Text></View>}
  <ProviderVerificationDocuments legacy={documentLegacy} flight={!!provider.is_flight_seller||documentFlight} driver={!!provider.is_driver||documentDriver} documents={documents} busy={busy||loading||provider.is_active===false} onSelect={setKind} onView={id=>previewDocument(id)}/>
  {(provider.is_driver||documentDriver)&&<TransportSafetyNotice audience="driver"/>}
- {!!kind&&<View key={kind} onLayout={()=>verificationScroll.current?.scrollToEnd({animated:true})} style={[s.card,{backgroundColor:c.surface,borderColor:c.accent,gap:10}]}>
+ {!!kind&&<View key={kind} onLayout={()=>{if(revealedKind.current===kind)return;revealedKind.current=kind;verificationScroll.current?.scrollToEnd({animated:true});}} style={[s.card,{backgroundColor:c.surface,borderColor:c.accent,gap:10}]}>
   <Text style={{fontSize:17,fontWeight:'700'}}>Upload {verificationKinds.find(([value])=>value===kind)?.[1]||'ID'}</Text>
-  {(flightPaperKinds.includes(kind)||driverPhotoKinds.includes(kind) && !['driver_face','driver_vehicle','driver_plate'].includes(kind)) && <><Text>{flightExpiryKinds.includes(kind)||!documentLegacy&&driverExpiryKinds.includes(kind) ? 'Date the document expires (you must enter this)' : 'Date the document expires, if it has one (optional)'}</Text><Input accessibilityLabel="Document expiry date" placeholder="YYYY-MM-DD" value={expiresOn} onChangeText={setExpiresOn} editable={!busy} autoCapitalize="none" style={{borderWidth:1,borderColor:c.line,padding:12,borderRadius:10}}/></>}
-  {button('Take photo and send',()=>uploadDocument('camera'),provider.is_active===false||loading)}
-  {button('Choose photo and send',()=>uploadDocument('library'),provider.is_active===false||loading)}
-  {button('Choose a document or photo',()=>uploadDocument('file'),provider.is_active===false||loading)}
+  {expiryShown(kind) && <ExpiryDateChooser key={kind} value={expiresOn} onChange={setExpiresOn} disabled={busy} required={flightExpiryKinds.includes(kind)||!documentLegacy&&driverExpiryKinds.includes(kind)}/>}
+  {picked ? <>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8,padding:10,borderRadius:10,backgroundColor:c.soft}}><Ionicons name="checkmark-circle" size={22} color={c.accent}/><Text numberOfLines={1} style={{flex:1}}>File ready: {picked.name}</Text><Pressable accessibilityRole="button" disabled={busy} onPress={()=>setPicked(null)} style={{padding:6,minHeight:44,justifyContent:'center'}}><Text style={{color:c.accent,fontWeight:'700'}}>Change</Text></Pressable></View>
+   {verificationExpiryError(kind,expiresOn.trim(),Date.now(),documentLegacy) ? <Text style={{color:c.danger}}>Now tap the expiry date above, then send.</Text> : null}
+   <Pressable accessibilityRole="button" accessibilityLabel="Send document" disabled={busy||provider.is_active===false} onPress={sendPicked} style={{backgroundColor:c.accent,borderRadius:12,padding:15,alignItems:'center',opacity:busy||verificationExpiryError(kind,expiresOn.trim(),Date.now(),documentLegacy)?.6:1}}><Text style={{color:c.dark?'#08261D':'#FFFFFF',fontWeight:'700'}}>{busy?'Sending…':'Send document'}</Text></Pressable>
+  </> : <>
+   {button('Take a photo',()=>uploadDocument('camera'),provider.is_active===false||loading)}
+   {button('Choose from Gallery / Photos',()=>uploadDocument('library'),provider.is_active===false||loading)}
+   {button('Choose a file (PDF or photo)',()=>uploadDocument('file'),provider.is_active===false||loading)}
+  </>}
+  {!!error && <Text accessibilityRole="alert" style={{color:c.danger}}>{error}</Text>}
   <Text style={{fontSize:12,color:c.muted}}>Drivers and riders must send photos. Other people can send a photo or a PDF. The file must be 10 MB or less. If you do not see your file, go back and choose the other one (Gallery or Files).</Text>
   {button('Cancel',()=>setKind(''))}
  </View>}

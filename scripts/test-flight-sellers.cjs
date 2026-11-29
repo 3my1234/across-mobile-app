@@ -33,6 +33,23 @@ assert.match(screen,/is_driver: value, is_flight_seller: value \? false : old\.i
 const ws=fs.readFileSync('components/ProviderWorkspace.tsx','utf8');
 assert.match(ws,/'\/providers\/me\/flight-seller',\{method:'POST'/,'registered businesses can turn flights on later');
 assert.match(ws,/flight=\{!!provider\.is_flight_seller\|\|documentFlight\}/);
-assert.match(ws,/flightPaperKinds\.includes\(kind\)\|\|driverPhotoKinds/,'the NCAA expiry box is shown');
+assert.match(ws,/flightPaperKinds\.includes\(value\)\|\|driverPhotoKinds/,'the NCAA expiry box is shown');
+// Uploading is simple: the date is tapped (no keyboard, no format), the file can be chosen first,
+// and any problem is shown inside the upload card, not off screen.
+assert.match(ws,/<ExpiryDateChooser key=\{kind\}/);
+assert.doesNotMatch(ws,/placeholder="YYYY-MM-DD"/,'no typed dates');
+assert.match(ws,/if \(verificationExpiryError\(documentKind, expiresOn\.trim\(\), Date\.now\(\), documentLegacy\)\) \{setPicked\(file\); return;\}/,'a file chosen before the date is kept');
+assert.match(ws,/accessibilityLabel="Send document"/);
+assert.match(ws,/if\(revealedKind\.current===kind\)return;/,'the card scrolls once, so date taps land where the finger is');
+assert.match(ws,/\{!!error && <Text accessibilityRole="alert" style=\{\{color:c\.danger\}\}>\{error\}<\/Text>\}/,'errors appear in the card');
+const chooserScope={exports:{},Date,String,Number,Array,require:()=>({})};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/ExpiryDateChooser.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,chooserScope);
+const chooser=chooserScope.exports;
+assert.equal(chooser.expiryDateValue(2027,5,9),'2027-05-09');
+assert.equal(chooser.expiryDateValue(2027,2,30),'','no 30 February');
+assert.equal(chooser.expiryDateValue(2028,2,29),'2028-02-29');
+assert.equal(chooser.expiryDateValue(2027,null,9),'','all three parts are needed');
+assert.equal(chooser.expiryDaysIn(2027,4),30);
+assert.equal(policy.verificationExpiryError('ncaa_licence',chooser.expiryDateValue(new Date().getFullYear()+1,1,1)),'','a tapped future date is accepted');
 assert.match(fs.readFileSync('components/ProviderVerificationDocuments.tsx','utf8'),/\['Identity','Business','Optional'\]/);
 console.log('Flight sellers passed: switch at registration or later, ID + CAC + current NCAA licence required, IATA and NANTA optional.');
