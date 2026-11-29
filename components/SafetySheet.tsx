@@ -6,9 +6,9 @@ import {safetyLevelText,safetyReasons,safetyRequest,safetyResultFrom,type Safety
 
 // Asked once per app session: what is sent, to whom, and only when they tap Check.
 let consented=false;
-type Props={token:string;source:SafetySource;conversationId:string;message?:{id:string;body:string}|null;onClose:()=>void;onCopy?:()=>void;onShare?:()=>void};
+type Props={token:string;source:SafetySource;conversationId:string;message?:{id:string;body:string}|null;onClose:()=>void;onCopy?:()=>void;onShare?:()=>void;onReply?:()=>void};
 type Step='menu'|'consent'|'checking'|'result'|'reasons'|'sending'|'sent';
-export function SafetySheet({token,source,conversationId,message,onClose,onCopy,onShare}:Props){
+export function SafetySheet({token,source,conversationId,message,onClose,onCopy,onShare,onReply}:Props){
  const theme=useTheme(),dark=theme.dark;
  const c={surface:dark?'#101614':'#FFFFFF',text:dark?'#F0F8F4':'#14231E',muted:dark?'#C0CEC7':'#5B6B63',line:dark?'#2A3630':'#DCECE4',soft:dark?'#13251C':'#E3F8EF',accent:dark?'#69E4BB':'#087B58',danger:dark?'#FF999E':'#B42332',warn:dark?'#FFD18A':'#795000'};
  const [step,setStep]=useState<Step>('menu'),[error,setError]=useState(''),[result,setResult]=useState<SafetyResult|null>(null),[done,setDone]=useState('');
@@ -36,6 +36,7 @@ export function SafetySheet({token,source,conversationId,message,onClose,onCopy,
      {!!message&&<Text numberOfLines={3} style={{color:c.muted}}>{message.body}</Text>}
      {message?option('Check it for scam signs','shield-checkmark-outline',()=>void check()):<Text style={{color:c.muted}}>To check a message for scam signs, press and hold it.</Text>}
      {option('Report this person','flag-outline',()=>setStep('reasons'),c.danger)}
+     {!!onReply&&option('Reply','arrow-undo-outline',()=>{onClose();onReply();},c.text)}
      {!!onCopy&&option('Copy message','copy-outline',()=>{onClose();onCopy();},c.text)}
      {!!onShare&&option('Share message','share-outline',()=>{onClose();onShare();},c.text)}
      {!!error&&<Text accessibilityRole="alert" style={{color:c.danger}}>{error}</Text>}

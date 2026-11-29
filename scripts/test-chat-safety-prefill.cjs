@@ -27,6 +27,9 @@ const load=(f,extra={})=>{const ctx={exports:{},URL,Date,Math,Number,String,Erro
  assert.match(chat,/accessibilityLabel="Safety: check a message or report this person"/,'shield button in the chat header');
  assert.match(chat,/<SafetySheet token=\{props\.token\} source=\{safetyChannel\}/);
  assert.match(chat,/<ChatMessageText style=\{s\.message\} text=\{item\.body\} onMessageMenu=\{canSafety&&/,'holding the text opens the safety menu, not the old 3-button box');
+ assert.match(chat,/onMenu=\{canHallSafety\?message=>setSafety\(/,'Town Hall messages open the same safety menu');
+ assert.match(fs.readFileSync('components/TownHallMessage.tsx','utf8'),/onMessageMenu=\{onMenu&&!message\.is_mine\?/,'only messages from others');
+ assert.match(sheet,/option\('Reply'/,'Reply stays available in Town Hall');
  assert.match(sheet,/option\('Copy message'/,'copy and share stay available in the new menu');
  assert.match(chat,/canSafety=!!safetyChannel&&!!safetyConversation&&!props\.roomStyle/);
  assert.match(sheet,/We send only this message, the few messages before it and its photos to our AI partner \(Anthropic\)/,'people are told what is sent before the first check');
