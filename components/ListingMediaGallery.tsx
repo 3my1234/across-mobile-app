@@ -3,7 +3,7 @@ import {Pressable,ScrollView,View} from 'react-native';
 import {ThemedText as Text} from './ThemeProvider';
 import {ResilientImage} from './ResilientImage';
 import {CachedListingVideo} from './CachedListingVideo';
-export function ListingMediaGallery({images,videos,width,height=width,onImage,active=true,imageFit='contain'}:{images:string[];videos?:string[];width:number;height?:number;onImage?:(index:number)=>void;active?:boolean;imageFit?:'contain'|'cover'}) {
+export function ListingMediaGallery({images,videos,width,height=width,onImage,active=true,imageFit='cover'}:{images:string[];videos?:string[];width:number;height?:number;onImage?:(index:number)=>void;active?:boolean;imageFit?:'contain'|'cover'}) {
  const [index,setIndex]=useState(0),[settled,setSettled]=useState(true);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
  const photos=images.filter(Boolean),clips=(videos||[]).filter(url=>/^https:\/\//i.test(url)).slice(0,5),total=photos.length+clips.length;

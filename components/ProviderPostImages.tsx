@@ -25,7 +25,7 @@ export function ProviderPostImages({urls, title}: {urls?: string[]; title: strin
       <View style={{flex: 1, backgroundColor: c.background, paddingTop: insets.top, paddingBottom: insets.bottom}}>
         <Pressable accessibilityRole="button" onPress={() => setSelected(null)} style={{padding: 16, minHeight: 48}}><Text>Close image</Text></Pressable>
         <Text style={{paddingHorizontal: 16}}>{title}</Text>
-        {failure(selected)}<ResilientImage key={`${selected}:${retry[selected] || 0}`} uri={selected} fallbackUri="" onError={() => setFailed(old => ({...old, [selected]: true}))} onLoad={() => setFailed(old => ({...old, [selected]: false}))} accessibilityLabel={`${title}, full image`} resizeMode="contain" style={{flex: 1, width: '100%'}}/>
+        {failure(selected)}<ResilientImage key={`${selected}:${retry[selected] || 0}`} uri={selected} fallbackUri="" onError={() => setFailed(old => ({...old, [selected]: true}))} onLoad={() => setFailed(old => ({...old, [selected]: false}))} accessibilityLabel={`${title}, full image`} resizeMode="cover" style={{flex: 1, width: '100%'}}/>
       </View>
     </Modal>}
   </View>;

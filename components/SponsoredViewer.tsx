@@ -39,10 +39,10 @@ export function videoPoster(uri:string) {
 function AdBackdrop({card,waitingForTap,failed}:{card:DiscoveryCard;waitingForTap:boolean;failed:boolean}) {
  const video=sponsoredVideo(card),poster=videoPoster(video);
  if(video&&!failed){
-  if(poster)return <Image source={{uri:poster}} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]} contentFit="contain" cachePolicy="memory-disk" transition={0}/>;
+  if(poster)return <Image source={{uri:poster}} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]} contentFit="cover" cachePolicy="memory-disk" transition={0}/>;
   if(!waitingForTap)return null;
  }
- return <ResilientImage uri={card.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>;
+ return <ResilientImage uri={card.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="cover"/>;
 }
 // Review stars stay in a row under the title, as on every other card.
 function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
@@ -104,7 +104,7 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  // textureView keeps the video inside its own page while pages slide past each other.
  // A waiting ad only downloads; without a VideoView it uses no video decoder or surface.
  if(preload)return null;
- return <View style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
+ return <View style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
 export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.

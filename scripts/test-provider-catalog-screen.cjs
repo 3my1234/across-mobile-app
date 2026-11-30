@@ -67,7 +67,7 @@ async function settle() {for (let i = 0; i < 6; i++) {await new Promise(resolve 
   const last = nodes(tree).find(n => n.props.accessibilityLabel === 'View Existing business post image 8 of 8');
   last.props.onPress(); tree = draw(photos);
   const modal = nodes(tree).find(n => n.type === 'Modal'); assert.ok(modal);
-  const full = nodes(modal).find(n => n.type === 'Photo'); assert.equal(full.props.uri, photos[7]); assert.equal(full.props.resizeMode, 'contain');
+  const full = nodes(modal).find(n => n.type === 'Photo'); assert.equal(full.props.uri, photos[7]); assert.equal(full.props.resizeMode, 'cover', 'photos fill the screen like TikTok');
   assert.ok(nodes(tree).filter(n => n.type === 'Photo').every(n => n.props.fallbackUri === ''), 'never replace an actual product image with unrelated stock imagery');
   full.props.onError(); tree=draw(photos);assert.match(text(tree),/The photo did not load/);
   nodes(tree).find(n=>n.props.accessibilityLabel==='Retry Existing business post image').props.onPress();tree=draw(photos);assert.ok(!text(tree).includes('Image unavailable'),'explicit image retry clears failure and remounts image');

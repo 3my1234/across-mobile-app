@@ -567,7 +567,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             contentOffset={{ x: galleryIndex * windowWidth, y: 0 }}
             onMomentumScrollEnd={event => setGalleryIndex(Math.round(event.nativeEvent.contentOffset.x / windowWidth))}
           >
-            {(galleryPhotos || images).map((uri, index) => <ResilientImage key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} resizeMode="contain" />)}
+            {(galleryPhotos || images).map((uri, index) => <ResilientImage key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} resizeMode="cover" />)}
           </ScrollView>
           <Pressable style={styles.galleryAddButton} onPress={() => { setGalleryOpen(false); if(!allowsCheckout){contactSeller();return;} if (cartQuantity === 0 && !outOfStock) onAdd(product); }} disabled={allowsCheckout ? outOfStock : contactDisabled}>
             <Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Sold out" : cartQuantity > 0 ? "Already in cart" : "Add to cart"}</Text>
@@ -581,7 +581,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
 function ProductPhoto({uri}:{uri:string}) {
   const theme = useTheme();
   const [ratio,setRatio]=useState(1);
-  return <ResilientImage uri={uri} resizeMode="contain" style={{width:"100%",aspectRatio:ratio,backgroundColor: theme.color("#F7F7F7", "backgroundColor")}} onLoad={event=>{const {width,height}=event.nativeEvent.source;if(width>0 && height>0)setRatio(width/height);}}/>;
+  return <ResilientImage uri={uri} resizeMode="cover" style={{width:"100%",aspectRatio:ratio,backgroundColor: theme.color("#F7F7F7", "backgroundColor")}} onLoad={event=>{const {width,height}=event.nativeEvent.source;if(width>0 && height>0)setRatio(width/height);}}/>;
 }
 
 const baseStyles = StyleSheet.create({
