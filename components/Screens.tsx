@@ -1,5 +1,6 @@
 import {CrossedPrice} from './CrossedPrice';
 import {chooseLibraryMedia} from './mediaLibraryPicker';
+import {ReviewHelpfulButton, loadMyHelpful} from './ReviewHelpful';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {useBusinessContact} from './useBusinessContact';
 import {DiscoverySections} from './DiscoverySections';
@@ -252,6 +253,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
   const {width: windowWidth, height: windowHeight} = useWindowDimensions();
   const [product, setProduct] = useState(initialProduct);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [helpfulMarked, setHelpfulMarked] = useState<Set<string>>(new Set());
   const [reviewCursor, setReviewCursor] = useState("");
   const [reviewHasMore, setReviewHasMore] = useState(false);
   const [reviewLoadingMore, setReviewLoadingMore] = useState(false);
@@ -352,6 +354,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
         const d = await rr.json();
         if (request !== reviewRequest.current) return;
         setReviews(d.reviews ?? []);
+        void loadMyHelpful(token, "product", (d.reviews ?? []).map((r: Review) => r.id)).then(found => setHelpfulMarked(found));
         setSummary(d.summary ?? { count: 0, average_rating: 0 });
         setReviewCursor(d.page?.next_cursor ?? "");
         setReviewHasMore(Boolean(d.page?.has_more));
@@ -391,6 +394,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       const data = await response.json();
       if (request !== reviewRequest.current) return;
       const incoming: Review[] = data.reviews ?? [];
+      void loadMyHelpful(token, "product", incoming.map(r => r.id)).then(found => { if (found.size) setHelpfulMarked(old => new Set([...old, ...found])); });
       setReviews(current => {
         const known = new Set(current.map(review => review.id));
         return [...current, ...incoming.filter(review => !known.has(review.id))];
@@ -515,6 +519,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
                 <View style={styles.reviewRatingLine}><ReviewStars rating={r.rating} size={15}/><Text style={styles.verifiedText}>Bought it here</Text></View>
                 {!!r.review_text && <Text style={styles.reviewText}>{r.review_text}</Text>}
                 {!!r.media_urls?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.reviewMediaRow}>{r.media_urls.map((uri,index)=><Pressable key={`${r.id}-${index}`} accessibilityLabel={`View review photo ${index+1}`} onPress={()=>{setGalleryPhotos(r.media_urls);setGalleryIndex(index);setGalleryOpen(true);}}><ResilientImage uri={uri} style={styles.reviewMedia} resizeMode="cover"/></Pressable>)}</ScrollView>}
+                <ReviewHelpfulButton token={token} kind="product" reviewId={r.id} own={r.is_mine} count={r.helpful_count || 0} marked={helpfulMarked.has(r.id)} onChange={(on, count) => { setHelpfulMarked(old => { const next = new Set(old); if (on) next.add(r.id); else next.delete(r.id); return next; }); setReviews(old => old.map(row => row.id === r.id ? { ...row, helpful_count: count } : row)); }} />
                 <Pressable accessibilityLabel="Share this review" style={styles.reviewShare} onPress={()=>void Share.share({message:`${r.author} rated ${product.title} ${r.rating}/5 on ATL Xpres. ${r.review_text}\nhttps://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={15} color={theme.color("#595959")}/><Text style={styles.reviewShareText}>Share</Text></Pressable>
               </View>)}
               {!loading && !reviewError && reviews.length===0 && <Text style={styles.reviewText}>No reviews yet. After the seller replies to you in chat, you can review it here.</Text>}

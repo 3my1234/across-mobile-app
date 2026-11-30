@@ -29,7 +29,7 @@ function mount(file,name,props,mods,extra={}){
  f.find('Stars').props.onChange(4);f.draw();f.find('Input').props.onChangeText('  Great  ');f.draw();
  answers=[Error('Network request failed'),{response:{ok:false},body:{message:'You can rate this provider after they reply to you in chat'}},{response:{ok:true},body:{xp_awarded:1}}];
  for(const want of [/No connection/,/after they reply/,/earned 1 XP/]){f.all('Button').at(-1).props.onPress();await f.wait();assert.match(f.text(),want);}
- const body=JSON.parse(sent.at(-1).o.body);assert.deepEqual(body,{rating:4,review_text:'Great'});assert.equal(sent.at(-1).o.method,'PUT');assert.equal(saved,1);assert.match(f.text(),/Your review/);
+ const body=JSON.parse(sent.at(-1).o.body);assert.deepEqual(body,{rating:4,review_text:'Great',media_urls:[]});assert.equal(sent.at(-1).o.method,'PUT');assert.equal(saved,1);assert.match(f.text(),/Your review/);
  answers=[{response:{ok:true},body:{can_review:true,review:{rating:3,review_text:'Okay'}}}];f=form();await f.wait();assert.equal(f.find('Stars').props.rating,3);assert.equal(f.find('Input').props.value,'Okay');assert.match(f.text(),/Save changes/);
  const market=fs.readFileSync('components/MarketplaceScreen.tsx','utf8');assert.match(market,/<ServiceReviewForm token=\{token\} listingID=\{selected\.id\} onSaved=/);assert.match(market,/<ServiceReviews key=\{`\$\{selected\.id\}:\$\{reviewVersion\}`\}/,'the list refreshes after a review');
  assert.doesNotMatch(fs.readFileSync('components/ServiceReviews.tsx','utf8')+fs.readFileSync('components/Screens.tsx','utf8'),/after delivery|open My requests/,'old instructions are gone');

@@ -709,7 +709,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             <Text style={styles.sectionTitle}>About this service</Text>
             <Text style={styles.body}>{selected.description}</Text>
           </View>
-          <ServiceReviews key={`${selected.id}:${reviewVersion}`} listingId={selected.id} />
+          <ServiceReviews key={`${selected.id}:${reviewVersion}`} listingId={selected.id} token={token} />
           <ServiceReviewForm token={token} listingID={selected.id} onSaved={() => setReviewVersion(value => value + 1)}/>
           {requiresSafetyAcknowledgement && (
             <View style={styles.warning}>

@@ -99,6 +99,7 @@ export type Review = {
   created_at: string;
   author: string;
   is_mine: boolean;
+  helpful_count?: number;
 };
 
 export type ReviewSummary = { count: number; average_rating: number };
