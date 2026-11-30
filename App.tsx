@@ -813,7 +813,7 @@ function AcrossApp() {
     }else if(destination.tab==="support"){
       supportMessageRequest.current++;
       const ticketId=destination.ticketId;
-      const ticket=ticketId ? supportTickets.find(item=>item.id===ticketId) || {id:ticketId,subject:"Atlantic Express Support",message:"",status:"open",created_at:new Date().toISOString(),updated_at:new Date().toISOString()} : null;
+      const ticket=ticketId ? supportTickets.find(item=>item.id===ticketId) || {id:ticketId,subject:"ATL Xpres Support",message:"",status:"open",created_at:new Date().toISOString(),updated_at:new Date().toISOString()} : null;
       const cached=ticketId?supportChatHistory.get(actor,ticketId):null;
       setTicketMessages(cached?.messages || []);setSupportCursor(cached?.cursor || "");setSupportError("");setSelectedTicket(ticket);
     }else if(destination.tab==="account" && destination.rewards){
@@ -1961,7 +1961,7 @@ function AcrossApp() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Image source={LOGO} style={{ width: 32, height: 32 }} resizeMode="contain" />
               <View>
-                <Text style={{ color: theme.color("#191919", "color"), fontSize: 17, fontWeight: "900" }}>Atlantic Express</Text>
+                <Text style={{ color: theme.color("#191919", "color"), fontSize: 17, fontWeight: "900" }}>ATL Xpres</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 }}>
                   <Ionicons name="location-outline" size={12} color={theme.color("#8C8C8C")} />
                   <Text style={{ color: theme.color("#8C8C8C", "color"), fontSize: 11, fontWeight: "700" }}>Deliver to {catalogCountry}</Text>
@@ -2036,7 +2036,7 @@ function AcrossApp() {
                 : <View style={[s.accountAvatar,{backgroundColor:accountColors.dark?"#174B39":"#14533D",borderWidth:2,borderColor:accountColors.accent}]}><Text style={{fontSize:25,fontWeight:"700",color:"#FFF"}}>{(profileName||"A").slice(0,1).toUpperCase()}</Text></View>}
               </Pressable>
               <View style={{ flex: 1 }}>
-                <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Text preserveTypography style={[s.accountName,{flexShrink:1}]}>{profileName || "Atlantic Express buyer"}</Text>{accountProvider?.token===token && accountProvider.provider.provider_identity && <ProviderBadge identity={accountProvider.provider.provider_identity} size={22}/>}</View>
+                <View style={{flexDirection:"row",alignItems:"center",gap:7}}><Text preserveTypography style={[s.accountName,{flexShrink:1}]}>{profileName || "ATL Xpres buyer"}</Text>{accountProvider?.token===token && accountProvider.provider.provider_identity && <ProviderBadge identity={accountProvider.provider.provider_identity} size={22}/>}</View>
                 <Text style={s.accountMeta}>{profileRegion || "Nigeria"} · {profilePhone || "Add phone"}</Text>
               </View>
               <Pressable accessibilityLabel="Open settings" onPress={()=>setShowSettings(true)} style={{padding:10}}><Ionicons name="settings-outline" size={24} color={theme.color("#12805F")}/></Pressable>

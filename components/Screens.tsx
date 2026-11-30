@@ -104,7 +104,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
   const [authKeyboardVisible, setAuthKeyboardVisible] = useState(false);
   const authScrollRef = useRef<ScrollView | null>(null);
   const isWelcome = mode === "welcome";
-  const title = mode === "signin" ? "Welcome back" : workspaceIntent === "provider" ? "Register as a provider" : "Create your Atlantic Express account";
+  const title = mode === "signin" ? "Welcome back" : workspaceIntent === "provider" ? "Register as a provider" : "Create your ATL Xpres account";
 
   useEffect(() => {
     const show = Keyboard.addListener("keyboardDidShow", () => setAuthKeyboardVisible(true));
@@ -181,7 +181,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                   <Ionicons name="mail-outline" size={18} color={theme.color("#202725")} />
                   <Text style={s.authEmailButtonText}>Sign in with email</Text>
                 </Pressable>
-                <Text style={s.authTerms}>By continuing, you agree to Atlantic Express&apos; terms and privacy policy.</Text>
+                <Text style={s.authTerms}>By continuing, you agree to ATL XpresATL Xpres&apos;apos; terms and privacy policy.</Text>
                 </View>
               </>
             ) : (
@@ -470,7 +470,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
           <View style={styles.sectionTabs}>
             {(["overview", "reviews", "recommended"] as const).map(section=><Pressable key={section} accessibilityRole="tab" accessibilityState={{selected:activeSection===section}} style={styles.sectionTab} onPress={()=>scrollToSection(section)}><Text maxFontSizeMultiplier={1.2} style={[styles.sectionTabText,activeSection===section && styles.sectionTabActive]}>{section === "overview" ? "Overview" : section === "reviews" ? "Reviews" : "Similar items"}</Text>{activeSection===section && <View style={styles.sectionUnderline}/>}</Pressable>)}
           </View>
-          <Pressable style={styles.detailBackButton} accessibilityLabel="Share product" onPress={()=>void Share.share({message:`${product.title} — ${money(product.price,product.currency)}. Find it in Atlantic Express: https://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={21} color={theme.color("#191919")} /></Pressable>
+          <Pressable style={styles.detailBackButton} accessibilityLabel="Share product" onPress={()=>void Share.share({message:`${product.title} — ${money(product.price,product.currency)}. Find it in ATL Xpres: https://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={21} color={theme.color("#191919")} /></Pressable>
         </View>
         <ScrollView ref={detailScrollRef} scrollEventThrottle={100} onScrollBeginDrag={()=>{sectionJump.current=false;}} onScroll={event=>{if(sectionJump.current)return;const y=event.nativeEvent.contentOffset.y+48-sectionOffsets.current.overview;const section=y>=sectionOffsets.current.recommended && sectionOffsets.current.recommended>0 ? "recommended" : y>=sectionOffsets.current.reviews && sectionOffsets.current.reviews>0 ? "reviews" : "overview";setActiveSection(section);}} contentContainerStyle={[styles.detailScroll, { paddingBottom: keyboardVisible ? 180 : actionBarHeight + 24 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void loadDetail(true); }} tintColor="#FF4747" />}>
           <ListingMediaGallery images={images} videos={product.video_urls} active={!sellerChat&&!galleryOpen} width={windowWidth} onImage={index=>{setGalleryIndex(index);setGalleryPhotos(null);setGalleryOpen(true);}}/>
@@ -500,7 +500,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
               {allowsCheckout && <Text style={styles.detailDescription}>Pay by card or bank transfer through Flutterwave. We confirm your payment first. The seller usually gets the money in one working day (five for payments from abroad), sometimes longer. This is different from how long delivery takes.</Text>}
               {!!contactAccess.error&&<Pressable onPress={contactAccess.retry}><Text accessibilityRole="alert" style={{color:'#C62828'}}>{contactAccess.error}</Text></Pressable>}
               {contactAccess.own&&<Text style={styles.detailDescription}>This is your own item, so you cannot message yourself.</Text>}
-              {allowsContact && <><Text style={styles.detailDescription}>Message the seller to agree on payment and delivery. You pay the seller, not Atlantic Express.</Text><Pressable accessibilityRole="button" disabled={contactDisabled} style={[styles.photoExpand,contactDisabled&&styles.disabled]} onPress={contactSeller}><Text style={styles.secondaryButtonText}>{contactLabel}</Text></Pressable></>}
+              {allowsContact && <><Text style={styles.detailDescription}>Message the seller to agree on payment and delivery. You pay the seller, not ATL Xpres.</Text><Pressable accessibilityRole="button" disabled={contactDisabled} style={[styles.photoExpand,contactDisabled&&styles.disabled]} onPress={contactSeller}><Text style={styles.secondaryButtonText}>{contactLabel}</Text></Pressable></>}
             </View>
             <View style={styles.detailDescriptionBlock} onLayout={event => { sectionOffsets.current.reviews = event.nativeEvent.layout.y; }}>
               <Text style={styles.detailSectionTitle}>Reviews</Text>
@@ -515,7 +515,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
                 <View style={styles.reviewRatingLine}><ReviewStars rating={r.rating} size={15}/><Text style={styles.verifiedText}>Bought it here</Text></View>
                 {!!r.review_text && <Text style={styles.reviewText}>{r.review_text}</Text>}
                 {!!r.media_urls?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.reviewMediaRow}>{r.media_urls.map((uri,index)=><Pressable key={`${r.id}-${index}`} accessibilityLabel={`View review photo ${index+1}`} onPress={()=>{setGalleryPhotos(r.media_urls);setGalleryIndex(index);setGalleryOpen(true);}}><ResilientImage uri={uri} style={styles.reviewMedia} resizeMode="cover"/></Pressable>)}</ScrollView>}
-                <Pressable accessibilityLabel="Share this review" style={styles.reviewShare} onPress={()=>void Share.share({message:`${r.author} rated ${product.title} ${r.rating}/5 on Atlantic Express. ${r.review_text}\nhttps://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={15} color={theme.color("#595959")}/><Text style={styles.reviewShareText}>Share</Text></Pressable>
+                <Pressable accessibilityLabel="Share this review" style={styles.reviewShare} onPress={()=>void Share.share({message:`${r.author} rated ${product.title} ${r.rating}/5 on ATL Xpres. ${r.review_text}\nhttps://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={15} color={theme.color("#595959")}/><Text style={styles.reviewShareText}>Share</Text></Pressable>
               </View>)}
               {!loading && !reviewError && reviews.length===0 && <Text style={styles.reviewText}>No reviews yet. After the seller replies to you in chat, you can review it here.</Text>}
               {!loading && !!reviewError && <Text style={styles.reviewError}>{reviewError}</Text>}

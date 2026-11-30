@@ -55,14 +55,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Atlantic Express to choose photos for messages, reviews, business listings and verification.",
-          "cameraPermission": "Allow Atlantic Express to take clear verification and business photos when you choose to use the camera."
+          "photosPermission": "Allow ATL Xpres to choose photos for messages, reviews, business listings and verification.",
+          "cameraPermission": "Allow ATL Xpres to take clear verification and business photos when you choose to use the camera."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Atlantic Express to use your location while you find nearby services, share a location pin, or choose to be available as a driver.",
+          "locationWhenInUsePermission": "Allow ATL Xpres to use your location while you find nearby services, share a location pin, or choose to be available as a driver.",
           "isAndroidForegroundServiceEnabled": true
         }
       ],
