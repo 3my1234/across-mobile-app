@@ -9,7 +9,7 @@ import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
 import {ResilientImage} from './ResilientImage';
 import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage} from './discoveryClient';
-import {advertStatLabels,watchedEnough} from './advertStats';
+import {advertStatLabels,compactCount,watchedEnough} from './advertStats';
 import {ProductSellerChat} from './ProductSellerChat';
 import {isFlightService} from './flightCards';
 import {useBusinessContact} from './useBusinessContact';
@@ -44,14 +44,19 @@ function AdBackdrop({card,waitingForTap,failed}:{card:DiscoveryCard;waitingForTa
  }
  return <ResilientImage uri={card.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>;
 }
-// Small numbers under the title: views, people who asked, and stars.
-function AdvertNumbers({stats}:{stats?:DiscoveryCard['stats']}) {
+// TikTok-style counts down the right edge: an icon in a circle, the number under it.
+function AdvertRail({stats}:{stats?:DiscoveryCard['stats']}) {
  const labels=advertStatLabels(stats);
- if(!labels.views&&!labels.asked&&!labels.rating)return null;
- const item=(icon:React.ComponentProps<typeof Ionicons>['name'],text:string,color='#FFF')=><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Ionicons name={icon} size={13} color={color}/><Text style={{color:'#FFF',fontSize:12,fontWeight:'600'}}>{text}</Text></View>;
- return <View accessibilityRole="text" style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',columnGap:12,rowGap:4}}>
-  {!!labels.rating&&item('star',labels.rating,'#FFC83D')}{!!labels.views&&item('eye-outline',labels.views)}{!!labels.asked&&item('chatbubble-ellipses-outline',labels.asked)}
- </View>;
+ const views=Number(stats?.views)||0, asked=Number(stats?.asked)||0, reviews=Number(stats?.reviews)||0, rating=Number(stats?.rating)||0;
+ const items:{icon:React.ComponentProps<typeof Ionicons>['name'];value:string;caption:string;label:string;color?:string}[]=[];
+ if(labels.views)items.push({icon:'eye',value:compactCount(views),caption:views===1?'view':'views',label:labels.views});
+ if(labels.asked)items.push({icon:'chatbubble-ellipses',value:compactCount(asked),caption:'asked',label:labels.asked});
+ if(labels.rating)items.push({icon:'star',value:rating.toFixed(1),caption:`${compactCount(reviews)} ${reviews===1?'review':'reviews'}`,label:`Rated ${labels.rating}`,color:'#FFC83D'});
+ if(!items.length)return null;
+ return <View pointerEvents="none" style={styles.rail}>{items.map(item=><View key={item.icon} accessible accessibilityRole="text" accessibilityLabel={item.label} style={{alignItems:'center',gap:3}}>
+  <View style={styles.railIcon}><Ionicons name={item.icon} size={24} color={item.color||'#FFF'}/></View>
+  <Text style={styles.railValue}>{item.value}</Text><Text style={styles.railCaption}>{item.caption}</Text>
+ </View>)}</View>;
 }
 function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false}:{uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);
@@ -182,13 +187,13 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
       <Text style={styles.copy}>{item.provider_identity?.name||item.provider_name||'Provider'}</Text>
       <Text numberOfLines={3} style={styles.title}>{item.title}</Text>
-      <AdvertNumbers stats={item.stats}/>
       <Text style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for the price':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
       {failed.has(item.id)&&<Text style={styles.copy}>The video did not load. Here is the photo.</Text>}
       <Text style={[styles.copy,{fontSize:12,marginTop:12}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?'More adverts':"You've seen all the adverts for now"}</Text>
       {!!pageError&&<Pressable accessibilityRole="button" onPress={()=>{setPageError('');}}><Text style={styles.copy}>{pageError}</Text></Pressable>}
      </View>
      <View style={{gap:10,width:112}}>
+      <AdvertRail stats={item.stats}/>
       <Pressable accessibilityRole="button" disabled={opening||!settled||row!==index||access.checking||access.own} onPress={()=>void message()} style={styles.button}><Ionicons name="chatbubble-outline" size={24} color="#FFF"/><Text style={styles.action}>{access.own?'This is yours':opening?'Opening…':access.error?'Try again':'Message provider'}</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={()=>{onClose();onDetails(item);}} style={styles.button}><Ionicons name="information-circle-outline" size={24} color="#FFF"/><Text style={styles.action}>See details</Text></Pressable>
      </View>
@@ -209,5 +214,9 @@ const styles=StyleSheet.create({
  caption:{position:'absolute',left:12,right:12,flexDirection:'row',alignItems:'flex-end',gap:12,padding:14,borderRadius:18,backgroundColor:'#00120DE6'},
  badge:{alignSelf:'flex-start',backgroundColor:'#75FFCB',color:'#06251A',paddingHorizontal:10,paddingVertical:4,borderRadius:7,fontSize:12,fontWeight:'700'},
  title:{color:'#FFF',fontSize:23,fontWeight:'700'},copy:{color:'#FFF',fontSize:14},
+ rail:{position:'absolute',bottom:'100%',right:0,width:112,alignItems:'center',gap:16,marginBottom:22},
+ railIcon:{width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center',backgroundColor:'#00000080'},
+ railValue:{color:'#FFF',fontSize:15,fontWeight:'700',textShadowColor:'#000000AA',textShadowRadius:3},
+ railCaption:{color:'#FFF',fontSize:11,marginTop:-3,textShadowColor:'#000000AA',textShadowRadius:3},
  button:{minHeight:68,padding:9,borderRadius:14,borderWidth:1,borderColor:'#FFFFFF60',backgroundColor:'#000000B0',alignItems:'center',gap:4},action:{color:'#FFF',fontSize:13,fontWeight:'600',textAlign:'center'},
 });

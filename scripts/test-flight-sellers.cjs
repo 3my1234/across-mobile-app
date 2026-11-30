@@ -5,8 +5,8 @@ const policy=load('nativeProviderPolicy.ts'),onboarding=load('providerOnboarding
 
 // The checklist: three required papers, two optional ones.
 const rows=policy.flightVerificationChecklist();
-assert.equal(rows.filter(r=>r.required).map(r=>r.kind).join(),'government_id,cac_certificate,ncaa_licence');
-assert.equal(rows.filter(r=>!r.required).map(r=>r.kind).join(),'iata_certificate,nanta_certificate');
+assert.equal(rows.filter(r=>r.required).map(r=>r.kind).join(),'government_id,cac_certificate,ncaa_licence,iata_certificate');
+assert.equal(rows.filter(r=>!r.required).map(r=>r.kind).join(),'nanta_certificate');
 assert.match(rows.find(r=>r.kind==='ncaa_licence').help,/Air Operator Certificate/,'airlines know where their AOC goes');
 for(const kind of policy.flightPaperKinds)assert.ok(policy.verificationKinds.some(([k])=>k===kind),kind+' has a name');
 
@@ -52,4 +52,4 @@ assert.equal(chooser.expiryDateValue(2027,null,9),'','all three parts are needed
 assert.equal(chooser.expiryDaysIn(2027,4),30);
 assert.equal(policy.verificationExpiryError('ncaa_licence',chooser.expiryDateValue(new Date().getFullYear()+1,1,1)),'','a tapped future date is accepted');
 assert.match(fs.readFileSync('components/ProviderVerificationDocuments.tsx','utf8'),/\['Identity','Business','Optional'\]/);
-console.log('Flight sellers passed: switch at registration or later, ID + CAC + current NCAA licence required, IATA and NANTA optional.');
+console.log('Flight sellers passed: switch at registration or later, ID + CAC + current NCAA licence + IATA required, NANTA optional.');

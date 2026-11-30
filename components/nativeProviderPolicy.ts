@@ -25,7 +25,7 @@ export const flightVerificationChecklist = () => [
   {kind:'government_id',label:'Government ID of the owner or manager',group:'Identity',icon:'card-outline',required:true,help:'Must upload. A clear photo of a NIN slip, international passport, voter card or driver licence. Only our team sees this.'},
   {kind:'cac_certificate',label:'CAC certificate',group:'Business',icon:'business-outline',required:true,help:'Must upload. Your business registration certificate from the Corporate Affairs Commission (BN or RC number). Only our team sees this.'},
   {kind:'ncaa_licence',label:'NCAA licence',group:'Business',icon:'airplane-outline',required:true,help:'Must upload, with its expiry date. Your NCAA travel agency licence. An airline uploads its NCAA Air Operator Certificate (AOC) here. Only our team sees this.'},
-  {kind:'iata_certificate',label:'IATA accreditation',group:'Optional',icon:'ribbon-outline',required:false,help:'Optional. If you are IATA accredited, upload the certificate showing your IATA number.'},
+  {kind:'iata_certificate',label:'IATA accreditation',group:'Business',icon:'ribbon-outline',required:true,help:'Must upload. Your IATA accreditation certificate showing your IATA number. Airlines sell tickets only through accredited agents. Only our team sees this.'},
   {kind:'nanta_certificate',label:'NANTA membership',group:'Optional',icon:'people-outline',required:false,help:'Optional. Your National Association of Nigeria Travel Agencies membership certificate.'},
 ];
 export function requiredDriverDocuments(provider: Pick<ProviderAccount, 'country_code' | 'state'>) {
