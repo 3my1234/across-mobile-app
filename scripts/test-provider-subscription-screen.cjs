@@ -34,7 +34,8 @@ const context={exports:{},Error,process:{env:{EXPO_PUBLIC_DISTRIBUTION_CHANNEL:'
  if(name==='./ThemeProvider')return {ThemedText:'Text'};
  if(name==='./AccountDesign')return {useAccountDesign:()=>({})};
  if(name==='./nativeProviderApi')return {providerRequest:request};
- if(name==='./nativeProviderPolicy')return {hasPaidProviderAccess:p=>p.subscription?.status==='active'};
+ if(name==='./nativeProviderPolicy')return {hasBoughtPlan:p=>p.subscription?.status==='active'&&p.subscription?.billing_provider!=='free_month',isFreeMonth:p=>p.subscription?.billing_provider==='free_month'};
+ if(name==='./ProviderPlanStatus')return {ProviderPlanStatus:'PlanStatus'};
  if(name==='./utils')return {money:value=>'NGN '+value};
  if(name==='./providerSubscriptionPolicy')return policy;
  if(name==='./PlayProviderSubscription')return {PlayProviderSubscription:'PlaySubscription'};
@@ -54,7 +55,7 @@ const checkouts=()=>calls.filter(call=>call.path.endsWith('subscription-checkout
  selected=context.exports.NativeProviderSubscription({token:'synthetic-owner',provider,onChanged});assert.ok(nodes(selected).some(node=>node.props.managementOnly===true),'existing direct subscribers retain cancellation without external purchase routing');
  provider.subscription={status:'inactive'};context.process.env.EXPO_PUBLIC_DISTRIBUTION_CHANNEL='direct';
  provider.verification_status='pending';render();await settle();
- button('Payments ⌄').props.onPress();await settle();button('See all plans').props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
+ button('Payments ⌄').props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&['See all plans','Choose a plan'].includes(text(n))).props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
  assert.equal(button('Pay NGN 500').props.disabled,true,'unapproved provider cannot start payment');assert.ok(text(tree).includes('Your business must be approved before you can buy a plan'));
  // Even invoking a disabled handler programmatically must not reach checkout.
  button('Pay NGN 500').props.onPress();alert[2].find(item=>item.text==='Go to payment').onPress();await settle();assert.equal(checkouts().length,0);assert.equal(stored,null,'approval refusal creates no pending payment marker');
@@ -110,7 +111,7 @@ const checkouts=()=>calls.filter(call=>call.path.endsWith('subscription-checkout
  provider.subscription={status:'expired',current_period_end:'2020-01-01T00:00:00Z',billing_mode:'recurring'};
  button('Refresh').props.onPress();await settle();render();
  assert.ok(button('Try stopping again'),'expired uncertain subscription exposes manual reconciliation');
- button('See all plans').props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
+ nodes(tree).find(n=>n.type==='Button'&&['See all plans','Choose a plan'].includes(text(n))).props.onPress();await settle();nodes(tree).find(n=>n.type==='Button'&&text(n).includes('Basic')&&text(n).includes('/ month')).props.onPress();await settle();
  assert.equal(button('Pay NGN 500').props.disabled,true,'unresolved renewal cannot start replacement checkout');
  button('Try stopping again').props.onPress();alert[2].find(item=>item.text==='Yes, stop').onPress();await settle();
  assert.ok(text(tree).includes('Cancellation not confirmed'),'failed reconciliation remains uncertain');

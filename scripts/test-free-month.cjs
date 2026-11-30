@@ -1,0 +1,17 @@
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
+const compile=path=>ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
+const policy={};vm.runInNewContext(compile('components/nativeProviderPolicy.ts'),{exports:policy,require:()=>({}),Date,Math,Number,URL,encodeURIComponent});
+const status={};vm.runInNewContext(compile('components/ProviderPlanStatus.tsx'),{exports:status,Date,Math,require:name=>name==='./nativeProviderPolicy'?policy:name==='react'?{createElement:()=>null}:{}});
+const now=Date.parse('2026-12-01T09:00:00Z'),day=86400000;
+const free={id:'p',subscription:{status:'active',billing_provider:'free_month',billing_mode:'one_time',current_period_end:new Date(now+23*day-1000).toISOString()}};
+const paid={id:'p',subscription:{status:'active',billing_provider:'google_play',billing_mode:'recurring',current_period_end:new Date(now+10*day).toISOString()}};
+const none={id:'p',subscription:{status:'none'}};
+assert.equal(policy.isFreeMonth(free,now),true);assert.equal(policy.hasBoughtPlan(free,now),false,'the free month is not a bought plan, so buying stays open');
+assert.equal(policy.hasBoughtPlan(paid,now),true);assert.equal(policy.isFreeMonth(paid,now),false);
+assert.equal(policy.planDaysLeft(free,now),23);
+assert.equal(policy.isFreeMonth({...free,subscription:{...free.subscription,current_period_end:new Date(now-1000).toISOString()}},now),false,'an ended free month is the Free plan');
+const f=status.planStatusText(free,'Gold',undefined,now);
+assert.equal(f.title,'Gold · free month');assert.match(f.lines[0],/^23 days left\. Ends /);assert.match(f.lines[1],/not be charged automatically/);
+assert.match(status.planStatusText(paid,'Diamond',true,now).title,/Diamond plan/);assert.match(status.planStatusText(paid,'Diamond',true,now).lines[1],/renews by itself/);
+assert.equal(status.planStatusText(none,'',undefined,now).title,'Free plan');
+console.log('Free month passed: counted as Gold, buying still allowed, days left and plain status lines.');

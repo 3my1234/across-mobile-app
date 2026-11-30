@@ -12,14 +12,16 @@ let result={active:true,pending:false,needs_acknowledgement:false,expires_at:new
 const request=async(token,path,config={})=>{calls.push({path,token,...config});if(path.endsWith('/prepare'))return{account_id:catalog.account_id};if(path.endsWith('/verify')){if(held)await held;return result;}return catalog;};
 const context={exports:{},Set,Date,Promise,Error,setTimeout:fn=>{const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),require:name=>{
  if(name==='./ProviderTierDetails')return{ProviderTierDetails:'TierDetails',ProviderTierUsage:'TierUsage'};
- if(name==='./providerTierBenefits')return{tierExplanation:'Verified provider plan benefits'};
+ if(name==='./providerTierBenefits')return{tierExplanation:'Verified provider plan benefits',tierBenefitLines:()=>['Up to 3 products and services']};
+ if(name==='./ProviderPlanStatus')return{ProviderPlanStatus:'PlanStatus'};
+ if(name==='./ProviderIdentity')return{ProviderBadge:'Badge'};
  if(name==='react')return react;
  if(name==='react-native')return{ActivityIndicator:'Spinner',Alert:{alert:(...args)=>alert=args},AppState:{addEventListener:()=>({remove(){}})},Linking:{openURL:async()=>{}},Pressable:'Button',View:'View'};
  if(name==='expo-iap')return{useIAP:value=>{options=value;return iap;}};
  if(name==='./ThemeProvider')return{ThemedText:'Text'};
  if(name==='./AccountDesign')return{useAccountDesign:()=>({})};
  if(name==='./nativeProviderApi')return{providerRequest:request};
- if(name==='./nativeProviderPolicy')return{hasPaidProviderAccess:()=>false};
+ if(name==='./nativeProviderPolicy')return{hasBoughtPlan:()=>false,isFreeMonth:()=>false};
  if(name==='./playSubscriptionPolicy')return policy;
  throw Error('Unexpected import '+name);
 }};
@@ -31,7 +33,7 @@ const nodes=n=>!n||typeof n!=='object'?[]:[n,...(n.children||[]).flatMap(nodes)]
 const text=n=>typeof n==='string'?n:n?.children?.map(text).join('')||'';
 const button=label=>{const found=nodes(tree).find(n=>n.type==='Button'&&text(n)===label);assert.ok(found,'Missing '+label);return found;};
 (async()=>{
- render();await settle();assert.ok(text(tree).includes('₦500.00 / month'));button('Pay with Google Play').props.onPress();
+ render();await settle();assert.ok(text(tree).includes('₦500.00 / month'));button('Choose Basic').props.onPress();
  assert.equal(calls.filter(c=>c.path==='native-checkout').length,0,'show confirmation before opening billing');
  const confirm=alert[2].find(a=>a.text==='Continue with Google Play').onPress;confirm();confirm();await settle();
  assert.equal(calls.filter(c=>c.path.endsWith('/prepare')).length,1);assert.equal(calls.filter(c=>c.path==='native-checkout').length,1);

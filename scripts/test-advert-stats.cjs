@@ -17,6 +17,6 @@ const viewer=fs.readFileSync('components/SponsoredViewer.tsx','utf8');
 assert.match(viewer,/if\(watchedEnough\(total,durations\.current\.get\(key\)\)\)countView\(item\)/,'video views use the 30% or 10 second rule');
 assert.match(viewer,/still\?setTimeout\(\(\)=>countView\(card\),2000\)/,'photo adverts after 2 seconds');
 assert.match(viewer,/if\(viewed\.current\.has\(key\)\)return;viewed\.current\.add\(key\)/,'one view per advert');
-assert.match(viewer,/<AdvertRail stats=\{item\.stats\}\/>/,'counts sit on the right edge like TikTok');assert.match(viewer,/rail:\{position:'absolute',bottom:'100%'/,'rail floats above the buttons');
+assert.match(viewer,/<AdvertRail stats=\{item\.stats\}\/>/,'counts sit on the right edge like TikTok');assert.match(viewer,/rail:\{position:'absolute',bottom:'100%'/,'rail floats above the buttons');assert.match(viewer,/<AdvertStars stats=\{item\.stats\}\/>/,'stars stay in a row under the title');assert.doesNotMatch(viewer,/icon:'star'/,'rating is not on the side rail');
 assert.match(fs.readFileSync('components/discoveryClient.ts','utf8'),/'contact_tap'\|'view'/);
 console.log('Advert numbers passed: 30% or 10 seconds, 2 seconds for photos, once per advert, shown from 1.');

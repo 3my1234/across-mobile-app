@@ -4,7 +4,7 @@ export type ProviderAccount = {
   can_sell_products?: boolean; can_offer_services?: boolean;
   description?: string; website_url?: string; address_line?: string; city?: string; state?: string; country_code?: string;
   provider_identity?: {id?:string; name:string; avatar_url?:string; banner_url?:string; verified:boolean; paid_active?:boolean; tier?:''|'bronze'|'silver'|'gold'|'diamond'; label?:string};
-  subscription?: {status: string; current_period_end?: string; billing_mode?: string; billing_provider?: 'flutterwave' | 'google_play'};
+  subscription?: {status: string; current_period_end?: string; billing_mode?: string; billing_provider?: 'flutterwave' | 'google_play' | 'free_month'};
 };
 export const verificationKinds = [
   ['government_id', 'Government ID'], ['business_registration', 'Business registration'],
@@ -63,6 +63,18 @@ export function verificationExpiryError(kind: string, value: string, now = Date.
 export function hasPaidProviderAccess(provider: ProviderAccount, now = Date.now()) {
   const end = Date.parse(provider.subscription?.current_period_end || '');
   return provider.subscription?.status === 'active' && Number.isFinite(end) && end > now;
+}
+// The one-time free Gold month every approved provider gets. It is not a payment.
+export function isFreeMonth(provider: ProviderAccount, now = Date.now()) {
+  return provider.subscription?.billing_provider === 'free_month' && hasPaidProviderAccess(provider, now);
+}
+// A plan the provider actually paid for (the free month does not count).
+export function hasBoughtPlan(provider: ProviderAccount, now = Date.now()) {
+  return hasPaidProviderAccess(provider, now) && !isFreeMonth(provider, now);
+}
+export function planDaysLeft(provider: ProviderAccount, now = Date.now()) {
+  const end = Date.parse(provider.subscription?.current_period_end || '');
+  return Number.isFinite(end) ? Math.max(0, Math.ceil((end - now) / 86400000)) : 0;
 }
 export function verificationImageError(mime: string, bytes: number) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return 'Choose a JPG, PNG or WebP photo.';

@@ -44,14 +44,22 @@ function AdBackdrop({card,waitingForTap,failed}:{card:DiscoveryCard;waitingForTa
  }
  return <ResilientImage uri={card.image_urls[0]||''} style={StyleSheet.absoluteFill} resizeMode="contain"/>;
 }
+// Review stars stay in a row under the title, as on every other card.
+function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
+ const labels=advertStatLabels(stats);
+ if(!labels.rating)return null;
+ return <View accessible accessibilityRole="text" accessibilityLabel={`Rated ${labels.rating}`} style={{flexDirection:'row',alignItems:'center',gap:2}}>
+  {[1,2,3,4,5].map(n=><Ionicons key={n} name={labels.stars>=n-.25?'star':labels.stars>=n-.75?'star-half':'star-outline'} size={15} color="#FFC83D"/>)}
+  <Text style={{color:'#FFF',fontSize:13,fontWeight:'600',marginLeft:4}}>{labels.rating}</Text>
+ </View>;
+}
 // TikTok-style counts down the right edge: an icon in a circle, the number under it.
 function AdvertRail({stats}:{stats?:DiscoveryCard['stats']}) {
  const labels=advertStatLabels(stats);
- const views=Number(stats?.views)||0, asked=Number(stats?.asked)||0, reviews=Number(stats?.reviews)||0, rating=Number(stats?.rating)||0;
+ const views=Number(stats?.views)||0, asked=Number(stats?.asked)||0;
  const items:{icon:React.ComponentProps<typeof Ionicons>['name'];value:string;caption:string;label:string;color?:string}[]=[];
  if(labels.views)items.push({icon:'eye',value:compactCount(views),caption:views===1?'view':'views',label:labels.views});
  if(labels.asked)items.push({icon:'chatbubble-ellipses',value:compactCount(asked),caption:'asked',label:labels.asked});
- if(labels.rating)items.push({icon:'star',value:rating.toFixed(1),caption:`${compactCount(reviews)} ${reviews===1?'review':'reviews'}`,label:`Rated ${labels.rating}`,color:'#FFC83D'});
  if(!items.length)return null;
  return <View pointerEvents="none" style={styles.rail}>{items.map(item=><View key={item.icon} accessible accessibilityRole="text" accessibilityLabel={item.label} style={{alignItems:'center',gap:3}}>
   <View style={styles.railIcon}><Ionicons name={item.icon} size={24} color={item.color||'#FFF'}/></View>
@@ -187,6 +195,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
       <Text style={styles.copy}>{item.provider_identity?.name||item.provider_name||'Provider'}</Text>
       <Text numberOfLines={3} style={styles.title}>{item.title}</Text>
+      <AdvertStars stats={item.stats}/>
       <Text style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for the price':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
       {failed.has(item.id)&&<Text style={styles.copy}>The video did not load. Here is the photo.</Text>}
       <Text style={[styles.copy,{fontSize:12,marginTop:12}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?'More adverts':"You've seen all the adverts for now"}</Text>
