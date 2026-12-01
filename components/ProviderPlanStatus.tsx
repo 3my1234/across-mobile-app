@@ -18,7 +18,8 @@ export function planStatusText(provider: ProviderAccount, planName: string, auto
   };
   if (hasPaidProviderAccess(provider, now)) return {
     title: `${planName || 'Paid'} plan`,
-    lines: [`Active until ${end}.`, autoRenews === false || provider.subscription?.billing_mode === 'one_time' ? 'You will not be charged again automatically.' : 'It renews by itself until you stop it.'],
+    // A known renewal setting (Google Play reports it) wins; Google plans are stored as one-off periods.
+    lines: [`Active until ${end}.`, (autoRenews ?? provider.subscription?.billing_mode !== 'one_time') ? (provider.subscription?.billing_provider === 'google_play' ? 'It renews by itself every month until you stop it in Google Play.' : 'It renews by itself until you stop it.') : 'You will not be charged again automatically.'],
   };
   return {title: 'Free plan', lines: ['1 product or service, and your chats. Choose a plan below to show more and reach more customers.']};
 }
