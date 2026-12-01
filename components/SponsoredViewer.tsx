@@ -49,7 +49,11 @@ function AdBackdrop({card,waitingForTap,failed,box}:{card:DiscoveryCard;waitingF
 function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
  const labels=advertStatLabels(stats);
  return <View accessible accessibilityRole="text" accessibilityLabel={labels.rating?`Rated ${labels.rating}`:'No reviews yet'} style={{flexDirection:'row',alignItems:'center',gap:2}}>
-  {[1,2,3,4,5].map(n=><Ionicons key={n} name={labels.stars>=n-.25?'star':labels.stars>=n-.75?'star-half':'star-outline'} size={15} color="#FFC83D"/>)}
+  {/* Empty stars are solid pale yellow, not thin outlines, so they never read as white over a video. */}
+  {[1,2,3,4,5].map(n=>{const full=labels.stars>=n-.25,half=!full&&labels.stars>=n-.75;return <View key={n} style={{width:16,height:16}}>
+   <Ionicons name="star" size={16} color="rgba(255,200,61,0.38)" style={{position:'absolute'}}/>
+   {(full||half)&&<Ionicons name={full?'star':'star-half'} size={16} color="#FFC83D" style={{position:'absolute',textShadowColor:'rgba(0,0,0,0.45)',textShadowRadius:2}}/>}
+  </View>;})}
   <Text style={{color:'#FFF',fontSize:13,fontWeight:'600',marginLeft:4}}>{labels.rating||'No reviews yet'}</Text>
  </View>;
 }
