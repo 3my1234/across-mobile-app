@@ -1945,11 +1945,11 @@ function AcrossApp() {
       {providerToolReturn?.token === token && activeTab === 'support' && <Pressable accessibilityRole="button" accessibilityLabel="Back to My business" onPress={returnToProvider} style={{padding: 14, minHeight: 44}}><Text>Back</Text></Pressable>}
       <DriverPresenceNotice token={token}/>
       <OfflineBar top={insets.top}/>
-      {/* Notification Bell */}
-      <View style={{ position: "absolute", top: insets.top + 4, right: 12, zIndex: 100,flexDirection:'row',alignItems:'center' }}>
+      {/* Notification Bell (hidden on the full-screen product page, whose header has its own share button there) */}
+      {!selectedProduct && <View style={{ position: "absolute", top: insets.top + 4, right: 12, zIndex: 100,flexDirection:'row',alignItems:'center' }}>
         <NotificationBell count={unreadCount} expanded={showNotifications} onPress={()=>setShowNotifications(value=>!value)}/>
-      </View>
-      {showNotifications&&<NotificationPopover top={insets.top+48} items={notifications.slice(0,30).map(n=>({key:String(n.id),title:n.title||'Notification',body:n.body||'',created_at:n.created_at,is_read:!!n.is_read,notification:n}))} unreadCount={unreadCount} onClose={()=>setShowNotifications(false)} onRefresh={()=>void loadNotifications(token)} onMarkAll={()=>void markAllRead()} onOpen={notification=>{void openNotification(notification);}}/>}
+      </View>}
+      {showNotifications&&!selectedProduct&&<NotificationPopover top={insets.top+48} items={notifications.slice(0,30).map(n=>({key:String(n.id),title:n.title||'Notification',body:n.body||'',created_at:n.created_at,is_read:!!n.is_read,notification:n}))} unreadCount={unreadCount} onClose={()=>setShowNotifications(false)} onRefresh={()=>void loadNotifications(token)} onMarkAll={()=>void markAllRead()} onOpen={notification=>{void openNotification(notification);}}/>}
 
 
       {/* Home header */}
