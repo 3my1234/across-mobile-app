@@ -4,6 +4,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {ResilientImage} from './ResilientImage';
+import {FitImage} from './mediaFit';
 
 export function ProviderPostImages({urls, title}: {urls?: string[]; title: string}) {
   const c = useAccountDesign(), insets = useSafeAreaInsets();
@@ -22,10 +23,10 @@ export function ProviderPostImages({urls, title}: {urls?: string[]; title: strin
       </Pressable>{failure(url)}</View>)}
     </ScrollView>
     {selected && <Modal onRequestClose={() => setSelected(null)} animationType="fade">
-      <View style={{flex: 1, backgroundColor: c.background, paddingTop: insets.top, paddingBottom: insets.bottom}}>
-        <Pressable accessibilityRole="button" onPress={() => setSelected(null)} style={{padding: 16, minHeight: 48}}><Text>Close image</Text></Pressable>
-        <Text style={{paddingHorizontal: 16}}>{title}</Text>
-        {failure(selected)}<ResilientImage key={`${selected}:${retry[selected] || 0}`} uri={selected} fallbackUri="" onError={() => setFailed(old => ({...old, [selected]: true}))} onLoad={() => setFailed(old => ({...old, [selected]: false}))} accessibilityLabel={`${title}, full image`} resizeMode="cover" style={{flex: 1, width: '100%'}}/>
+      <View style={{flex: 1, backgroundColor: '#000', paddingTop: insets.top, paddingBottom: insets.bottom}}>
+        <Pressable accessibilityRole="button" onPress={() => setSelected(null)} style={{padding: 16, minHeight: 48}}><Text style={{color: '#FFF'}}>Close image</Text></Pressable>
+        <Text style={{paddingHorizontal: 16, color: '#FFF'}}>{title}</Text>
+        {failure(selected)}<FitImage key={`${selected}:${retry[selected] || 0}`} uri={selected} fallbackUri="" onError={() => setFailed(old => ({...old, [selected]: true}))} onLoad={() => setFailed(old => ({...old, [selected]: false}))} accessibilityLabel={`${title}, full image`} style={{flex: 1, width: '100%'}}/>
       </View>
     </Modal>}
   </View>;

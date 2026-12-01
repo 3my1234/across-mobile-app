@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
+const load=(file,deps)=>{const ctx={exports:{},Date,Number,isNaN,require:name=>{assert.ok(name in deps,'Unexpected import '+name);return deps[name];}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText,ctx);return ctx.exports;};
+const react={createElement:()=>null,useState:v=>[v,()=>{}],useEffect(){},createContext:()=>({Provider:'P'}),useContext:()=>null,useMemo:f=>f(),useCallback:f=>f,useRef:v=>({current:v})};
+const fit=load('components/mediaFit.tsx',{react,'./ResilientImage':{ResilientImage:'Photo'}});
+const phone={width:1080,height:2340};
+assert.equal(fit.tiktokFit({width:1080,height:1920},phone),'cover','9:16 phone video fills the screen with a small side trim');
+assert.equal(fit.tiktokFit({width:1920,height:1080},phone),'contain','wide video is shown whole, not zoomed in');
+assert.equal(fit.tiktokFit({width:1000,height:1000},phone),'contain','square photo is shown whole');
+assert.equal(fit.tiktokFit({width:3000,height:4000},phone),'contain','3:4 camera photo is shown whole');
+assert.equal(fit.tiktokFit(null,phone),'contain','unknown size: show it whole');
+assert.equal(fit.tiktokFit({width:1080,height:1920},{width:0,height:0}),'contain');
+const ui=['View','Pressable','ScrollView','Modal','ActivityIndicator'].reduce((o,k)=>({...o,[k]:k}),{useWindowDimensions:()=>({width:400,height:800})});
+const viewer=load('components/ProfileViewer.tsx',{react,'react-native':ui,'@expo/vector-icons':{Ionicons:'Icon'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,bottom:0})},'./ThemeProvider':{ThemedText:'Text'},'./AccountDesign':{useAccountDesign:()=>({})},'./ResilientImage':{ResilientImage:'Photo'},'./mediaFit':{FitImage:'Photo'},'./ProviderIdentity':{ProviderBadge:'Badge'},'./config':{API_URL:'https://api.test'},'./utils':{fetchJSONWithTimeout:async()=>({})}});
+assert.match(viewer.joinedText('2026-11-03T10:00:00Z'),/^On ATL Xpres since November 2026$/);
+assert.equal(viewer.joinedText(''),'');
+assert.equal(viewer.postPrice({price:null,currency:'NGN'}),'Ask for the price');
+assert.equal(viewer.postPrice({price:2500,currency:'NGN'}),'NGN 2,500');
+console.log('Media fit and profile helpers passed: phone-shaped media fills, wide/square/4:3 shown whole, join date and prices.');

@@ -23,6 +23,7 @@ import { priceMoney, money, uploadReviewImage, mapProduct, fetchWithTimeout } fr
 import { saveProductReview } from "./productReview";
 import { s as sharedStyles } from "./Styles";
 import { ResilientImage } from "./ResilientImage";
+import { FitImage } from "./mediaFit";
 import { COLORS } from "./theme";
 import { ReviewStars } from "./ReviewStars";
 import { ProductCard } from "./ProductCard";
@@ -572,7 +573,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             contentOffset={{ x: galleryIndex * windowWidth, y: 0 }}
             onMomentumScrollEnd={event => setGalleryIndex(Math.round(event.nativeEvent.contentOffset.x / windowWidth))}
           >
-            {(galleryPhotos || images).map((uri, index) => <ResilientImage key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} resizeMode="cover" />)}
+            {(galleryPhotos || images).map((uri, index) => <FitImage key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} />)}
           </ScrollView>
           <Pressable style={styles.galleryAddButton} onPress={() => { setGalleryOpen(false); if(!allowsCheckout){contactSeller();return;} if (cartQuantity === 0 && !outOfStock) onAdd(product); }} disabled={allowsCheckout ? outOfStock : contactDisabled}>
             <Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Sold out" : cartQuantity > 0 ? "Already in cart" : "Add to cart"}</Text>

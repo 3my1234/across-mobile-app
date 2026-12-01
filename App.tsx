@@ -54,6 +54,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { usePrivy, PrivyProvider, useLoginWithOAuth } from "@privy-io/expo";
 import { Product, CartItem, Quote, OrderSummary, Tab, AuthMode, AppStage, SupportTicket, SupportMessage } from "./components/types";
 import { API_URL, TOKEN_KEY, EXPIRY_KEY, CART_KEY, PENDING_PAYMENT_KEY, LOGO, FLUTTERWAVE_LOGO, INTERNATIONAL_TRACKING_STAGES, LOCAL_TRACKING_STAGES, BOTTOM_NAV_HEIGHT } from "./components/config";
+import { ProfileViewerProvider } from "./components/ProfileViewer";
 import { money, fetchWithTimeout, fetchJSONWithTimeout, fetchHistoryJSON, sleep, mapProduct, normalizeMediaUrl } from "./components/utils";
 import {readPublicCatalog, writePublicCatalog} from './components/publicCatalogCache';
 import {publicImageCachePolicy} from './components/publicImageCache';
@@ -227,6 +228,7 @@ function AcrossApp() {
   const [searchQuery, setSearchQuery] = useState("");
  const [discoveryServiceID,setDiscoveryServiceID]=useState('');
  const openDiscoveryService=(id:string)=>{setSelectedProduct(null);setDiscoveryServiceID(id);setServiceInitialMode('explore');setActiveTab('services');setNotificationNavigationKey(n=>n+1);};
+ const openProfilePost=(kind:'product'|'service',id:string)=>{if(kind==='service'){setProviderWorkspaceVisible(false);openDiscoveryService(id);return;}const query=new URLSearchParams({country_code:catalogCountry,state:catalogState||'',city:catalogCity||''});void fetchJSONWithTimeout(`${API_URL}/api/v1/products/${encodeURIComponent(id)}?${query}`,{cache:'no-store'},10000).then(({response,body})=>{if(!response.ok)throw Error('This product is no longer available.');setProviderWorkspaceVisible(false);setSelectedProduct(mapProduct(body.product||body));}).catch(error=>Alert.alert('Not available now',error instanceof Error&&!/fetch|network|abort/i.test(error.message)?error.message:'No connection. Check your internet and try again.'));};
  const openDiscoveryCard=(card:DiscoveryCard)=>{void openDiscovery(card,{country:catalogCountry,state:catalogState,city:catalogCity},setSelectedProduct,openDiscoveryService).catch(error=>Alert.alert('Not available now',error.message));};
   const scrollY = useRef(new Animated.Value(0)).current;
   const trackScrollRef = useRef<ScrollView | null>(null);
@@ -1935,6 +1937,7 @@ function AcrossApp() {
   const searchTranslate = scrollY.interpolate({ inputRange: [0, LOGO_FULL_HEIGHT], outputRange: [0, -40], extrapolate: "clamp" });
 
   return (
+    <ProfileViewerProvider token={token} onOpenPost={openProfilePost}>
     <View style={[s.safe, { paddingTop: insets.top }]}>
       <StatusBar style={theme.dark ? "light" : "dark"} />
 
@@ -2021,7 +2024,7 @@ function AcrossApp() {
         {activeTab === "messages" && !providerWorkspaceVisible && token && <CommunityScreen key={`${token}:${notificationNavigationKey}`} token={token} bottomInset={0} initialMode={communityMode} initialConversationId={communityConversationId} initialHallRoomId={communityHallRoomId}/>}
 
         {activeTab === "cart" && <ScrollView contentContainerStyle={[s.screenPad,{paddingBottom:bottomInset+BOTTOM_NAV_HEIGHT+16}]}>
-          <Text style={s.panelTitle}>Contact sellers</Text><Text style={s.muted}>You agree payment with the seller. Open a product and tap "Message seller". Your old paid orders are in Track and Payment history.</Text>
+          <Text style={s.panelTitle}>Contact sellers</Text><Text style={s.muted}>You agree payment with the seller. Open a product and tap "Message seller".</Text>
           {cart.map(item=><Pressable key={item.product.id} style={s.panel} onPress={()=>setSelectedProduct(item.product)}><Text style={s.panelTitle}>{item.product.title}</Text><Text style={s.secondaryButtonText}>Message seller</Text></Pressable>)}
           <Pressable style={s.primaryButton} onPress={()=>setActiveTab("home")}><Text style={s.primaryButtonText}>See products</Text></Pressable>
         </ScrollView>}
@@ -2070,9 +2073,7 @@ function AcrossApp() {
             <View onLayout={event=>{rewardsOffset.current=event.nativeEvent.layout.y;}}>{xpReserved>0&&<Text style={s.muted}>{xpReserved} XP kept aside for a payment you have not finished.</Text>}<XPRewardSummary balance={xpBalance} claimed={xpClaimed} busy={busy} onClaim={()=>void claimDailyXP()}/></View>
             {withdrawalEnabled && token && <View style={accountCard}><XPWithdrawalPanel key={token} token={token} balance={xpBalance} onRefresh={()=>loadXPBalance(token)}/></View>}
             <View style={s.quickLinks}>
-              <Pressable style={s.quickLinkCard} onPress={()=>setShowPaymentHistory(true)}><AccountIcon name="receipt-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Payment history</Text><Text style={s.quickLinkMeta}>See what you have paid</Text></View><Ionicons name="chevron-forward" size={18} color={theme.color("#BFBFBF")}/></Pressable>
-              {[...(orders.length ? [{ tab: "track" as Tab, label: "Past orders", icon: "receipt-outline" as const, meta: "See your old orders" }] : []),
-                { tab: "support" as Tab, label: "Support", icon: "chatbubble-ellipses-outline" as const, meta: "Contact us" }
+              {[{ tab: "support" as Tab, label: "Support", icon: "chatbubble-ellipses-outline" as const, meta: "Contact us" }
               ].map(link => (
                 <Pressable key={link.tab} style={s.quickLinkCard} onPress={() => setActiveTab(link.tab)}>
                   <AccountIcon name={link.icon}/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>{link.label}</Text><Text style={s.quickLinkMeta}>{link.meta}</Text></View>
@@ -2276,5 +2277,6 @@ function AcrossApp() {
       {!providerWorkspaceVisible&&token&&showCustomerEntryAds&&<CustomerEntryAds key={token} token={token} market={{country:catalogCountry,state:catalogState,city:catalogCity}} onClose={()=>setShowCustomerEntryAds(false)} onDetails={openDiscoveryCard}/>}
       {showReferrals&&token&&<NativeReferrals key={token} token={token} onClose={()=>setShowReferrals(false)} onOpenXP={()=>{setShowReferrals(false);void openNotification({notification_type:"xp_earned"});}}/>}
     </View>
+    </ProfileViewerProvider>
   );
 }

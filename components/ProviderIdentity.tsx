@@ -3,6 +3,7 @@ import {AccessibilityInfo, Alert, Animated, AppState, Pressable, StyleSheet, Vie
 import Svg, {Defs, LinearGradient, Path, Stop} from "react-native-svg";
 import {ThemedText as Text, useTheme} from "./ThemeProvider";
 import {ResilientImage} from "./ResilientImage";
+import {ProfileTouch} from "./ProfileViewer";
 
 export type ProviderIdentityData = {id?:string; name:string; avatar_url?:string; banner_url?:string; verified:boolean; paid_active?:boolean; tier?:""|"bronze"|"silver"|"gold"|"diamond"; label?:string};
 const finishes = {
@@ -46,9 +47,9 @@ export function ProviderProfileHeader({identity,compact=false,animate=false,show
  if(!identity?.name)return null;
  const size=compact?48:68,cover=compact?64:112,overlap=size/2;
  return <View style={{width:'100%',marginVertical:8,flexShrink:0}}>
-  <View style={{height:cover,borderRadius:12,overflow:'hidden',backgroundColor:theme.color('#DCECE5','backgroundColor')}}>{identity.banner_url&&<ResilientImage fallbackUri="" uri={identity.banner_url} style={{width:'100%',height:'100%'}} resizeMode="cover"/>}</View>
+  <ProfileTouch target={identity.id?{kind:'provider',id:identity.id,identity}:null} image={identity.banner_url}><View style={{height:cover,borderRadius:12,overflow:'hidden',backgroundColor:theme.color('#DCECE5','backgroundColor')}}>{identity.banner_url&&<ResilientImage fallbackUri="" uri={identity.banner_url} style={{width:'100%',height:'100%'}} resizeMode="cover"/>}</View></ProfileTouch>
   <View style={{paddingHorizontal:12,marginTop:-overlap}}>
-   <View style={{width:size,height:size,borderRadius:overlap,borderWidth:3,borderColor:theme.color('#FFFFFF','backgroundColor'),backgroundColor:theme.color('#E8EEEB','backgroundColor'),overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{identity.avatar_url?<ResilientImage fallbackUri="" uri={identity.avatar_url} style={{width:'100%',height:'100%'}} resizeMode="cover"/>:<Text style={{fontSize:compact?20:27,fontWeight:'700'}}>{identity.name.slice(0,1).toUpperCase()}</Text>}</View>
+   <ProfileTouch target={identity.id?{kind:'provider',id:identity.id,identity}:null} image={identity.avatar_url} style={{alignSelf:'flex-start'}}><View style={{width:size,height:size,borderRadius:overlap,borderWidth:3,borderColor:theme.color('#FFFFFF','backgroundColor'),backgroundColor:theme.color('#E8EEEB','backgroundColor'),overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{identity.avatar_url?<ResilientImage fallbackUri="" uri={identity.avatar_url} style={{width:'100%',height:'100%'}} resizeMode="cover"/>:<Text style={{fontSize:compact?20:27,fontWeight:'700'}}>{identity.name.slice(0,1).toUpperCase()}</Text>}</View></ProfileTouch>
    {showName&&<View style={{flexDirection:'row',alignItems:'center',gap:7,paddingTop:6}}><Text style={{fontSize:compact?13:16,fontWeight:'700',flexShrink:1}}>{identity.name}</Text><ProviderBadge identity={identity} animate={animate}/></View>}
   </View>
  </View>;
@@ -58,8 +59,8 @@ export function ProviderIdentity({identity,animate=false,compact=true,dense=fals
  if(!identity?.name)return null;
  const size=dense?18:compact?22:30;
  return <View style={[styles.row,dense&&{marginVertical:0,gap:4}]}>
-  {identity.avatar_url?<ResilientImage fallbackUri="" uri={identity.avatar_url} style={{width:size,height:size,borderRadius:size/2}} resizeMode="cover"/>:<View style={[styles.avatar,{width:size,height:size,borderRadius:size/2,backgroundColor:theme.color("#E8EEEB","backgroundColor")}]}><Text style={styles.initial}>{identity.name.slice(0,1).toUpperCase()}</Text></View>}
-  <Text style={[styles.name,!compact&&{fontSize:13},dense&&{fontSize:10,lineHeight:14}]} numberOfLines={1}>{identity.name}</Text>
+  <ProfileTouch target={identity.id?{kind:'provider',id:identity.id,identity}:null} image={identity.avatar_url} style={{flexDirection:'row',alignItems:'center',gap:dense?4:5,flexShrink:1,minWidth:0}}>{identity.avatar_url?<ResilientImage fallbackUri="" uri={identity.avatar_url} style={{width:size,height:size,borderRadius:size/2}} resizeMode="cover"/>:<View style={[styles.avatar,{width:size,height:size,borderRadius:size/2,backgroundColor:theme.color("#E8EEEB","backgroundColor")}]}><Text style={styles.initial}>{identity.name.slice(0,1).toUpperCase()}</Text></View>}
+  <Text style={[styles.name,!compact&&{fontSize:13},dense&&{fontSize:10,lineHeight:14}]} numberOfLines={1}>{identity.name}</Text></ProfileTouch>
   <ProviderBadge identity={identity} size={dense?14:18} animate={animate}/>
  </View>;
 }
