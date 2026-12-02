@@ -375,10 +375,10 @@ function AcrossApp() {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   const categories = useMemo(() => {
-    const names = new Set<string>();
-    names.add("All");
-    (stockView === "international" ? internationalProducts : products).forEach(p => { if (p.category_path?.[0]?.trim()) names.add(p.category_path[0].trim()); });
-    return Array.from(names);
+    // One chip per category, ignoring capital letters ("Phones" and "phones" are the same).
+    const names = new Map<string, string>([["all", "All"]]);
+    (stockView === "international" ? internationalProducts : products).forEach(p => { const name = p.category_path?.[0]?.trim(); if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name); });
+    return Array.from(names.values());
   }, [products, internationalProducts, stockView]);
 
   function revealInput(scrollRef: { current: ScrollView | null }, inputRef: { current: NativeTextInput | null }, extraOffset = 96) {
