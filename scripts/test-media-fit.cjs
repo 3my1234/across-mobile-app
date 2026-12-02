@@ -10,7 +10,7 @@ assert.equal(fit.tiktokFit({width:3000,height:4000},phone),'contain','3:4 camera
 assert.equal(fit.tiktokFit(null,phone),'contain','unknown size: show it whole');
 assert.equal(fit.tiktokFit({width:1080,height:1920},{width:0,height:0}),'contain');
 const ui=['View','Pressable','ScrollView','Modal','ActivityIndicator'].reduce((o,k)=>({...o,[k]:k}),{useWindowDimensions:()=>({width:400,height:800})});
-const viewer=load('components/ProfileViewer.tsx',{react,'react-native':ui,'@expo/vector-icons':{Ionicons:'Icon'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,bottom:0})},'./ThemeProvider':{ThemedText:'Text'},'./AccountDesign':{useAccountDesign:()=>({})},'./ResilientImage':{ResilientImage:'Photo'},'./mediaFit':{FitImage:'Photo'},'./ProviderIdentity':{ProviderBadge:'Badge'},'./config':{API_URL:'https://api.test'},'./utils':{fetchJSONWithTimeout:async()=>({})}});
+const viewer=load('components/ProfileViewer.tsx',{react,'react-native':ui,'@expo/vector-icons':{Ionicons:'Icon'},'./ReviewStars':{ReviewStars:'Stars'},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,bottom:0})},'./ThemeProvider':{ThemedText:'Text'},'./AccountDesign':{useAccountDesign:()=>({})},'./ResilientImage':{ResilientImage:'Photo'},'./mediaFit':{FitImage:'Photo'},'./ProviderIdentity':{ProviderBadge:'Badge'},'./config':{API_URL:'https://api.test'},'./utils':{fetchJSONWithTimeout:async()=>({})}});
 assert.match(viewer.joinedText('2026-11-03T10:00:00Z'),/^On ATL Xpres since November 2026$/);
 assert.equal(viewer.joinedText(''),'');
 assert.equal(viewer.postPrice({price:null,currency:'NGN'}),'Ask for the price');

@@ -6,6 +6,7 @@ import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {ResilientImage} from './ResilientImage';
 import {FitImage} from './mediaFit';
+import {ReviewStars} from './ReviewStars';
 import {ProviderBadge, type ProviderIdentityData} from './ProviderIdentity';
 import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
@@ -42,7 +43,7 @@ export function ProfileTouch({target, image, children, style}: {target?: Profile
 
 function Stars({rating, count, color}: {rating: number; count: number; color: string}) {
   return <View accessible accessibilityLabel={count ? `Rated ${rating.toFixed(1)} from ${count} reviews` : 'No reviews yet'} style={{flexDirection: 'row', alignItems: 'center', gap: 2}}>
-    {[1, 2, 3, 4, 5].map(n => <Ionicons key={n} name={count && rating >= n - .25 ? 'star' : count && rating >= n - .75 ? 'star-half' : 'star-outline'} size={15} color="#F5B301"/>)}
+    <ReviewStars rating={count ? rating : 0} size={15}/>
     <Text style={{marginLeft: 5, fontSize: 13, color}}>{count ? `${rating.toFixed(1)} (${count})` : 'No reviews yet'}</Text>
   </View>;
 }

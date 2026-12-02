@@ -4,6 +4,8 @@ import {hlsBufferOptions,listingVideoSource,prepareVideoCache,videoBufferOptions
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
+import Svg, {Path} from 'react-native-svg';
+const STAR_PATH = 'M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.51l-5.88 3.1 1.12-6.55-4.76-4.64 6.58-.96L12 2.5z';
 import {useVideoPlayer,VideoView} from 'expo-video';
 import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
@@ -49,10 +51,11 @@ function AdBackdrop({card,waitingForTap,failed,box}:{card:DiscoveryCard;waitingF
 function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
  const labels=advertStatLabels(stats);
  return <View accessible accessibilityRole="text" accessibilityLabel={labels.rating?`Rated ${labels.rating}`:'No reviews yet'} style={{flexDirection:'row',alignItems:'center',gap:2}}>
-  {/* Empty stars are solid pale yellow, not thin outlines, so they never read as white over a video. */}
+  {/* Drawn as shapes, not font icons: Android's "high contrast text" setting turns
+      every font glyph white, which made these stars lose their yellow. */}
   {[1,2,3,4,5].map(n=>{const full=labels.stars>=n-.25,half=!full&&labels.stars>=n-.75;return <View key={n} style={{width:16,height:16}}>
-   <Ionicons name="star" size={16} color="rgba(255,200,61,0.38)" style={{position:'absolute'}}/>
-   {(full||half)&&<Ionicons name={full?'star':'star-half'} size={16} color="#FFC83D" style={{position:'absolute',textShadowColor:'rgba(0,0,0,0.45)',textShadowRadius:2}}/>}
+   <Svg width={16} height={16} viewBox="0 0 24 24" style={{position:'absolute'}}><Path d={STAR_PATH} fill="rgba(255,200,61,0.38)" stroke="#FFC83D" strokeWidth={1.2} strokeLinejoin="round"/></Svg>
+   {(full||half)&&<View style={{position:'absolute',left:0,top:0,height:16,width:full?16:8,overflow:'hidden'}}><Svg width={16} height={16} viewBox="0 0 24 24"><Path d={STAR_PATH} fill="#FFC83D" stroke="#FFC83D" strokeWidth={1.2} strokeLinejoin="round"/></Svg></View>}
   </View>;})}
   <Text style={{color:'#FFF',fontSize:13,fontWeight:'600',marginLeft:4}}>{labels.rating||'No reviews yet'}</Text>
  </View>;
