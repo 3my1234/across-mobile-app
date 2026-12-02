@@ -40,11 +40,11 @@ export function FitImage({backdrop = 'blur', ...props}: React.ComponentProps<typ
   const [media, setMedia] = useState<Size | null>(null);
   const [box, onLayout] = useBoxSize();
   const fit = tiktokFit(media, box);
-  const main = <ResilientImage {...props} style={backdrop === 'blur' ? StyleSheet.absoluteFill : props.style} resizeMode={fit} onLayout={backdrop === 'blur' ? undefined : event => {onLayout(event); props.onLayout?.(event);}} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>;
+  const main = <ResilientImage {...props} style={backdrop === 'blur' ? [StyleSheet.absoluteFill, {backgroundColor: 'transparent'}] : props.style} resizeMode={fit} onLayout={backdrop === 'blur' ? undefined : event => {onLayout(event); props.onLayout?.(event);}} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>;
   if (backdrop !== 'blur') return main;
   return <View style={[props.style, {overflow: 'hidden', backgroundColor: '#0B110E'}]} onLayout={event => {onLayout(event); props.onLayout?.(event);}}>
     {fit === 'contain' && !!media && <>
-      <ResilientImage uri={props.uri} uris={props.uris} fallbackUri="" accessible={false} resizeMode="cover" blurRadius={28} style={StyleSheet.absoluteFill}/>
+      <ResilientImage uri={props.uri} uris={props.uris} fallbackUri="" accessible={false} resizeMode="cover" blurRadius={28} style={[StyleSheet.absoluteFill, {backgroundColor: 'transparent'}]}/>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.28)'}]}/>
     </>}
     {main}
