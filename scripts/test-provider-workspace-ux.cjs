@@ -113,6 +113,27 @@ imports['./ListingDetailsFields']={ProductDetailsFields:'ProductDetails',Service
     const submit=flow.button('Send for approval');submit.props.onPress();submit.props.onPress();await flow.settle();assert.ok(text(flow.tree).includes('Submission interrupted'));assert.equal(requests.filter(r=>r.options?.method==='POST'&&!r.path.endsWith('/submit')).length,1,'double taps create one post');
     flow.button('Send for approval').props.onPress();await flow.settle();assert.equal(requests.filter(r=>r.options?.method==='POST'&&!r.path.endsWith('/submit')).length,1,'retry edits confirmed ID rather than creating another post');assert.ok(requests.some(r=>r.options?.method==='PATCH'&&r.path.endsWith('/created-once')));assert.ok(text(flow.tree).includes('Sent! Our team will check it'));flow.dispose();
   }
+  // A new item reuses the business address and the earlier map spot; a provider who
+  // has moved is told and can use where they are now.
+  for(const reuseKind of ['listings','products']){
+    const flow=harness();let far=12;
+    const earlier=reuseKind==='listings'?{...policy.makeServiceDraft({}),id:'old',title:'Old',latitude:9.05,longitude:7.49,address_line:'Plot 5, Wuse',city:'Abuja',state:'FCT'}:{...policy.makeProductDraft({}),id:'old',title:'Old',inventory_latitude:9.05,inventory_longitude:7.49,inventory_location:'Plot 5, Wuse',inventory_city:'Abuja'};
+    const mod=load('components/NativeProviderCatalog.tsx',{...restoreImports,react:flow.react,'./foregroundLocation':{currentForegroundLocation:async()=>({coords:{latitude:6.5,longitude:3.4,accuracy:5}}),quietDistanceFrom:async()=>far},'./providerDraftStorage':{readListingDraft:async()=>null,saveListingDraft:async()=>{},clearListingDraft:async()=>{}},'./nativeProviderApi':{providerRequest:async(_t,path)=>path.endsWith('post-policy')?limits:{items:[earlier]}}});
+    flow.start(mod.NativeProviderCatalog,{token:'owner',kind:reuseKind,provider:{id:'owner',city:'Abuja',state:'FCT',address_line:'Plot 5, Wuse'},onClose(){}});await flow.settle();
+    flow.button(reuseKind==='listings'?'+ Add service':'+ Add product').props.onPress();await flow.settle();
+    const type=(label,value)=>nodes(flow.tree).find(node=>node.type==='Input'&&node.props.accessibilityLabel===label).props.onChangeText(value);
+    type(reuseKind==='listings'?'Name of your service':'Product name','New item');type(reuseKind==='listings'?'Describe your service: what you do for the customer':'Describe it: what it is and what it is good for','Useful');
+    if(reuseKind==='listings')nodes(flow.tree).find(node=>node.type==='NativeServiceCategory').props.onChange('Plumbing');else{nodes(flow.tree).find(node=>node.type==='NativeProviderProductOptions').props.patch('category_path',['Phones']);type('Selling price (NGN)','5000');}
+    await flow.settle();
+    flow.button(reuseKind==='products'?'Next: place and delivery':'Next: where you work').props.onPress();await flow.settle();
+    assert.ok(text(flow.tree).includes('Plot 5, Wuse'),'business address is not asked again');
+    assert.ok(text(flow.tree).includes('same as your other items'),'earlier map spot is reused');
+    assert.ok(text(flow.tree).includes('about 12 km from this saved place'),'a provider who moved is warned');
+    flow.button('Use where I am now').props.onPress();await flow.settle();
+    assert.ok(!text(flow.tree).includes('km from this saved place'),'using the current spot clears the warning');
+    assert.ok(text(flow.tree).includes('Place chosen'));
+    flow.dispose();
+  }
   const appSource = fs.readFileSync('App.tsx', 'utf8'), appAst = ts.createSourceFile('App.tsx', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX); let closeSettings;
   const visit = node => {if (ts.isFunctionDeclaration(node) && node.name?.text === 'returnToProvider') closeSettings = node.getText(appAst); ts.forEachChild(node, visit);}; visit(appAst); assert.ok(closeSettings);
   let visible = false, route = '', settings = true, returned;

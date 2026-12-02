@@ -20,7 +20,8 @@ import {editablePostSnapshot, makeProductDraft, makeServiceDraft, PostPolicy, po
 import {NativeProviderLocationPicker} from './NativeProviderLocationPicker';
 import {providerAddressSearch} from './providerAddressSearch';
 import {ProviderAccount, verificationImageError} from './nativeProviderPolicy';
-import {currentForegroundLocation} from './foregroundLocation';
+import * as foregroundLocation from './foregroundLocation';
+const {currentForegroundLocation} = foregroundLocation;
 import {ResilientImage} from './ResilientImage';
 import {ProviderPostGrid} from './ProviderPostGrid';
 import {listingStepErrors,listingStepForField} from './providerListingSteps';
@@ -46,7 +47,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
   const errorAt = (key: string) => fieldErrors[key] ? <Text accessibilityRole="alert" style={{color: c.danger}}>{fieldErrors[key]}</Text> : null;
   const focusError = (errors: Record<string, string>) => {const key=Object.keys(errors)[0];pendingField.current=key;goStep(listingStepForField(kind,key));setFieldErrors(errors);if(['capacity','country_code','currency_code','service_radius_km','delivery_times','inventory_country_code'].includes(key))setAdvanced(true);};
   useEffect(()=>{if(!pendingField.current)return;const timer=setTimeout(()=>{const key=pendingField.current;pendingField.current=null;if(key)scroll.current?.scrollTo({y:Math.max(0,(positions.current[key]??0)-16),animated:false});},100);return()=>clearTimeout(timer);},[step,fieldErrors]);
-  const [mapOpen, setMapOpen] = useState(false), [addressOpen, setAddressOpen] = useState(false), [placeOpen, setPlaceOpen] = useState(false), [placeReused, setPlaceReused] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false), [addressOpen, setAddressOpen] = useState(false), [placeOpen, setPlaceOpen] = useState(false), [placeReused, setPlaceReused] = useState(false), [farFromSaved, setFarFromSaved] = useState(0);
   const [recovery,setRecovery]=useState<SavedListingDraft|null>(null),[videoPreview,setVideoPreview]=useState(''),[videoSize,setVideoSize]=useState<{original:number;prepared:number}|null>(null);
   const currentDraft=useRef<{draft:ProviderPost|null;numericText:Record<string,string>;step?:number}>({draft,numericText,step});currentDraft.current={draft,numericText,step};
   const persistDraft=useCallback(async()=>{const current=currentDraft.current;if(current.draft)await saveListingDraft(provider.id,kind,{...current,draft:current.draft,at:Date.now()});},[provider.id,kind]);
@@ -223,6 +224,9 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
     setDraft(old => old ? kind === 'listings' ? {...old, latitude, longitude, attributes: {...old.attributes, location_source: 'address_search', location_accuracy_m: null, location_captured_at: new Date().toISOString()}} : {...old, inventory_latitude: latitude, inventory_longitude: longitude} : old);
   };
   const latitude = kind === 'listings' ? draft?.latitude : draft?.inventory_latitude, longitude = kind === 'listings' ? draft?.longitude : draft?.inventory_longitude;
+  // A provider who has moved since their earlier items: if the phone (already allowed
+  // to share location) is far from the copied spot, suggest using where they are now.
+  useEffect(()=>{setFarFromSaved(0);if(step!==1||!placeReused||!Number.isFinite(latitude)||!Number.isFinite(longitude)||typeof foregroundLocation.quietDistanceFrom!=='function')return;let live=true;void foregroundLocation.quietDistanceFrom(latitude,longitude).then(km=>{if(live&&mounted.current&&km!=null&&km>5)setFarFromSaved(Math.round(km));});return()=>{live=false;};},[step,placeReused,latitude,longitude]);
   const save = (submit=false) => {
     if (!draft || !policy || flight.current) return;
     const errors = postDraftErrors(kind, draft, policy, confirmed);
@@ -309,7 +313,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
             {advanced && <>{field('handling_time_hours', 'How many hours to get it ready?', true)}{field('delivery_min_days', 'Fastest delivery (days)', true)}{field('delivery_max_days', 'Slowest delivery (days)', true)}{errorAt('delivery_times')}{field('return_policy', 'Can buyers return it? Explain (optional)', false, true)}</>}
           </>}
       {(kind === 'listings' || draft.fulfillment_mode === 'merchant_local') && <View onLayout={event => {positions.current.location = event.nativeEvent.layout.y;}} style={[s.card, {borderColor: fieldErrors.location ? c.danger : c.line}]}><Text style={{fontWeight: '700'}}>{kind === 'listings' ? 'Where you work' : 'Where the goods are'} on the map</Text>
-        {confirmed && Number.isFinite(latitude) && Number.isFinite(longitude) && !placeOpen ? <><Text>{'✓'} Place chosen{placeReused?' (same as your other items)':''}.</Text>{button('See it in Google Maps', () => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`).catch(() => setError('We could not open Google Maps. Please try again.')))}{button('Change place', () => setPlaceOpen(true))}</> : <>
+        {confirmed && Number.isFinite(latitude) && Number.isFinite(longitude) && !placeOpen ? <><Text>{'✓'} Place chosen{placeReused?' (same as your other items)':''}.</Text>{placeReused&&<Text>{[kind==='listings'?draft.address_line:draft.inventory_location,kind==='listings'?draft.city:draft.inventory_city].filter(Boolean).join(', ')}</Text>}{farFromSaved>0&&<Text accessibilityRole="alert" style={{color:c.accent,fontWeight:'700'}}>You seem to be about {farFromSaved} km from this saved place. If {kind==='listings'?'you now work':'the goods are now'} where you are, tap "Use where I am now".</Text>}{placeReused&&button('Use where I am now', locate)}{button('See it in Google Maps', () => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`).catch(() => setError('We could not open Google Maps. Please try again.')))}{button('Change place', () => setPlaceOpen(true))}</> : <>
         <Text>If you are there now, tap "Use where I am now". If not, choose the place on the map.</Text>{button('Use where I am now', locate)}{button('Choose on map', () => setMapOpen(true))}
         {button(manualLocation ? 'Hide other ways' : 'Other ways to find the place', () => setManualLocation(!manualLocation))}{manualLocation && <>
         <Input accessibilityLabel="Search for the address" editable={!busy} value={addressQuery} onChangeText={value => {setAddressQuery(value); setAddressResults([]);}} placeholder="Address, city or a known place nearby" style={[s.input, {borderColor: c.line}]}/>{button('Search', findAddress)}{addressResults.map((point, index) => <View key={`${point.latitude}:${point.longitude}`}>{button(`Use result ${index + 1} (${point.latitude.toFixed(4)}, ${point.longitude.toFixed(4)})`, () => chooseAddress(point))}</View>)}
