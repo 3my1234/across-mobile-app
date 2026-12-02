@@ -1,6 +1,8 @@
 import type {ProviderIdentityData} from "./ProviderIdentity";
 export type Product = {
   id: string;
+  // Condition, brand and the colours/sizes the seller can supply (all optional).
+  details?: {condition?: string; brand?: string; colors?: string[]; sizes?: string[]};
   sku: string;
   title: string;
   description: string;

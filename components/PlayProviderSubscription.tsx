@@ -9,6 +9,7 @@ import {providerRequest} from './nativeProviderApi';
 import {hasBoughtPlan, isFreeMonth, type ProviderAccount} from './nativeProviderPolicy';
 import {ProviderPlanStatus} from './ProviderPlanStatus';
 import {ProviderBadge} from './ProviderIdentity';
+import {PlanComparison} from './PlanComparison';
 import {createPlayPurchaseProcessor, playCatalog, playOffer, type PlayCatalog, type PlayPlan} from './playSubscriptionPolicy';
 
 export function PlayProviderSubscription({token, provider, onChanged}: {token: string; provider: ProviderAccount; onChanged: () => Promise<void>}) {
@@ -66,7 +67,7 @@ export function PlayProviderSubscription({token, provider, onChanged}: {token: s
   const start = (plan: PlayPlan) => {
     const offer = playOffer(plan, iap.subscriptions);
     if (!catalog || plan.purchasable === false || !offer || !iap.connected || action.current || hasBoughtPlan(provider)) return;
-    Alert.alert('Pay for this plan?', (isFreeMonth(provider) ? 'Your paid plan starts today and replaces the rest of your free month. ' : '') + (plan.prepaid ? `${plan.name}: ${offer.displayPrice} for ${plan.duration_months} month(s). You pay once. It does not renew by itself.` : `${plan.name}: ${offer.displayPrice} every ${plan.duration_months === 12 ? 'year' : `${plan.duration_months} month(s)`}. Google Play takes the payment again each time until you stop it.`), [{text: 'Cancel', style: 'cancel'}, {text: 'Continue with Google Play', onPress: () => {
+    Alert.alert('Pay for this plan?', (isFreeMonth(provider) ? 'Your paid plan starts today and is used instead of your free Gold month while it lasts. ' : '') + (plan.prepaid ? `${plan.name}: ${offer.displayPrice} for ${plan.duration_months} month(s). You pay once. It does not renew by itself.` : `${plan.name}: ${offer.displayPrice} every ${plan.duration_months === 12 ? 'year' : `${plan.duration_months} month(s)`}. Google Play takes the payment again each time until you stop it.`), [{text: 'Cancel', style: 'cancel'}, {text: 'Continue with Google Play', onPress: () => {
       if (action.current) return; action.current = true; setBusy(`${plan.product_id}:${plan.base_plan_id}`); setError('');
       void (async () => {
         const approved = await providerRequest(token, '/providers/me/play-billing/prepare', {method: 'POST', body: JSON.stringify({product_id: plan.product_id, base_plan_id: plan.base_plan_id})});
@@ -88,27 +89,39 @@ export function PlayProviderSubscription({token, provider, onChanged}: {token: s
   const manage = () => {void Linking.openURL('https://play.google.com/store/account/subscriptions?package=com.atlanticexpress.mobile').catch(() => setError('Google Play did not open. Open Play Store, tap your picture, then Payments and subscriptions, then Subscriptions.'));};
   const bought = hasBoughtPlan(provider), currentName = usage?.tier_label && usage.tier_label !== 'Free' ? usage.tier_label : '';
   const plans = [...(catalog?.items || [])].sort((a, b) => (a.amount_ngn ?? a.amount_minor) - (b.amount_ngn ?? b.amount_minor));
+  // One card per plan, with its monthly and yearly prices together.
+  const tiers = plans.reduce<{name: string; monthly?: PlayPlan; yearly?: PlayPlan}[]>((list, plan) => {let row = list.find(item => item.name === plan.name); if (!row) {row = {name: plan.name}; list.push(row);} if (plan.duration_months === 12) row.yearly ??= plan; else if (plan.duration_months === 1) row.monthly ??= plan; return list;}, []).filter(row => row.monthly || row.yearly);
   return <View style={{gap: 16}}>
     {provider.is_driver && !provider.transport_role && <View style={{padding: 16, gap: 10, borderRadius: 16, borderWidth: 2, borderColor: c.accent}}><Text style={{fontSize: 18, fontWeight: '700'}}>First: do you drive a car or ride a motorcycle?</Text><Text>This decides your price. Contact Support if you choose wrongly.</Text>{(['driver', 'rider'] as const).map(role => <View key={role}>{button(role === 'driver' ? 'Car · ₦5,000 a month' : 'Motorcycle · ₦2,500 a month', role, () => Alert.alert('Is this correct?', role === 'driver' ? 'Car driver: ₦5,000 a month.' : 'Motorcycle rider: ₦2,500 a month.', [{text: 'Cancel', style: 'cancel'}, {text: 'Confirm', onPress: () => void chooseTransport(role)}]))}</View>)}</View>}
     <ProviderPlanStatus provider={provider} planName={currentName} autoRenews={catalog?.state ? catalog.auto_renews : undefined}/>
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
     {busy === 'verify' && <View style={{gap: 6}}><ActivityIndicator accessibilityLabel="Checking your payment"/><Text>We are checking your payment. Please do not pay again.</Text></View>}
-    <View style={{gap: 4}}><Text style={{fontSize: 22, fontWeight: '700'}}>{bought ? 'All plans' : 'Choose a plan'}</Text><Text>Monthly prices. Paid with Google Play. Stop any time.</Text></View>
+    <View style={{gap: 4}}><Text style={{fontSize: 22, fontWeight: '700'}}>{bought ? 'All plans' : 'Choose a plan'}</Text><Text>Pay monthly, or pay once for a year and save. Paid with Google Play.</Text></View>
     {!catalog && !error && <ActivityIndicator accessibilityLabel="Loading plans"/>}
     {catalog && !plans.length && <Text>Plans are not available in Google Play yet. Please check again later.</Text>}
-    {plans.map(plan => {
-      let offer; try {offer = playOffer(plan, iap.subscriptions);} catch {offer = null;}
-      const key = `${plan.product_id}:${plan.base_plan_id}`, mine = bought && !!currentName && plan.name === currentName, lines = tierBenefitLines(plan), expanded = openPlan === key;
-      const tier = (['bronze', 'silver', 'gold', 'diamond'].find(t => plan.name.toLowerCase().includes(t)) || '') as 'gold';
+    <PlanComparison plans={tiers.map(tier => tier.monthly || tier.yearly!)} current={bought ? currentName : ''}/>
+    {tiers.map(({name, monthly, yearly}) => {
+      const offerOf = (plan?: PlayPlan) => {if (!plan) return null; try {return playOffer(plan, iap.subscriptions);} catch {return null;}};
+      const monthlyOffer = offerOf(monthly), yearlyOffer = offerOf(yearly), base = (monthly || yearly)!;
+      const key = name, mine = bought && !!currentName && name === currentName, lines = tierBenefitLines(base), expanded = openPlan === key;
+      const tier = (['bronze', 'silver', 'gold', 'diamond'].find(t => name.toLowerCase().includes(t)) || '') as 'gold';
+      const naira = (plan?: PlayPlan) => plan?.amount_ngn !== undefined ? `₦${(plan.amount_ngn * (plan.duration_months || 1)).toLocaleString()}` : plan ? `₦${(plan.amount_minor / 100).toLocaleString()}` : '';
+      const monthlyPrice = monthlyOffer?.displayPrice || naira(monthly), yearlyPrice = yearlyOffer?.displayPrice || (yearly ? `₦${(yearly.amount_minor / 100).toLocaleString()}` : '');
+      const saving = monthly && yearly ? monthly.amount_minor * 12 - yearly.amount_minor : 0;
       return <View key={key} style={{padding: 16, gap: 10, borderRadius: 16, borderWidth: mine ? 2 : 1, borderColor: mine ? c.accent : c.line, backgroundColor: c.surface}}>
         <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
-          <ProviderBadge size={40} identity={{name: plan.name, verified: true, paid_active: true, tier}}/>
-          <View style={{flex: 1}}><Text style={{fontSize: 20, fontWeight: '700'}}>{plan.name}{mine ? ' · your plan' : ''}</Text><Text style={{fontSize: 17, fontWeight: '700'}}>{offer ? `${offer.displayPrice} / month` : plan.amount_ngn !== undefined ? `₦${plan.amount_ngn.toLocaleString()} / month` : ''}</Text></View>
+          <ProviderBadge size={40} identity={{name, verified: true, paid_active: true, tier}}/>
+          <View style={{flex: 1}}><Text style={{fontSize: 20, fontWeight: '700'}}>{name}{mine ? ' · your plan' : ''}</Text>
+            {!!monthly && <Text style={{fontSize: 17, fontWeight: '700'}}>{monthlyPrice} / month</Text>}
+            {!!yearly && <Text style={{fontSize: 14}}>{monthly ? 'or ' : ''}{yearlyPrice} for a year{saving > 0 ? ` (save ₦${(saving / 100).toLocaleString()})` : ''}</Text>}
+          </View>
         </View>
-        {(expanded ? lines : lines.slice(0, 3)).map(line => <Text key={line}>• {line}</Text>)}
-        {lines.length > 3 && link(expanded ? 'Show less' : `See everything in ${plan.name}`, key + ':more', () => setOpenPlan(expanded ? '' : key))}
-        {!mine && (bought ? button('Change in Google Play', key, manage) : button(`Choose ${plan.name}`, key, () => start(plan), plan.purchasable === false || !offer || !iap.connected, true))}
-        {!bought && !offer && iap.connected && <Text style={{fontSize: 13}}>Price not loaded yet. Tap "Reload plans" below.</Text>}
+        {(expanded ? lines : lines.slice(0, 3)).map(line => <Text key={line}>{'•'} {line}</Text>)}
+        {lines.length > 3 && link(expanded ? 'Show less' : `See everything in ${name}`, key + ':more', () => setOpenPlan(expanded ? '' : key))}
+        {!mine && bought && button('Change in Google Play', key, manage)}
+        {!bought && !!monthly && button(`Pay monthly · ${monthlyPrice}`, `${monthly.product_id}:${monthly.base_plan_id}`, () => start(monthly), monthly.purchasable === false || !monthlyOffer || !iap.connected, true)}
+        {!bought && !!yearly && button(`Pay for 1 year · ${yearlyPrice}`, `${yearly.product_id}:${yearly.base_plan_id}`, () => start(yearly), yearly.purchasable === false || !yearlyOffer || !iap.connected)}
+        {!bought && !monthlyOffer && !yearlyOffer && iap.connected && <Text style={{fontSize: 13}}>Price not loaded yet. Tap "Reload plans" below.</Text>}
       </View>;
     })}
     {!iap.connected && <Text>Connecting to Google Play… To pay, the app must be installed from the Play Store.</Text>}

@@ -43,7 +43,7 @@ export function postMediaError(policy: PostPolicy, images: string[], videos: str
   return '';
 }
 export function makeServiceDraft(provider: ProviderPost): ProviderPost {
-  return {listing_type: 'artisan', title: '', description: '', category: '', contact_email: provider.contact_email || '', contact_phone: provider.contact_phone || '', address_line: '', city: provider.city || '', state: provider.state || '', country_code: provider.country_code || 'NG', currency_code: 'NGN', pricing_unit: '', price: null, capacity: 1, media_urls: [], attributes: {price_mode: 'quote', price_notes: '', video_urls: []}, latitude: null, longitude: null, service_radius_km: 25, is_mobile_service: false, is_available_now: true};
+  return {listing_type: 'artisan', title: '', description: '', category: '', contact_email: provider.contact_email || '', contact_phone: provider.contact_phone || '', address_line: provider.address_line || '', city: provider.city || '', state: provider.state || '', country_code: provider.country_code || 'NG', currency_code: 'NGN', pricing_unit: '', price: null, capacity: 1, media_urls: [], attributes: {price_mode: 'quote', price_notes: '', video_urls: []}, latitude: null, longitude: null, service_radius_km: 25, is_mobile_service: false, is_available_now: true};
 }
 export class PostDraftValidationError extends Error {
   constructor(public field: string, message: string) {super(message); this.name = 'PostDraftValidationError';}
@@ -57,7 +57,7 @@ export function validatePostDraft(kind: 'listings' | 'products', draft: Provider
   if (media) throw new PostDraftValidationError(media.toLowerCase().includes('video') ? 'videos' : 'images', media);
   for (const field of ['title', 'description']) if (!String(draft[field] || '').trim()) throw new PostDraftValidationError(field, field === 'title' ? 'Enter a name.' : 'Describe what you are selling or doing.');
   const lat = kind === 'listings' ? draft.latitude : draft.inventory_latitude, lon = kind === 'listings' ? draft.longitude : draft.inventory_longitude;
-  if ((kind === 'listings' || draft.fulfillment_mode === 'merchant_local') && (!confirmedLocation || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180)) throw new PostDraftValidationError('location', 'Choose your location, then switch on "Yes, this is the correct place".');
+  if ((kind === 'listings' || draft.fulfillment_mode === 'merchant_local') && (!confirmedLocation || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180)) throw new PostDraftValidationError('location', 'Show where you are: tap "Use where I am now" or "Choose on map".');
   if (kind === 'listings') {
     if (!serviceTypes.includes(draft.listing_type)) throw new PostDraftValidationError('listing_type', 'Choose the type of service.');
     if (!String(draft.city || '').trim() || !String(draft.category || '').trim() || !String(draft.state || '').trim()) throw new PostDraftValidationError(!String(draft.category || '').trim() ? 'category' : !String(draft.city || '').trim() ? 'city' : 'state', 'Enter the type of service, city and state.');
@@ -84,7 +84,7 @@ export function validatePostDraft(kind: 'listings' | 'products', draft: Provider
   if (!/^[A-Z]{3}$/.test(draft.currency_code)) throw new PostDraftValidationError('currency_code', 'Money type must be 3 letters. Type NGN for naira.');
 }
 export function makeProductDraft(provider: ProviderPost): ProviderPost {
-  return {payment_mode: 'contact', title: '', description: '', sku: '', category_path: [], image_urls: [], video_urls: [], local_selling_price: 0, currency_code: 'NGN', compare_at_price: null, flash_sale_price: null, is_flash_sale: false, inventory_count: 1, fulfillment_mode: 'merchant_local', inventory_country_code: provider.country_code || 'NG', inventory_city: provider.city || '', inventory_location: '', inventory_latitude: null, inventory_longitude: null, stock_state: 'locally_available', handling_time_hours: 24, delivery_min_days: 1, delivery_max_days: 7, delivery_methods: ['delivery'], delivery_areas: [], return_policy: '', atlantic_last_mile: false};
+  return {payment_mode: 'contact', title: '', description: '', sku: '', category_path: [], image_urls: [], video_urls: [], local_selling_price: 0, currency_code: 'NGN', compare_at_price: null, flash_sale_price: null, is_flash_sale: false, inventory_count: 1, fulfillment_mode: 'merchant_local', inventory_country_code: provider.country_code || 'NG', inventory_city: provider.city || '', inventory_location: provider.address_line || '', inventory_latitude: null, inventory_longitude: null, stock_state: 'locally_available', handling_time_hours: 24, delivery_min_days: 1, delivery_max_days: 7, delivery_methods: ['delivery'], delivery_areas: [], return_policy: '', atlantic_last_mile: false, details: {condition: '', brand: '', colors: [], sizes: []}};
 }
 export function postPayload(kind: 'listings' | 'products', draft: ProviderPost): ProviderPost {
   // Keep all fetched write fields, including delivery offers, videos, attributes,
@@ -97,4 +97,13 @@ export function postPayload(kind: 'listings' | 'products', draft: ProviderPost):
     if (defaultNigeriaDelivery(draft)) payload.delivery_areas = [{country_code:'NG',state:'',city:'',currency_code:'NGN',delivered_price:draft.local_selling_price,delivery_fee:0,uses_primary_price:true}];
   }
   return payload;
+}
+
+// The map spot from the provider's earlier items, so a new item does not ask for it again.
+export function reusableLocation(kind: 'listings' | 'products', items: ProviderPost[]): {latitude: number; longitude: number; address: string; city: string; state: string} | null {
+  for (const item of items) {
+    const latitude = kind === 'listings' ? item.latitude : item.inventory_latitude, longitude = kind === 'listings' ? item.longitude : item.inventory_longitude;
+    if (Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && (latitude !== 0 || longitude !== 0)) return {latitude, longitude, address: (kind === 'listings' ? item.address_line : item.inventory_location) || '', city: (kind === 'listings' ? item.city : item.inventory_city) || '', state: item.state || ''};
+  }
+  return null;
 }

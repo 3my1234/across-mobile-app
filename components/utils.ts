@@ -152,6 +152,16 @@ export async function uploadReviewImage(token: string, uri: string, mimeType: st
   return pj.viewUrl || pj.publicUrl;
 }
 
+// Only well-formed, short text survives; anything else is dropped.
+export function productDetailsOf(raw: any): import("./types").Product["details"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const list = (value: any) => Array.isArray(value) ? value.filter((item: any) => typeof item === "string" && item.trim()).map((item: string) => item.trim().slice(0, 40)).slice(0, 20) : [];
+  const condition = ["new", "used", "refurbished"].includes(raw.condition) ? raw.condition : "";
+  const brand = typeof raw.brand === "string" ? raw.brand.trim().slice(0, 80) : "";
+  const details = {condition, brand, colors: list(raw.colors), sizes: list(raw.sizes)};
+  return details.condition || details.brand || details.colors.length || details.sizes.length ? details : undefined;
+}
+
 export function mapProduct(raw: any): import("./types").Product {
   return {
     id: raw.id, sku: raw.sku, title: raw.title, description: raw.description ?? "",
@@ -177,6 +187,7 @@ export function mapProduct(raw: any): import("./types").Product {
     delivery_max_days: Number(raw.delivery_max_days ?? raw.factory_details?.delivery_max_days ?? 0),
     delivery_methods: raw.delivery_methods ?? raw.factory_details?.delivery_methods ?? [],
     delivery_areas: raw.delivery_areas ?? raw.factory_details?.delivery_areas ?? [],
-    distance_km: raw.distance_km == null ? undefined : Number(raw.distance_km)
+    distance_km: raw.distance_km == null ? undefined : Number(raw.distance_km),
+    details: productDetailsOf(raw.details ?? raw.factory_details?.details)
   };
 }

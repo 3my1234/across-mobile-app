@@ -500,6 +500,16 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             {!!product.delivery_max_days && (
               <View style={styles.detailMetaRow}><Text style={styles.detailMetaLabel}>How long it takes</Text><Text style={styles.detailMetaValue}>{product.delivery_min_days || 0}-{product.delivery_max_days} days after the seller gets it ready</Text></View>
             )}
+            <View style={styles.productDetailsSection}>
+              <Text style={styles.detailSectionTitle}>Product details</Text>
+              {!!product.details?.condition && <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Condition</Text><Text style={styles.specValue}>{({new:"New",used:"Used",refurbished:"Refurbished (fixed like new)"} as Record<string,string>)[product.details.condition]}</Text></View>}
+              {!!product.details?.brand && <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Brand</Text><Text style={styles.specValue}>{product.details.brand}</Text></View>}
+              {!!product.category_path?.length && <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Category</Text><Text style={styles.specValue}>{product.category_path.join(" / ")}</Text></View>}
+              {([["Colours", product.details?.colors], ["Sizes", product.details?.sizes]] as const).map(([label, values]) => values?.length ? <View key={label} style={{gap: 8, marginTop: 10}}><Text style={styles.detailMetaLabel}>{label} you can choose</Text><View style={{flexDirection: "row", flexWrap: "wrap", gap: 8}}>{values.map(value => <View key={value} style={{paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: theme.color("#D9D9D9"), backgroundColor: theme.color("#F7F7F7")}}><Text style={{fontSize: 14, color: theme.color("#191919")}}>{value}</Text></View>)}</View></View> : null)}
+              {!!(product.details?.colors?.length || product.details?.sizes?.length) && <Text style={[styles.muted, {marginTop: 8}]}>Tell the seller the colour and size you want when you message them.</Text>}
+              {!!product.description && <Text style={[styles.detailDescription, {marginTop: 10}]}>{product.description}</Text>}
+              <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Item number</Text><Text style={styles.specValue}>{product.sku}</Text></View>
+            </View>
             <View style={styles.detailDescriptionBlock}>
               <Text style={styles.detailSectionTitle}>How to buy</Text>
               {allowsCheckout && <Text style={styles.detailDescription}>Pay by card or bank transfer through Flutterwave. We confirm your payment first. The seller usually gets the money in one working day (five for payments from abroad), sometimes longer. This is different from how long delivery takes.</Text>}
@@ -536,12 +546,6 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
                 <View style={styles.reviewActionRow}><Pressable style={[styles.reviewSecondaryButton, reviewBusy && styles.disabled]} onPress={pickReviewImage} disabled={reviewBusy}><Text style={styles.secondaryButtonText}>Add photo</Text></Pressable><Pressable style={[styles.detailCartButton, reviewBusy && styles.disabled]} onPress={saveReview} disabled={reviewBusy}><Text style={styles.primaryButtonText}>{reviewBusy ? "Saving..." : hasExistingReview ? "Save changes" : "Post review"}</Text></Pressable></View>
               </View>
             )}
-            <View style={styles.productDetailsSection}>
-              <Text style={styles.detailSectionTitle}>Product details</Text>
-              {!!product.category_path?.length && <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Category</Text><Text style={styles.specValue}>{product.category_path.join(" / ")}</Text></View>}
-              <View style={styles.specRow}><Text style={styles.detailMetaLabel}>Item number</Text><Text style={styles.specValue}>{product.sku}</Text></View>
-              {!!product.description && <Text style={styles.detailDescription}>{product.description}</Text>}
-            </View>
             <View style={styles.productPhotoStack}>
               {(showAllPhotos ? images : images.slice(0,3)).map((uri,index)=><Pressable key={`description-${product.id}-${index}`} accessibilityLabel={`View product photo ${index+1}`} onPress={()=>{setGalleryPhotos(null);setGalleryIndex(index);setGalleryOpen(true);}}><ProductPhoto uri={uri}/></Pressable>)}
               {images.length>3 && <Pressable style={styles.photoExpand} onPress={()=>setShowAllPhotos(value=>!value)}><Text style={styles.sectionTabText}>{showAllPhotos ? "Show fewer photos" : `See all ${images.length} photos`}</Text><Ionicons name={showAllPhotos ? "chevron-up" : "chevron-down"} size={16}/></Pressable>}
@@ -573,7 +577,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             contentOffset={{ x: galleryIndex * windowWidth, y: 0 }}
             onMomentumScrollEnd={event => setGalleryIndex(Math.round(event.nativeEvent.contentOffset.x / windowWidth))}
           >
-            {(galleryPhotos || images).map((uri, index) => <FitImage key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} />)}
+            {(galleryPhotos || images).map((uri, index) => <FitImage backdrop="none" key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} />)}
           </ScrollView>
           <Pressable style={styles.galleryAddButton} onPress={() => { setGalleryOpen(false); if(!allowsCheckout){contactSeller();return;} if (cartQuantity === 0 && !outOfStock) onAdd(product); }} disabled={allowsCheckout ? outOfStock : contactDisabled}>
             <Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Sold out" : cartQuantity > 0 ? "Already in cart" : "Add to cart"}</Text>

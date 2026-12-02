@@ -30,7 +30,7 @@ export function listingStepErrors(kind: 'products' | 'listings', draft: Provider
       if (!draft.delivery_areas?.length && !defaultNigeriaDelivery(draft)) errors.delivery_areas = 'Add at least one place you deliver to, and the delivery fee.';
     } else {required('city', 'Enter your city.'); required('state', 'Enter your state.');}
     const lat = kind === 'products' ? draft.inventory_latitude : draft.latitude, lon = kind === 'products' ? draft.inventory_longitude : draft.longitude;
-    if ((kind === 'listings' || draft.fulfillment_mode === 'merchant_local') && (!confirmed || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)) errors.location = 'Choose your location, then switch on "Yes, this is the correct place".';
+    if ((kind === 'listings' || draft.fulfillment_mode === 'merchant_local') && (!confirmed || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)) errors.location = 'Show where you are: tap "Use where I am now" or "Choose on map".';
   }
   if (step === 2) {
     const media = postMediaError(policy, kind === 'products' ? draft.image_urls || [] : draft.media_urls || [], kind === 'products' ? draft.video_urls || [] : draft.attributes?.video_urls || [], draft._retained_images || [], draft._retained_videos || []);

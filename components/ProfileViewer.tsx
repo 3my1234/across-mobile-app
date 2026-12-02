@@ -117,7 +117,7 @@ export function ProfileViewerProvider({token, onOpenPost, children}: {token: str
     </Modal>}
     {!!image && <Modal animationType="fade" transparent={false} onRequestClose={() => setImage('')}>
       <View style={{flex: 1, backgroundColor: '#000'}}>
-        <FitImage uri={image} fallbackUri="" style={{flex: 1, width: '100%'}}/>
+        <FitImage backdrop="none" uri={image} fallbackUri="" style={{flex: 1, width: '100%'}}/>
         <Pressable accessibilityRole="button" accessibilityLabel="Close picture" onPress={() => setImage('')} style={{position: 'absolute', top: inset.top + 8, left: 12, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000A0'}}><Ionicons name="close" size={26} color="#FFF"/></Pressable>
       </View>
     </Modal>}

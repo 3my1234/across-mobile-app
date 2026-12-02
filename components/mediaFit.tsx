@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import type {LayoutChangeEvent} from 'react-native';
+import {StyleSheet, View, type LayoutChangeEvent} from 'react-native';
 import type {VideoPlayer} from 'expo-video';
 import {ResilientImage} from './ResilientImage';
 
@@ -33,8 +33,20 @@ export function useBoxSize(initial?: Size | null) {
 }
 
 // A photo that follows the TikTok rule above inside whatever box it is given.
-export function FitImage(props: React.ComponentProps<typeof ResilientImage>) {
+// When it is shown whole (contain), the empty space is filled with a blurred,
+// darkened copy of the same photo instead of plain bars. Full-screen viewers
+// pass backdrop="none" to keep the classic black.
+export function FitImage({backdrop = 'blur', ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop?: 'blur' | 'none'}) {
   const [media, setMedia] = useState<Size | null>(null);
   const [box, onLayout] = useBoxSize();
-  return <ResilientImage {...props} resizeMode={tiktokFit(media, box)} onLayout={event => {onLayout(event); props.onLayout?.(event);}} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>;
+  const fit = tiktokFit(media, box);
+  const main = <ResilientImage {...props} style={backdrop === 'blur' ? StyleSheet.absoluteFill : props.style} resizeMode={fit} onLayout={backdrop === 'blur' ? undefined : event => {onLayout(event); props.onLayout?.(event);}} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>;
+  if (backdrop !== 'blur') return main;
+  return <View style={[props.style, {overflow: 'hidden', backgroundColor: '#0B110E'}]} onLayout={event => {onLayout(event); props.onLayout?.(event);}}>
+    {fit === 'contain' && !!media && <>
+      <ResilientImage uri={props.uri} uris={props.uris} fallbackUri="" accessible={false} resizeMode="cover" blurRadius={28} style={StyleSheet.absoluteFill}/>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.28)'}]}/>
+    </>}
+    {main}
+  </View>;
 }

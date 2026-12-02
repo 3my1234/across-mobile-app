@@ -62,7 +62,8 @@ type Listing = {
   provider_identity?: ProviderIdentityData;
   media_urls: string[];
   contact_available?: boolean;
-  attributes?: { video_urls?: string[]; price_mode?: string; price_notes?: string };
+  attributes?: { video_urls?: string[]; price_mode?: string; price_notes?: string; includes?: string[]; working_hours?: string };
+  service_radius_km?: number | null;
   direct_booking: boolean;
   safety_warning?: string;
   distance_km?: number;
@@ -708,6 +709,15 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>About this service</Text>
             <Text style={styles.body}>{selected.description}</Text>
+            {!!selected.attributes?.includes?.filter(item => typeof item === "string" && item.trim()).length && <View style={{ gap: 6, marginTop: 12 }}>
+              <Text style={styles.sectionTitle}>Included in the price</Text>
+              {selected.attributes.includes.filter(item => typeof item === "string" && item.trim()).slice(0, 20).map(item => <View key={item} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Ionicons name="checkmark-circle" size={18} color={theme.color("#12805F")} /><Text style={styles.body}>{item}</Text></View>)}
+            </View>}
+            <View style={{ gap: 8, marginTop: 12 }}>
+              {typeof selected.attributes?.working_hours === "string" && !!selected.attributes.working_hours.trim() && <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Ionicons name="time-outline" size={18} color={theme.color("#595959")} /><Text style={styles.body}>{selected.attributes.working_hours.trim()}</Text></View>}
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Ionicons name={selected.is_mobile_service ? "car-outline" : "storefront-outline"} size={18} color={theme.color("#595959")} /><Text style={styles.body}>{selected.is_mobile_service ? `Comes to you${selected.service_radius_km ? ` (up to ${selected.service_radius_km} km away)` : ""}` : `You go to the provider in ${[selected.city, selected.state].filter(Boolean).join(", ")}`}</Text></View>
+              {selected.pricing_unit ? <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><Ionicons name="pricetag-outline" size={18} color={theme.color("#595959")} /><Text style={styles.body}>{/^per /i.test(selected.pricing_unit.trim()) ? `Price is ${selected.pricing_unit.trim()}` : `Price is for ${selected.pricing_unit.trim()}`}</Text></View> : null}
+            </View>
           </View>
           <ServiceReviews key={`${selected.id}:${reviewVersion}`} listingId={selected.id} token={token} />
           <ServiceReviewForm token={token} listingID={selected.id} onSaved={() => setReviewVersion(value => value + 1)}/>

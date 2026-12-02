@@ -31,7 +31,7 @@ const modules = {
     return {items: [{id: 'synthetic-post', title: 'Existing business post', image_urls: photos, media_urls: photos.slice(0, 2), moderation_status: 'approved', status: 'approved'}]};
   }},
   './providerPublishingPolicy': {postStatusLabels: {}}, './providerAddressSearch': {}, './nativeProviderPolicy': {}, './foregroundLocation': {},
-  './NativeProviderLocationPicker': {}, './NativeProviderAvailability': {}, './NativeProviderProductOptions': {}, './NativeProviderDeliveryOffer': {},
+  './NativeProviderLocationPicker': {}, './NativeProviderAvailability': {}, './NativeProviderProductOptions': {}, './NativeProviderDeliveryOffer': {}, './ListingDetailsFields': {ProductDetailsFields: 'ProductDetails', ServiceDetailsFields: 'ServiceDetails'},
   './ResilientImage': {ResilientImage: 'Photo'}, './mediaFit': {FitImage:'Photo',tiktokFit:()=>'contain',useVideoSize:()=>null,useBoxSize:()=>[null,()=>{}]}, './KeyboardFrame': {KeyboardFrame: 'Frame'},
   './ProviderPostImages': {ProviderPostImages: 'Gallery'},'./ProviderPostGrid':{ProviderPostGrid:'Grid'},'./providerListingSteps':{},
 };

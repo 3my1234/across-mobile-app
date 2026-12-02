@@ -18,7 +18,7 @@ function compile(code, globals = {}) {
   const service = policy.makeServiceDraft({contact_email: 'example@example.test'});
   Object.assign(service, {title: 'Repair', description: 'Repair work', category: 'Repair', city: 'Test city', state: 'Test state', media_urls: ['https://storage.test/one'], latitude: 9, longitude: 7});
   policy.validatePostDraft('listings', service, limits, true);
-  assert.throws(() => policy.validatePostDraft('listings', service, limits, false), /switch on/);
+  assert.throws(() => policy.validatePostDraft('listings', service, limits, false), /Use where I am now/);
   const editing = {...service, id: 'service'}; delete editing.contact_phone;
   assert.throws(() => policy.validatePostDraft('listings', editing, limits, true), /could not load all the details/);
   assert.throws(() => policy.editablePostSnapshot('listings', editing, 'service'), /could not load all the details/);

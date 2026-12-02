@@ -23,7 +23,7 @@ async function main(){
  const old={id:'photo',created_at:'2026-10-08T10:00:00Z',media_urls:[photo]};
  const merged=helpers.mergeChatMessages([old],[{...old,media_urls:[photo.replace('old','new')]}]);assert.equal(merged[0].media_urls[0],photo,'polling must not reload valid photos');
  const expired={...old,media_urls:[photo.replace(stamp,'20260101T000000Z')]};assert.equal(helpers.mergeChatMessages([expired],[old])[0].media_urls[0],photo,'expired private URLs must refresh');
- const mapping=read('utils.ts');const mapContext=run(mapping.slice(mapping.indexOf('export function mapProduct'),mapping.indexOf('\nexport ',mapping.indexOf('export function mapProduct')+1)).replace('export function','function'),{normalizeMediaUrls:urls=>urls,Number});
+ const mapping=read('utils.ts');const mapContext=run(mapping.slice(mapping.indexOf('export function mapProduct'),mapping.indexOf('\nexport ',mapping.indexOf('export function mapProduct')+1)).replace('export function','function'),{normalizeMediaUrls:urls=>urls,Number,productDetailsOf:()=>undefined});
  assert.equal(mapContext.mapProduct({id:'p',factory_details:{payment_mode:'contact'}}).payment_mode,'contact');assert.equal(mapContext.mapProduct({id:'p'}).payment_mode,'contact');
  const cart=run(read('catalogState.ts').replace(/^import [^\r\n]*\r?\n/gm,'').replace(/export /g,''),{Map,Set,Date});const product={id:'p',inventory_count:2,payment_mode:'flutterwave'};
  assert.equal(cart.reconcileCart([{product,quantity:1}],new Map([['p',{...product,payment_mode:'contact'}]]),new Set()).length,0);

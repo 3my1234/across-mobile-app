@@ -23,6 +23,7 @@ const context={exports:{},Set,Date,Promise,Error,setTimeout:fn=>{const id=++next
  if(name==='./nativeProviderApi')return{providerRequest:request};
  if(name==='./nativeProviderPolicy')return{hasBoughtPlan:()=>false,isFreeMonth:()=>false};
  if(name==='./playSubscriptionPolicy')return policy;
+ if(name==='./PlanComparison')return{PlanComparison:'Compare'};
  throw Error('Unexpected import '+name);
 }};
 vm.runInNewContext(compile('components/PlayProviderSubscription.tsx'),context);
@@ -33,7 +34,7 @@ const nodes=n=>!n||typeof n!=='object'?[]:[n,...(n.children||[]).flatMap(nodes)]
 const text=n=>typeof n==='string'?n:n?.children?.map(text).join('')||'';
 const button=label=>{const found=nodes(tree).find(n=>n.type==='Button'&&text(n)===label);assert.ok(found,'Missing '+label);return found;};
 (async()=>{
- render();await settle();assert.ok(text(tree).includes('₦500.00 / month'));button('Choose Basic').props.onPress();
+ render();await settle();assert.ok(text(tree).includes('₦500.00 / month'));button('Pay monthly · ₦500.00').props.onPress();
  assert.equal(calls.filter(c=>c.path==='native-checkout').length,0,'show confirmation before opening billing');
  const confirm=alert[2].find(a=>a.text==='Continue with Google Play').onPress;confirm();confirm();await settle();
  assert.equal(calls.filter(c=>c.path.endsWith('/prepare')).length,1);assert.equal(calls.filter(c=>c.path==='native-checkout').length,1);

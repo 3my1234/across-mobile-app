@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
 const load=(file,deps)=>{const ctx={exports:{},Date,Number,isNaN,require:name=>{assert.ok(name in deps,'Unexpected import '+name);return deps[name];}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText,ctx);return ctx.exports;};
 const react={createElement:()=>null,useState:v=>[v,()=>{}],useEffect(){},createContext:()=>({Provider:'P'}),useContext:()=>null,useMemo:f=>f(),useCallback:f=>f,useRef:v=>({current:v})};
-const fit=load('components/mediaFit.tsx',{react,'./ResilientImage':{ResilientImage:'Photo'}});
+const fit=load('components/mediaFit.tsx',{react,'react-native':{StyleSheet:{absoluteFill:{}},View:'View'},'./ResilientImage':{ResilientImage:'Photo'}});
 const phone={width:1080,height:2340};
 assert.equal(fit.tiktokFit({width:1080,height:1920},phone),'cover','9:16 phone video fills the screen with a small side trim');
 assert.equal(fit.tiktokFit({width:1920,height:1080},phone),'contain','wide video is shown whole, not zoomed in');
