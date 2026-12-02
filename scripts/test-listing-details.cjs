@@ -23,4 +23,9 @@ const policySrc=fs.readFileSync('components/providerPublishingPolicy.ts','utf8')
 const pctx={exports:{},Number,Math};vm.runInNewContext(ts.transpileModule(policySrc.slice(pf),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,pctx);
 assert.equal(pctx.exports.reusableLocation('listings',[{latitude:null},{latitude:0,longitude:0}]),null);
 assert.deepEqual(JSON.parse(JSON.stringify(pctx.exports.reusableLocation('products',[{inventory_latitude:null},{inventory_latitude:9.1,inventory_longitude:7.4,inventory_location:'Wuse',inventory_city:'Abuja'}]))),{latitude:9.1,longitude:7.4,address:'Wuse',city:'Abuja',state:''});
-console.log('Listing details passed: plan comparison rows, product details clean-up and reused map spot.');
+// Product search: every word, any order, plurals, details and seller included.
+const ss=src.indexOf('export function searchWords');const sctx={exports:{}};vm.runInNewContext(ts.transpileModule(src.slice(ss),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,sctx);
+const match=sctx.exports.productMatchesSearch;const phone={title:'Tecno Spark 20',description:'Big battery, 128GB',category_path:['Phones'],sku:'MER-1',provider_name:'Chizzy Gadgets',inventory_city:'Abuja',details:{brand:'Tecno',colors:['Black','Blue'],sizes:[],condition:'new'}};
+for(const q of ['phones','blue tecno','abuja phone','batteries','chizzy','new black',''])assert.ok(match(phone,q),'should match: '+q);
+for(const q of ['red phone','iphone','lagos'])assert.ok(!match(phone,q),'should not match: '+q);
+console.log('Listing details passed: plan comparison rows, product details clean-up, reused map spot and word search.');

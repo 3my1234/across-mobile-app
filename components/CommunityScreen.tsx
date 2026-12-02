@@ -38,13 +38,14 @@ type Conversation = {
 };
 const history = createChatHistoryCache<ProviderMessage>();
 const snapshots = createChatHistoryCache<any>(4, 5 * 60 * 1000, 100);
-export function CommunityScreen({ token, bottomInset = 0, initialMode = "chats", initialConversationId = "", initialHallRoomId = "", providerWorkspace = false }: {
+export function CommunityScreen({ token, bottomInset = 0, initialMode = "chats", initialConversationId = "", initialHallRoomId = "", providerWorkspace = false, onUpgrade }: {
     token: string;
     bottomInset?: number;
     initialMode?: CommunityMode;
     initialConversationId?: string;
     initialHallRoomId?: string;
     providerWorkspace?: boolean;
+    onUpgrade?: () => void;
 }) {
     const theme = useTheme(), s = useThemedStyles(base), [mode, setMode] = useState<CommunityMode>(initialMode === "town-hall" ? "town-hall" : "chats");
     const [inbox, setInbox] = useState<Conversation[]>(() => snapshots.get(token, "inbox")?.messages || []);
@@ -207,7 +208,7 @@ export function CommunityScreen({ token, bottomInset = 0, initialMode = "chats",
         throw Error("This chat is no longer available."); await open(data.items[0]); }
     const tabs = <View style={s.tabs}>{([['chats', 'Chats'], ['town-hall', 'Town Hall']] as const).map(([key, label]) => <Pressable key={key} ref={tourTarget('chats', key==='chats'?'chats-tab-chats':'chats-tab-hall')} collapsable={false} onPress={() => { setMode(key); setCursor(""); }} style={[s.tab, mode === key && s.active]}><Text style={s.tabText}>{label}</Text></Pressable>)}</View>;
     if (mode === "town-hall" && !selected)
-        return <View style={s.fill}>{tabs}{!!roomNotice&&<Text accessibilityRole="alert" style={{padding:14,color:theme.dark?'#FFB4AB':'#A62525'}}>{roomNotice}</Text>}<CommunityTownHall token={token} bottomInset={bottomInset} initialRoomId={lastHallRoom.current} openChat={openChatID} allowCreate={!providerWorkspace}/></View>;
+        return <View style={s.fill}>{tabs}{!!roomNotice&&<Text accessibilityRole="alert" style={{padding:14,color:theme.dark?'#FFB4AB':'#A62525'}}>{roomNotice}</Text>}<CommunityTownHall token={token} bottomInset={bottomInset} initialRoomId={lastHallRoom.current} openChat={openChatID} allowCreate={!providerWorkspace} onUpgrade={onUpgrade}/></View>;
     if (!token)
         return <View style={s.panel}><Text>Sign in to use Chats and Town Hall.</Text></View>;
     if (selected)

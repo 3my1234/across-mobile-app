@@ -1,7 +1,7 @@
 import {chooseLibraryMedia} from './mediaLibraryPicker';
 import {ProfileTouch} from './ProfileViewer';
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, AppState, Pressable, View} from 'react-native';
+import {ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View} from 'react-native';
 import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {ProviderAccount, verificationImageError} from './nativeProviderPolicy';
@@ -12,6 +12,8 @@ import {profileFields as fields, providerProfilePayload} from './providerProfile
 export function NativeProviderProfile({token, provider, onSaved}: {token: string; provider: ProviderAccount; onSaved: () => Promise<void>}) {
   const c = useAccountDesign(), [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(([key]) => [key, String(provider[key] || '')])));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  // The chosen photo shows in place, dimmed with a spinner, until it is saved.
+  const [uploading, setUploading] = useState<{banner: boolean; uri: string} | null>(null);
   const mounted = useRef(true), flight = useRef(false);
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
   const run = async (action: () => Promise<void>) => {
@@ -23,12 +25,15 @@ export function NativeProviderProfile({token, provider, onSaved}: {token: string
   const media = (banner: boolean) => void run(async () => {
     const result = await chooseLibraryMedia({mediaTypes: ['images'], quality: .8, allowsEditing: true, aspect: banner ? [16, 6] : [1, 1]}); if (result.canceled) return;
     const asset = result.assets[0], mime = asset.mimeType || '';
+    setUploading({banner, uri: asset.uri});
+    try {
     const validation = verificationImageError(mime, asset.fileSize || 0); if (validation) throw new Error(validation);
     if ((asset.fileSize || 0) > 5 * 1024 * 1024) throw new Error('This photo is too big. Choose one of 5 MB or less.');
     const signed = await providerRequest(token, '/providers/me/uploads/presign', {method: 'POST', body: JSON.stringify({filename: asset.fileName || 'profile.jpg', mime_type: mime, purpose: banner ? 'banner' : 'logo',file_size:asset.fileSize})});
     const processed=await putProviderPhoto(signed.upload_url,asset.uri,mime,5*1024*1024,{token,key:signed.key,processing_required:signed.processing_required,active:()=>mounted.current&&AppState.currentState!=='background'&&AppState.currentState!=='inactive'});
     await providerRequest(token, '/providers/me/media', {method: 'PUT', body: JSON.stringify({[banner ? 'banner_url' : 'photo_url']: processed?.url || signed.view_url})});
     if (mounted.current) {setNotice('Photo changed.'); await onSaved();}
+    } finally {if (mounted.current) setUploading(null);}
   });
   const remove = (banner: boolean) => Alert.alert('Remove this photo?', 'You can add another one any time.', [{text: 'Keep image', style: 'cancel'}, {text: 'Remove', style: 'destructive', onPress: () => void run(async () => {await providerRequest(token, '/providers/me/media', {method: 'PUT', body: JSON.stringify({[banner ? 'banner_url' : 'photo_url']: ''})}); if (mounted.current) {setNotice('Photo removed.'); await onSaved();}})}]);
   const save = () => void run(async () => {
@@ -39,7 +44,7 @@ export function NativeProviderProfile({token, provider, onSaved}: {token: string
     await providerRequest(token, '/providers/me', {method: 'PATCH', body: JSON.stringify(providerProfilePayload(form, current))});
     if (mounted.current) {setNotice('Saved.'); await onSaved();}
   });
-  return <View style={{gap: 12}}><View style={{height: 125, backgroundColor: c.soft, borderRadius: 16}}>{provider.provider_identity?.banner_url && <ProfileTouch image={provider.provider_identity.banner_url}><ResilientImage fallbackUri="" uri={provider.provider_identity.banner_url} style={{width: '100%', height: 125, borderRadius: 16}}/></ProfileTouch>}<View style={{position: 'absolute', bottom: -28, left: 14, width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: c.surface, overflow: 'hidden', backgroundColor: c.soft}}>{provider.provider_identity?.avatar_url && <ProfileTouch image={provider.provider_identity.avatar_url} style={{width: '100%', height: '100%'}}><ResilientImage fallbackUri="" uri={provider.provider_identity.avatar_url} style={{width: '100%', height: '100%'}}/></ProfileTouch>}</View></View><View style={{height: 20}}/>{button('Change profile photo', () => media(false))}{button('Change the wide photo at the top', () => media(true))}{!!provider.provider_identity?.avatar_url && button('Remove profile photo', () => remove(false))}{!!provider.provider_identity?.banner_url && button('Remove the wide photo at the top', () => remove(true))}
+  return <View style={{gap: 12}}><View style={{height: 125, backgroundColor: c.soft, borderRadius: 16}}>{uploading?.banner ? <ResilientImage fallbackUri="" uri={uploading.uri} style={{width: '100%', height: 125, borderRadius: 16}}/> : provider.provider_identity?.banner_url && <ProfileTouch image={provider.provider_identity.banner_url}><ResilientImage fallbackUri="" uri={provider.provider_identity.banner_url} style={{width: '100%', height: 125, borderRadius: 16}}/></ProfileTouch>}{uploading?.banner === true && <View style={[StyleSheet.absoluteFill, {alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000066', borderRadius: 16}]}><ActivityIndicator color="#FFF" accessibilityLabel="Uploading your photo"/><Text style={{color: '#FFF', fontWeight: '700', marginTop: 6}}>Uploading your photo…</Text></View>}<View style={{position: 'absolute', bottom: -28, left: 14, width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: c.surface, overflow: 'hidden', backgroundColor: c.soft}}>{uploading && !uploading.banner ? <ResilientImage fallbackUri="" uri={uploading.uri} style={{width: '100%', height: '100%'}}/> : provider.provider_identity?.avatar_url && <ProfileTouch image={provider.provider_identity.avatar_url} style={{width: '100%', height: '100%'}}><ResilientImage fallbackUri="" uri={provider.provider_identity.avatar_url} style={{width: '100%', height: '100%'}}/></ProfileTouch>}{uploading?.banner === false && <View style={[StyleSheet.absoluteFill, {alignItems: 'center', justifyContent: 'center', backgroundColor: '#00000066', borderRadius: 38}]}><ActivityIndicator color="#FFF" accessibilityLabel="Uploading your photo"/></View>}</View></View><View style={{height: 20}}/>{button('Change profile photo', () => media(false))}{button('Change the wide photo at the top', () => media(true))}{!!provider.provider_identity?.avatar_url && button('Remove profile photo', () => remove(false))}{!!provider.provider_identity?.banner_url && button('Remove the wide photo at the top', () => remove(true))}
     {fields.map(([key, label]) => <View key={key} style={{gap: 6}}><Text>{label}</Text><Input accessibilityLabel={label} editable={!busy} value={form[key]} onChangeText={value => setForm(old => ({...old, [key]: value}))} multiline={key === 'description'} keyboardType={key === 'contact_email' ? 'email-address' : key === 'contact_phone' ? 'phone-pad' : 'default'} autoCapitalize={key === 'contact_email' || key === 'website_url' ? 'none' : 'sentences'} style={{borderWidth: 1, borderColor: c.line, borderRadius: 12, padding: 12, minHeight: key === 'description' ? 90 : 46}}/></View>)}
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error} Refresh before you try again.</Text>}{!!notice && <Text accessibilityRole="alert">{notice}</Text>}{busy && <ActivityIndicator/>}{button('Save', save)}<Text>To change your business type or approval, contact Support.</Text>
   </View>;

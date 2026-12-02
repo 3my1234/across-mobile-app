@@ -55,7 +55,7 @@ import { usePrivy, PrivyProvider, useLoginWithOAuth } from "@privy-io/expo";
 import { Product, CartItem, Quote, OrderSummary, Tab, AuthMode, AppStage, SupportTicket, SupportMessage } from "./components/types";
 import { API_URL, TOKEN_KEY, EXPIRY_KEY, CART_KEY, PENDING_PAYMENT_KEY, LOGO, FLUTTERWAVE_LOGO, INTERNATIONAL_TRACKING_STAGES, LOCAL_TRACKING_STAGES, BOTTOM_NAV_HEIGHT } from "./components/config";
 import { ProfileViewerProvider } from "./components/ProfileViewer";
-import { money, fetchWithTimeout, fetchJSONWithTimeout, fetchHistoryJSON, sleep, mapProduct, normalizeMediaUrl } from "./components/utils";
+import { money, fetchWithTimeout, fetchJSONWithTimeout, fetchHistoryJSON, sleep, mapProduct, normalizeMediaUrl, productMatchesSearch } from "./components/utils";
 import {readPublicCatalog, writePublicCatalog} from './components/publicCatalogCache';
 import {publicImageCachePolicy} from './components/publicImageCache';
 import {Image as CachedImage} from 'expo-image';
@@ -399,8 +399,7 @@ function AcrossApp() {
       filtered = filtered.filter(p => p.category_path?.some(c => c.toLowerCase() === selectedCategory.toLowerCase()));
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      filtered = filtered.filter(p => p.title.toLowerCase().includes(q) || p.category_path?.some(c => c.toLowerCase().includes(q)) || p.sku.toLowerCase().includes(q));
+      filtered = filtered.filter(p => productMatchesSearch(p, searchQuery));
     }
     return filtered;
   }, [products, internationalProducts, stockView, catalogCountry, selectedCategory, searchQuery]);
@@ -1880,6 +1879,8 @@ function AcrossApp() {
     }
   }
 
+  // The new picture shows at once with a spinner until it is saved.
+  const [avatarUploading, setAvatarUploading] = useState(false);
   async function pickAvatar() {
     if (!token) { Alert.alert("Please sign in again", "You were signed out to keep your account safe."); return; }
     const result = await chooseLibraryMedia({ mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
@@ -1890,7 +1891,7 @@ function AcrossApp() {
     const mimeType = asset.mimeType || "image/jpeg";
     const filename = asset.fileName || `avatar-${Date.now()}.jpg`;
     setProfileAvatar(asset.uri);
-    setBusy(true);
+    setBusy(true); setAvatarUploading(true);
     try {
       const presignResponse = await fetch(`${API_URL}/api/v1/uploads/presign`, {
         method: "POST",
@@ -1919,7 +1920,7 @@ function AcrossApp() {
       setProfileAvatar(previousAvatar);
       Alert.alert("The photo did not upload", error instanceof Error ? error.message : "Please try again");
     } finally {
-      setBusy(false);
+      setBusy(false); setAvatarUploading(false);
     }
   }
   const countryNotice = detectedCountryCode && !buyerMarkets.some(market => market.country_code === detectedCountryCode)
@@ -2034,7 +2035,8 @@ function AcrossApp() {
           <KeyboardFrame behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
           <ScrollView ref={accountScrollRef} alwaysBounceVertical keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets style={{backgroundColor:accountColors.background}} contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: keyboardVisible ? 180 : bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}>
             <View style={[s.accountHero,{backgroundColor:accountColors.surface,borderWidth:1,borderColor:accountColors.line,borderRadius:18}]}>
-              <Pressable onPress={pickAvatar}>
+              <Pressable onPress={pickAvatar} disabled={avatarUploading} accessibilityLabel={avatarUploading ? "Uploading your picture" : "Change profile picture"}>
+                {avatarUploading && <View style={{ position: "absolute", zIndex: 2, width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "#00000066" }}><ActivityIndicator color="#FFF" /></View>}
                 {profileAvatar ? <Image source={{ uri: profileAvatar }} style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: theme.color("#F0F0F0", "backgroundColor") }} />
                 : <View style={[s.accountAvatar,{backgroundColor:accountColors.dark?"#174B39":"#14533D",borderWidth:2,borderColor:accountColors.accent}]}><Text style={{fontSize:25,fontWeight:"700",color:"#FFF"}}>{(profileName||"A").slice(0,1).toUpperCase()}</Text></View>}
               </Pressable>
@@ -2049,7 +2051,7 @@ function AcrossApp() {
                 <Text style={s.panelTitle}>Edit Profile</Text>
                 <Pressable onPress={pickAvatar} style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 }}>
                   <Ionicons name="camera-outline" size={24} color={theme.color("#FF4747")} />
-                  <Text style={{ color: theme.color("#FF4747", "color"), fontWeight: "700" }}>Change profile picture</Text>
+                  <Text style={{ color: theme.color("#FF4747", "color"), fontWeight: "700" }}>{avatarUploading ? "Uploading your picture…" : "Change profile picture"}</Text>
                 </Pressable>
                 <TextInput style={s.input} value={profileName} onChangeText={setProfileName} onFocus={event => revealFocusedInput(accountScrollRef, event.nativeEvent.target)} placeholder="Full name" />
                 <TextInput style={s.input} value={profilePhone} onChangeText={setProfilePhone} onFocus={event => revealFocusedInput(accountScrollRef, event.nativeEvent.target)} placeholder="Phone number" keyboardType="phone-pad" />

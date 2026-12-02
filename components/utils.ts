@@ -191,3 +191,20 @@ export function mapProduct(raw: any): import("./types").Product {
     details: productDetailsOf(raw.details ?? raw.factory_details?.details)
   };
 }
+
+// Search words: lower case, letters/digits only, plural endings trimmed, at most 8.
+export function searchWords(query: string): string[] {
+  return query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 2).map(word =>
+    word.length > 4 && word.endsWith("ies") ? word.slice(0, -3)
+      : word.length > 3 && /(sh|ch|x)es$/.test(word) ? word.slice(0, -2)
+      : word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word).slice(0, 8);
+}
+
+// Every word must appear somewhere about the product, in any order.
+export function productMatchesSearch(product: import("./types").Product, query: string): boolean {
+  const words = searchWords(query);
+  if (!words.length) return true;
+  const text = [product.title, product.description, ...(product.category_path || []), product.sku, product.provider_name, product.provider_identity?.name, product.inventory_city,
+    product.details?.brand, ...(product.details?.colors || []), ...(product.details?.sizes || []), product.details?.condition].filter(Boolean).join(" ").toLowerCase();
+  return words.every(word => text.includes(word));
+}
