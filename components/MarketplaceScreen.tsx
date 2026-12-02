@@ -147,6 +147,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const styles = useThemedStyles(baseStyles);
   const { width: viewportWidth } = useWindowDimensions();
   const [showDrivers,setShowDrivers]=useState(false);
+  const [openingDriver,setOpeningDriver]=useState(false);
   const [showFlights,setShowFlights]=useState(false);
   const [reviewVersion,setReviewVersion]=useState(0);
   const [showJobs,setShowJobs]=useState(!!initialJobId),[jobLinkTarget,setJobLinkTarget]=useState(initialJobId),[jobConversation,setJobConversation]=useState('');
@@ -761,7 +762,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
 
   if(showJobs)return <JobsScreen token={token||''} active={active&&discoveryActive} initialJobId={jobLinkTarget} onClose={()=>{setShowJobs(false);setJobLinkTarget('');}} onConversation={id=>{setShowJobs(false);setJobConversation(id);}}/>;
   if(showFlights)return <FlightSearch token={token} onClose={()=>setShowFlights(false)} onSent={id=>{setShowFlights(false);if(id){initialConversationHandled.current='';setJobConversation(id);}}}/>;
-  if(showDrivers)return <NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{setShowDrivers(false);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver is no longer available.');await openListing(await response.json());}catch(error){Alert.alert('Driver not available',error instanceof Error?error.message:'Please refresh the page.');}})();}}/>;
+  if(showDrivers)return <View style={{flex:1}}><NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{if(openingDriver)return;setOpeningDriver(true);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver is no longer available.');const listing=await response.json();setShowDrivers(false);await openListing(listing);}catch(error){Alert.alert('Driver not available',error instanceof Error?error.message:'Please refresh the page.');}finally{setOpeningDriver(false);}})();}}/>{openingDriver&&<View pointerEvents="auto" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',backgroundColor:'#00000055'}]}><ActivityIndicator size="large" color="#FFF" accessibilityLabel="Opening the driver"/></View>}</View>;
   return (
     <View style={styles.fill}>
       <View style={styles.modeBar}>

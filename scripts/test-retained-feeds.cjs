@@ -40,7 +40,7 @@ const nearby=find(marketplace,n=>ts.isJsxSelfClosingElement(n)&&n.tagName.getTex
 assert.equal(nearby.length,1);
 const nearbyActive=nearby[0].attributes.properties.find(p=>p.name?.getText(marketplace)==='active');
 assert.equal(nearbyActive.initializer.expression.getText(marketplace),'active&&discoveryActive','nearby receives actual tab and overlay visibility');
-const nearbyBranch=find(marketplace,n=>ts.isIfStatement(n)&&ts.isReturnStatement(n.thenStatement)&&n.thenStatement.expression===nearby[0]);
+const nearbyBranch=find(marketplace,n=>ts.isIfStatement(n)&&ts.isReturnStatement(n.thenStatement)&&!!n.thenStatement.expression&&n.thenStatement.expression.pos<=nearby[0].pos&&n.thenStatement.expression.end>=nearby[0].end);
 assert.equal(nearbyBranch.length,1);assert.equal(nearbyBranch[0].expression.getText(marketplace),'showDrivers','tab switches retain nearby pickup/filter state instead of remounting it');
 const callbacks=find(marketplace,n=>ts.isCallExpression(n)&&n.expression.getText(marketplace)==='useEffect').map(n=>n.arguments[0]);
 const loading=callbacks.find(n=>n.getText(marketplace).includes('const timer = setTimeout'));
