@@ -17,6 +17,7 @@ import {isFlightService} from './flightCards';
 import {useBusinessContact} from './useBusinessContact';
 import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
+import {ProfileTouch} from './ProfileViewer';
 
 export function sponsoredCards(cards:DiscoveryCard[],selected:DiscoveryCard) {
  const seen=new Set<string>();
@@ -61,16 +62,21 @@ function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
  </View>;
 }
 // TikTok-style counts down the right edge: an icon in a circle, the number under it.
-function AdvertRail({stats}:{stats?:DiscoveryCard['stats']}) {
+function AdvertRail({stats,card}:{stats?:DiscoveryCard['stats'];card?:DiscoveryCard}) {
  const labels=advertStatLabels(stats);
  const views=Number(stats?.views)||0, asked=Number(stats?.asked)||0;
  const items:{icon:React.ComponentProps<typeof Ionicons>['name'];value:string;caption:string;label:string;color?:string}[]=[];
  items.push({icon:'eye',value:compactCount(views),caption:views===1?'view':'views',label:labels.views||'No views yet'});
  if(labels.asked)items.push({icon:'chatbubble-ellipses',value:compactCount(asked),caption:'asked',label:labels.asked});
- return <View pointerEvents="none" style={styles.rail}>{items.map(item=><View key={item.icon} accessible accessibilityRole="text" accessibilityLabel={item.label} style={{alignItems:'center',gap:3}}>
+ const identity=card?.provider_identity, providerID=identity?.id||card?.provider_id||'', name=identity?.name||card?.provider_name||'Provider', avatar=identity?.avatar_url||'';
+ return <View pointerEvents="box-none" style={styles.rail}>
+  {/* The provider's picture at the top of the side rail, as on TikTok: tap for their page, hold to see the picture big. */}
+  {!!providerID&&<ProfileTouch target={{kind:'provider',id:providerID,name,avatar_url:avatar,identity}} image={avatar||undefined}><View style={styles.railAvatar}>{avatar?<Image source={{uri:avatar}} style={{width:'100%',height:'100%'}} contentFit="cover" accessible={false}/>:<Text style={{color:'#FFF',fontSize:20,fontWeight:'800'}}>{name.trim().charAt(0).toUpperCase()||'P'}</Text>}</View></ProfileTouch>}
+  {items.map(item=><View key={item.icon} pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={item.label} style={{alignItems:'center',gap:3}}>
   <View style={styles.railIcon}><Ionicons name={item.icon} size={24} color={item.color||'#FFF'}/></View>
   <Text style={styles.railValue}>{item.value}</Text><Text style={styles.railCaption}>{item.caption}</Text>
- </View>)}</View>;
+ </View>)}
+ </View>;
 }
 function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false,box}:{box:{width:number;height:number};uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);
@@ -209,7 +215,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
       {!!pageError&&<Pressable accessibilityRole="button" onPress={()=>{setPageError('');}}><Text style={styles.copy}>{pageError}</Text></Pressable>}
      </View>
      <View style={{gap:10,width:112}}>
-      <AdvertRail stats={item.stats}/>
+      <AdvertRail stats={item.stats} card={item}/>
       <Pressable accessibilityRole="button" disabled={opening||!settled||row!==index||access.checking||access.own} onPress={()=>void message()} style={styles.button}><Ionicons name="chatbubble-outline" size={24} color="#FFF"/><Text style={styles.action}>{access.own?'This is yours':opening?'Opening…':access.error?'Try again':'Message provider'}</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={()=>{onClose();onDetails(item);}} style={styles.button}><Ionicons name="information-circle-outline" size={24} color="#FFF"/><Text style={styles.action}>See details</Text></Pressable>
      </View>
@@ -232,6 +238,7 @@ const styles=StyleSheet.create({
  title:{color:'#FFF',fontSize:23,fontWeight:'700'},copy:{color:'#FFF',fontSize:14},
  rail:{position:'absolute',bottom:'100%',right:-22,width:56,alignItems:'center',gap:16,marginBottom:22},
  railIcon:{width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center',backgroundColor:'#00000080'},
+ railAvatar:{width:50,height:50,borderRadius:25,borderWidth:2,borderColor:'#FFF',overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:'#1E5A47'},
  railValue:{color:'#FFF',fontSize:15,fontWeight:'700',textShadowColor:'#000000AA',textShadowRadius:3},
  railCaption:{color:'#FFF',fontSize:11,marginTop:-3,textShadowColor:'#000000AA',textShadowRadius:3},
  button:{minHeight:68,padding:9,borderRadius:14,borderWidth:1,borderColor:'#FFFFFF60',backgroundColor:'#000000B0',alignItems:'center',gap:4},action:{color:'#FFF',fontSize:13,fontWeight:'600',textAlign:'center'},
