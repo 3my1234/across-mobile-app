@@ -13,6 +13,7 @@ import {subscribeRealtime} from './components/realtimeClient';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {NativeReferrals} from './components/NativeReferrals';
+import {SavedAdverts} from './components/SavedAdverts';
 import {validateSignupReferral} from './components/referralApi';
 import {ProviderEntryGate, WorkspaceIntent} from './components/ProviderEntryGate';
 import {rememberSignupWorkspace, signupWorkspaceFor} from './components/workspaceIntent';
@@ -169,6 +170,7 @@ function AcrossApp() {
   const [authMode, setAuthMode] = useState<AuthMode>("welcome");
   const [referralCode,setReferralCode] = useState("");
   const [showReferrals,setShowReferrals] = useState(false);
+  const [showSaved,setShowSaved] = useState(false);
   const [workspaceIntent, setWorkspaceIntent] = useState<WorkspaceIntent>("auto");
   const [showCustomerEntryAds, setShowCustomerEntryAds] = useState(false);
   const googleWorkspaceIntent = useRef<WorkspaceIntent>('auto');
@@ -877,7 +879,7 @@ function AcrossApp() {
       SecureStore.deleteItemAsync(CART_KEY),
       SecureStore.deleteItemAsync(PENDING_PAYMENT_KEY)
     ]);
-    setReferralCode(""); setShowReferrals(false);
+    setReferralCode(""); setShowReferrals(false); setShowSaved(false);
     setWorkspaceEntryToken(null); setWorkspaceIntent("auto"); setProviderWorkspaceVisible(false);
     setToken(null); setDiscoveryServiceID('');
     setProducts([]);
@@ -2071,6 +2073,7 @@ function AcrossApp() {
             )}
             <Pressable accessibilityLabel="Open My business" style={s.quickLinkCard} onPress={()=>{setProviderWorkspaceRoute('');setProviderWorkspaceVisible(true);}}><AccountIcon name="storefront-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>My business / Start selling</Text><Text style={s.quickLinkMeta}>Sell products or offer services with this same account.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
             <Pressable style={s.quickLinkCard} onPress={()=>{setActiveTab('home');replayTour('customer');}}><AccountIcon name="help-circle-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Show me around</Text><Text style={s.quickLinkMeta}>A short guide to the app.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
+            <Pressable style={s.quickLinkCard} onPress={()=>setShowSaved(true)}><AccountIcon name="bookmark-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Saved adverts</Text><Text style={s.quickLinkMeta}>Adverts you saved with the bookmark.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
             <Pressable style={s.quickLinkCard} onPress={()=>setShowReferrals(true)}><AccountIcon name="gift-outline"/><View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>Invite people and earn XP</Text><Text style={s.quickLinkMeta}>Share your code and see what you have earned.</Text></View><Ionicons name="chevron-forward" size={18}/></Pressable>
             <View onLayout={event=>{rewardsOffset.current=event.nativeEvent.layout.y;}}>{xpReserved>0&&<Text style={s.muted}>{xpReserved} XP kept aside for a payment you have not finished.</Text>}<XPRewardSummary balance={xpBalance} claimed={xpClaimed} busy={busy} onClaim={()=>void claimDailyXP()}/></View>
             {withdrawalEnabled && token && <View style={accountCard}><XPWithdrawalPanel key={token} token={token} balance={xpBalance} onRefresh={()=>loadXPBalance(token)}/></View>}
@@ -2277,6 +2280,7 @@ function AcrossApp() {
       {token&&(providerWorkspaceVisible||showCustomerEntryAds)&&<CustomerEntryCover/>}
       {providerWorkspaceVisible&&token&&<ProviderWorkspace key={token} token={token} notificationUnreadCount={unreadCount} onNotificationReadAll={()=>{void loadNotifications(token);}} route={providerWorkspaceRoute} onOpenNotification={notification=>{void openNotification(notification);}} onClose={()=>{setProviderWorkspaceVisible(false);setActiveTab('home');setShowCustomerEntryAds(true);void loadProfile(token);}} onSignedOut={()=>void logout()} onOpenSettings={()=>{setProviderToolReturn({token,route:'view=more'});setProviderWorkspaceVisible(false);setActiveTab('account');setShowSettings(true);}} onOpenSupport={ticketId=>{setProviderToolReturn({token,route:'view=more'});void openNotification({notification_type:'ticket_reply',ticket_id:ticketId});}}/>}
       {!providerWorkspaceVisible&&token&&showCustomerEntryAds&&<CustomerEntryAds key={token} token={token} market={{country:catalogCountry,state:catalogState,city:catalogCity}} onClose={()=>setShowCustomerEntryAds(false)} onDetails={openDiscoveryCard}/>}
+      {showSaved&&token&&<SavedAdverts key={token} token={token} onClose={()=>setShowSaved(false)} onOpen={item=>{setShowSaved(false);openDiscoveryCard({kind:item.kind,id:item.id,provider_id:item.provider_id,provider_name:item.provider_name,title:item.title,categories:[],city:item.city,image_urls:item.image_urls||[],price:item.price,currency:item.currency,placement:'similar',receipt:''});}}/>}
       {showReferrals&&token&&<NativeReferrals key={token} token={token} onClose={()=>setShowReferrals(false)} onOpenXP={()=>{setShowReferrals(false);void openNotification({notification_type:"xp_earned"});}}/>}
     </View>
     </ProfileViewerProvider>

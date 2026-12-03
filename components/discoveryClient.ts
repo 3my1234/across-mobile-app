@@ -85,6 +85,8 @@ async function loadDiscoveryFeed(context:Context):Promise<Feed> {
 // Queue only genuine UI events. Serving a feed does not enqueue impressions.
 // No private chat text, account identifiers or raw history is sent/stored.
 export function recordDiscovery(card:DiscoveryCard,type:'impression'|'click'|'detail_open'|'contact_tap'|'view',visibleMS?:number) {
+ // Saved adverts open without a feed receipt; there is nothing to measure for them.
+ if(!card.receipt)return;
  if(type==='impression'&&(!visibleMS||visibleMS<1000))return;
  if(type==='impression'){recentlyVisible.delete(card.kind+':'+card.id);recentlyVisible.set(card.kind+':'+card.id,Date.now());if(recentlyVisible.size>24)recentlyVisible.delete(recentlyVisible.keys().next().value!);}
  const key=card.receipt+':'+type;if(seen.has(key))return;if(seen.size>=2000)seen.delete(seen.values().next().value!);seen.add(key);

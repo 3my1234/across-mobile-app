@@ -47,7 +47,7 @@ const loading=callbacks.find(n=>n.getText(marketplace).includes('const timer = s
 const polling=callbacks.find(n=>n.getText(marketplace).includes('let stopped=false, busy=false'));
 assert.ok(loading);assert.ok(polling);
 let calls=0,subscriptions=0,next=0;const timers=new Map();
-const context={active:false,token:'buyer',mode:'explore',selectedConversation:null,chatBusy:{current:false},threadInFlight:{current:false},conversationRef:{current:null},threadLoader:{current:async()=>{}},
+const context={listingsLoadedAt:{current:{key:'',at:0}},listingQueryRef:{current:'q'},Date,active:false,token:'buyer',mode:'explore',selectedConversation:null,chatBusy:{current:false},threadInFlight:{current:false},conversationRef:{current:null},threadLoader:{current:async()=>{}},
  loadListings:()=>calls++,loadRequests:()=>calls++,loadConversations:()=>calls++,
  setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id),setInterval:fn=>{timers.set(++next,fn);return next;},clearInterval:id=>timers.delete(id),
  AppState:{currentState:'active',addEventListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}},Notifications:{addNotificationReceivedListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}},subscribeRealtime:()=>()=>{}};
@@ -56,5 +56,7 @@ assert.equal(effect(loading),undefined);assert.equal(effect(polling),undefined);
 context.active=true;const cleanLoad=effect(loading),cleanPoll=effect(polling);assert.equal(timers.size,2);assert.equal(subscriptions,2);
 timers.values().next().value();assert.equal(calls,1,'visible services still load');
 cleanLoad();cleanPoll();assert.equal(timers.size,0);assert.equal(subscriptions,0,'leaving the tab removes polling and foreground listeners');
+// Coming back within a minute keeps the same list instead of reloading every card.
+context.listingsLoadedAt.current={key:'q',at:Date.now()};assert.equal(effect(loading),undefined,'fresh list: no reload on return');assert.equal(timers.size,0);context.listingsLoadedAt.current={key:'q',at:Date.now()-61000};const staleLoad=effect(loading);assert.equal(timers.size,1,'older than a minute reloads');staleLoad();
 context.active=false;effect(loading);effect(polling);assert.equal(timers.size,0);
 console.log('Retained feeds passed: lazy mount, stable image/scroll state, account isolation, hidden accessibility and service timer cleanup.');

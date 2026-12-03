@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,FlatList,Modal,Pressable,StyleSheet,View} from 'react-native';
+import {ActivityIndicator,Alert,Animated,AppState,FlatList,Modal,Pressable,Share,StyleSheet,View} from 'react-native';
 import {hlsBufferOptions,listingVideoSource,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import {useBusinessContact} from './useBusinessContact';
 import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
 import {ProfileTouch} from './ProfileViewer';
+import {myAdvertReactions,setAdvertReaction,type AdvertReaction} from './advertReactions';
 
 export function sponsoredCards(cards:DiscoveryCard[],selected:DiscoveryCard) {
  const seen=new Set<string>();
@@ -61,22 +62,51 @@ function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
   <Text style={{color:'#FFF',fontSize:13,fontWeight:'600',marginLeft:4}}>{labels.rating||'No reviews yet'}</Text>
  </View>;
 }
-// TikTok-style counts down the right edge: an icon in a circle, the number under it.
-function AdvertRail({stats,card}:{stats?:DiscoveryCard['stats'];card?:DiscoveryCard}) {
+// TikTok-style rail down the right edge: the provider's picture, then heart, views,
+// people who asked, save and share. Plain icons with a thin dark outline, no circles.
+// Heart and save are drawn as shapes: Android's "high contrast text" turns font icons
+// white, and a hearted advert must stay red.
+const HEART_PATH='M256 448a32 32 0 01-18-5.57c-78.59-53.35-112.62-89.93-131.39-112.8-40-48.75-59.15-98.8-58.61-153C48.63 114.52 98.46 64 159.08 64c44.08 0 74.61 24.83 92.39 45.51a6 6 0 009.06 0C278.31 88.81 308.84 64 352.92 64c60.62 0 110.45 50.52 111.08 112.64.54 54.21-18.63 104.26-58.61 153-18.77 22.87-52.8 59.45-131.39 112.8a32 32 0 01-18 5.56z';
+const BOOKMARK_PATH='M400 480a16 16 0 01-10.63-4L256 357.41 122.63 476A16 16 0 0196 464V96a64.07 64.07 0 0164-64h192a64.07 64.07 0 0164 64v368a16 16 0 01-16 16z';
+const SHARE_PATH='M58.79 439.13A16 16 0 0148 424c0-73.1 14.68-131.56 43.65-173.77 35-51 90.21-78.46 164.35-81.87V88a16 16 0 0127.05-11.57l176 168a16 16 0 010 23.14l-176 168A16 16 0 01256 424v-79.77c-45 1.36-79 8.65-106.07 22.64-29.25 15.12-50.46 37.71-73.32 67a16 16 0 01-17.82 5.28z';
+export const LOVED_RED='#FE2C55', SAVED_YELLOW='#FACE15';
+function RailShape({path,color}:{path:string;color:string}) {
+ return <Svg width={RAIL_ICON} height={RAIL_ICON} viewBox="0 0 512 512"><Path d={path} fill={color} stroke="rgba(0,0,0,0.35)" strokeWidth={14} strokeLinejoin="round"/></Svg>;
+}
+const RAIL_ICON=30;
+type RailProps={stats?:DiscoveryCard['stats'];card?:DiscoveryCard;loved?:boolean;saved?:boolean;loves?:number;saves?:number;onLove?:()=>void;onSave?:()=>void;onShare?:()=>void};
+function AdvertRail({stats,card,loved=false,saved=false,loves,saves,onLove,onSave,onShare}:RailProps) {
  const labels=advertStatLabels(stats);
  const views=Number(stats?.views)||0, asked=Number(stats?.asked)||0;
- const items:{icon:React.ComponentProps<typeof Ionicons>['name'];value:string;caption:string;label:string;color?:string}[]=[];
- items.push({icon:'eye',value:compactCount(views),caption:views===1?'view':'views',label:labels.views||'No views yet'});
- if(labels.asked)items.push({icon:'chatbubble-ellipses',value:compactCount(asked),caption:'asked',label:labels.asked});
+ const loveCount=Math.max(0,loves??(Number(stats?.loves)||0)), saveCount=Math.max(0,saves??(Number(stats?.saves)||0));
+ // A heart pops like TikTok's when it turns red.
+ const pop=useRef(new Animated.Value(1)).current;
+ const love=()=>{if(!loved)Animated.sequence([Animated.timing(pop,{toValue:1.35,duration:110,useNativeDriver:true}),Animated.spring(pop,{toValue:1,friction:4,useNativeDriver:true})]).start();onLove?.();};
  const identity=card?.provider_identity, providerID=identity?.id||card?.provider_id||'', name=identity?.name||card?.provider_name||'Provider', avatar=identity?.avatar_url||'';
  return <View pointerEvents="box-none" style={styles.rail}>
   {/* The provider's picture at the top of the side rail, as on TikTok: tap for their page, hold to see the picture big. */}
-  {!!providerID&&<ProfileTouch target={{kind:'provider',id:providerID,name,avatar_url:avatar,identity}} image={avatar||undefined}><View style={styles.railAvatar}>{avatar?<Image source={{uri:avatar}} style={{width:'100%',height:'100%'}} contentFit="cover" accessible={false}/>:<Text style={{color:'#FFF',fontSize:20,fontWeight:'800'}}>{name.trim().charAt(0).toUpperCase()||'P'}</Text>}</View></ProfileTouch>}
-  {items.map(item=><View key={item.icon} pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={item.label} style={{alignItems:'center',gap:3}}>
-  <View style={styles.railIcon}><Ionicons name={item.icon} size={24} color={item.color||'#FFF'}/></View>
-  <Text style={styles.railValue}>{item.value}</Text><Text style={styles.railCaption}>{item.caption}</Text>
- </View>)}
+  {!!providerID&&<ProfileTouch target={{kind:'provider',id:providerID,name,avatar_url:avatar,identity}} image={avatar||undefined}><View style={styles.railAvatar}>{avatar?<Image source={{uri:avatar}} style={{width:'100%',height:'100%'}} contentFit="cover" accessible={false}/>:<Text style={{color:'#FFF',fontSize:18,fontWeight:'800'}}>{name.trim().charAt(0).toUpperCase()||'P'}</Text>}</View></ProfileTouch>}
+  <Pressable accessibilityRole="button" accessibilityState={{selected:loved}} accessibilityLabel={loved?`You love this. ${loveCount} ${loveCount===1?'heart':'hearts'}. Tap to take it back`:`Love this. ${loveCount} ${loveCount===1?'heart':'hearts'}`} hitSlop={8} onPress={love} style={styles.railItem}>
+   <Animated.View style={{transform:[{scale:pop}]}}><RailShape path={HEART_PATH} color={loved?LOVED_RED:'#FFF'}/></Animated.View>
+   <Text style={styles.railValue}>{compactCount(loveCount)}</Text>
+  </Pressable>
+  <View pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={labels.views||'No views yet'} style={styles.railItem}>
+   <Ionicons name="eye" size={RAIL_ICON-2} color="#FFF" style={styles.railGlyph}/><Text style={styles.railValue}>{compactCount(views)}</Text>
+  </View>
+  {!!labels.asked&&<View pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={labels.asked} style={styles.railItem}>
+   <Ionicons name="chatbubble-ellipses" size={RAIL_ICON-2} color="#FFF" style={styles.railGlyph}/><Text style={styles.railValue}>{compactCount(asked)}</Text>
+  </View>}
+  <Pressable accessibilityRole="button" accessibilityState={{selected:saved}} accessibilityLabel={saved?'Saved. Tap to remove from your saved adverts':'Save this advert'} hitSlop={8} onPress={onSave} style={styles.railItem}>
+   <RailShape path={BOOKMARK_PATH} color={saved?SAVED_YELLOW:'#FFF'}/><Text style={styles.railValue}>{compactCount(saveCount)}</Text>
+  </Pressable>
+  <Pressable accessibilityRole="button" accessibilityLabel="Share this advert" hitSlop={8} onPress={onShare} style={styles.railItem}>
+   <RailShape path={SHARE_PATH} color="#FFF"/><Text style={styles.railValue}>Share</Text>
+  </Pressable>
  </View>;
+}
+export function advertShareText(card:DiscoveryCard) {
+ const price=card.price===null||card.price_mode==='quote'?'Ask for the price':`${card.price_mode==='from'?'From ':''}${card.currency} ${Number(card.price).toLocaleString('en-NG')}`;
+ return `${card.title} (${price}) on ATL Xpres. Find it in the ATL Xpres app: https://atlxpres.com`;
 }
 function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false,box}:{box:{width:number;height:number};uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);
@@ -143,6 +173,11 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const [retried,setRetried]=useState(new Set<string>());
  const alive=useRef(true),busy=useRef(false),scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const inset=useSafeAreaInsets(),card=feed[index]||selected;
+ // Hearts and saves: what this person did (asked once per advert) and live counts.
+ const [mine,setMine]=useState<Record<string,{love?:boolean;save?:boolean}>>({});
+ const [counts,setCounts]=useState<Record<string,{love?:number;save?:number}>>({});
+ const askedMine=useRef(new Set<string>()),reacting=useRef(new Set<string>());
+ const [expanded,setExpanded]=useState('');
  const muted=sound.id===card.id?sound.muted:false;
  const access=useBusinessContact(token,card.provider_id);
  const onScreen=active&&foreground&&!chat&&!opening,visible=onScreen&&settled;
@@ -173,6 +208,28 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   finally{paging.current=false;if(alive.current)setPageLoading(false);}
  },[active,foreground,hasMore,chat,pageError,token,market.country,market.state,market.city,market.search]);
  useEffect(()=>{if(!pageError&&hasMore&&index>=feed.length-2)void more();},[more,pageError,hasMore,index,feed.length,foreground]);
+ useEffect(()=>{
+  if(!token)return;
+  const keys=feed.map(adKey).filter(key=>!askedMine.current.has(key)).slice(0,50);
+  if(!keys.length)return;
+  keys.forEach(key=>askedMine.current.add(key));
+  void myAdvertReactions(token,keys).then(result=>{if(!alive.current)return;setMine(previous=>{const next={...previous};for(const key of keys){if(next[key])continue;next[key]={love:result.loved.has(key),save:result.saved.has(key)};}return next;});}).catch(()=>{keys.forEach(key=>askedMine.current.delete(key));});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[token,feed]);
+ async function react(item:DiscoveryCard,reaction:AdvertReaction) {
+  if(!token){Alert.alert('Please sign in',reaction==='love'?'Sign in to love adverts.':'Sign in to save adverts.');return;}
+  const key=adKey(item),busyKey=key+':'+reaction;
+  if(reacting.current.has(busyKey))return;
+  reacting.current.add(busyKey);
+  const was=!!mine[key]?.[reaction],base=counts[key]?.[reaction]??(Number(reaction==='love'?item.stats?.loves:item.stats?.saves)||0);
+  // Change at once, like TikTok; put it back if the server says no.
+  setMine(previous=>({...previous,[key]:{...previous[key],[reaction]:!was}}));
+  setCounts(previous=>({...previous,[key]:{...previous[key],[reaction]:Math.max(0,base+(was?-1:1))}}));
+  try{const total=await setAdvertReaction(token,item.kind,item.id,reaction,!was);if(alive.current)setCounts(previous=>({...previous,[key]:{...previous[key],[reaction]:total}}));}
+  catch(error){if(!alive.current)return;setMine(previous=>({...previous,[key]:{...previous[key],[reaction]:was}}));setCounts(previous=>({...previous,[key]:{...previous[key],[reaction]:base}}));Alert.alert(reaction==='love'?'Your heart did not save':'The advert was not saved',error instanceof Error?error.message:'Please try again.');}
+  finally{reacting.current.delete(busyKey);}
+ }
+ const share=(item:DiscoveryCard)=>{void Share.share({message:advertShareText(item)}).catch(()=>Alert.alert('Could not share','Please try again.'));};
  const close=()=>{if(chat)setChat(null);else onClose();};
  async function message() {
   if(busy.current||!settled||access.checking||access.own)return;
@@ -203,21 +260,23 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
         prepared next video is the same one that plays when the swipe lands. */}
     {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
-    <View style={[styles.caption,{bottom:inset.bottom+24}]}>
-     <View style={{flex:1,gap:7}}>
+    <View style={[styles.caption,{bottom:inset.bottom+8}]}>
+     {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
+     return <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityHint={long?(open?'Shows less':'Shows the full name and title'):undefined} disabled={!long} onPress={()=>setExpanded(open?'':adKey(item))} style={{flex:1,gap:4}}>
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
-      <Text style={styles.copy}>{item.provider_identity?.name||item.provider_name||'Provider'}</Text>
-      <Text numberOfLines={3} style={styles.title}>{item.title}</Text>
+      <Text numberOfLines={open?undefined:1} style={[styles.copy,{fontWeight:'700'}]}>{name}</Text>
+      <Text numberOfLines={open?4:1} style={styles.title}>{item.title}</Text>
+      {long&&<Text style={styles.more}>{open?'Show less':'More'}</Text>}
       <AdvertStars stats={item.stats}/>
-      <Text style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for the price':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
+      <Text numberOfLines={1} style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for the price':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
       {failed.has(item.id)&&<Text style={styles.copy}>The video did not load. Here is the photo.</Text>}
-      <Text style={[styles.copy,{fontSize:12,marginTop:12}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?'More adverts':"You've seen all the adverts for now"}</Text>
+      <Text style={[styles.copy,{fontSize:11,opacity:.85}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?'More adverts':"You've seen all the adverts for now"}</Text>
       {!!pageError&&<Pressable accessibilityRole="button" onPress={()=>{setPageError('');}}><Text style={styles.copy}>{pageError}</Text></Pressable>}
-     </View>
-     <View style={{gap:10,width:112}}>
-      <AdvertRail stats={item.stats} card={item}/>
-      <Pressable accessibilityRole="button" disabled={opening||!settled||row!==index||access.checking||access.own} onPress={()=>void message()} style={styles.button}><Ionicons name="chatbubble-outline" size={24} color="#FFF"/><Text style={styles.action}>{access.own?'This is yours':opening?'Opening…':access.error?'Try again':'Message provider'}</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={()=>{onClose();onDetails(item);}} style={styles.button}><Ionicons name="information-circle-outline" size={24} color="#FFF"/><Text style={styles.action}>See details</Text></Pressable>
+     </Pressable>;})()}
+     <View style={{gap:6,width:84}}>
+      <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)}/>
+      <Pressable accessibilityRole="button" disabled={opening||!settled||row!==index||access.checking||access.own} onPress={()=>void message()} style={styles.button}><Ionicons name="chatbubble-outline" size={17} color="#FFF"/><Text style={styles.action}>{access.own?'This is yours':opening?'Opening…':access.error?'Try again':'Message provider'}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={()=>{onClose();onDetails(item);}} style={styles.button}><Ionicons name="information-circle-outline" size={17} color="#FFF"/><Text style={styles.action}>See details</Text></Pressable>
      </View>
     </View>
    </View>}/>}
@@ -230,16 +289,19 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   </View>
  </Modal>;
 }
+const shadow={textShadowColor:'#000000B0',textShadowRadius:4,textShadowOffset:{width:0,height:1}};
 const styles=StyleSheet.create({
  header:{position:'absolute',left:12,right:12,flexDirection:'row',alignItems:'center',gap:8},
  icon:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:24,backgroundColor:'#000000A0'},
- caption:{position:'absolute',left:12,right:12,flexDirection:'row',alignItems:'flex-end',gap:12,padding:14,borderRadius:18,backgroundColor:'#00120DE6'},
- badge:{alignSelf:'flex-start',backgroundColor:'#75FFCB',color:'#06251A',paddingHorizontal:10,paddingVertical:4,borderRadius:7,fontSize:12,fontWeight:'700'},
- title:{color:'#FFF',fontSize:23,fontWeight:'700'},copy:{color:'#FFF',fontSize:14},
- rail:{position:'absolute',bottom:'100%',right:-22,width:56,alignItems:'center',gap:16,marginBottom:22},
- railIcon:{width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center',backgroundColor:'#00000080'},
- railAvatar:{width:50,height:50,borderRadius:25,borderWidth:2,borderColor:'#FFF',overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:'#1E5A47'},
- railValue:{color:'#FFF',fontSize:15,fontWeight:'700',textShadowColor:'#000000AA',textShadowRadius:3},
- railCaption:{color:'#FFF',fontSize:11,marginTop:-3,textShadowColor:'#000000AA',textShadowRadius:3},
- button:{minHeight:68,padding:9,borderRadius:14,borderWidth:1,borderColor:'#FFFFFF60',backgroundColor:'#000000B0',alignItems:'center',gap:4},action:{color:'#FFF',fontSize:13,fontWeight:'600',textAlign:'center'},
+ // See-through glass: a light dark tint and a thin edge, so the video stays visible behind it.
+ caption:{position:'absolute',left:8,right:8,flexDirection:'row',alignItems:'flex-end',gap:10,paddingVertical:10,paddingHorizontal:12,borderRadius:16,backgroundColor:'rgba(0,0,0,0.18)',borderWidth:StyleSheet.hairlineWidth,borderColor:'rgba(255,255,255,0.22)'},
+ badge:{alignSelf:'flex-start',backgroundColor:'rgba(255,255,255,0.22)',color:'#FFF',paddingHorizontal:8,paddingVertical:2,borderRadius:6,fontSize:10,fontWeight:'700',overflow:'hidden'},
+ title:{color:'#FFF',fontSize:16,fontWeight:'700',...shadow},copy:{color:'#FFF',fontSize:12.5,...shadow},
+ more:{color:'#FFF',fontSize:11,fontWeight:'700',opacity:.9,textDecorationLine:'underline',...shadow},
+ rail:{position:'absolute',bottom:'100%',right:-12,width:56,alignItems:'center',gap:14,marginBottom:18},
+ railItem:{alignItems:'center',gap:2,minWidth:44},
+ railGlyph:{...shadow},
+ railAvatar:{width:44,height:44,borderRadius:22,borderWidth:1.5,borderColor:'#FFF',overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:'#1E5A47',marginBottom:2},
+ railValue:{color:'#FFF',fontSize:12,fontWeight:'700',...shadow},
+ button:{minHeight:46,paddingVertical:6,paddingHorizontal:4,borderRadius:12,borderWidth:StyleSheet.hairlineWidth,borderColor:'rgba(255,255,255,0.45)',backgroundColor:'rgba(0,0,0,0.28)',alignItems:'center',gap:2},action:{color:'#FFF',fontSize:11,fontWeight:'600',textAlign:'center',...shadow},
 });

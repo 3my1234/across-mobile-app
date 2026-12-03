@@ -188,6 +188,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const [type, setType] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const listingsLoadedAt = useRef({key:"",at:0});
   const [listingFeed, setListingFeed] = useState<{key:string;status:"loading"|"ready"|"error"}>({key:"",status:"loading"});
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -276,6 +277,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
 
   const loadListings = useCallback(async (refresh = false, cursor = "") => {
     const request = ++listingRequest.current;
+    if (!cursor) listingsLoadedAt.current = {key:"",at:0};
     const queryKey = listingQueryKey;
     if (!cursor) setListingFeed({key:queryKey,status:"loading"});
     if (refresh) setRefreshing(true); else if (cursor) setLoadingMore(true); else setLoading(true);
@@ -296,6 +298,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       const incoming: Listing[] = Array.isArray(body.items) ? body.items : [];
       onlineListingsLoaded.current = true;
       setListingFeed({key:queryKey,status:"ready"});
+      if (!cursor) listingsLoadedAt.current = {key:queryKey,at:Date.now()};
       setItems(current => cursor ? [...current, ...incoming.filter(item => !current.some(existing => existing.id === item.id))] : incoming);
       setSelected(current => {
         const updated = current && incoming.find(item => item.id === current.id);
@@ -423,6 +426,11 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
 
   useEffect(() => {
     if (!active) return;
+    // Coming back to this tab within a minute keeps the list on screen as it is.
+    // Reloading every time replaced up to 100 cards right after the switch, which
+    // is what made Home -> Services feel slow.
+    const fresh = listingsLoadedAt.current;
+    if (mode === "explore" && fresh.key === listingQueryRef.current && Date.now() - fresh.at < 60000) return;
     const timer = setTimeout(() => {
       if (mode === "explore") void loadListings();
       else if (mode === "requests") void loadRequests();

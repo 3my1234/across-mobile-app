@@ -4,7 +4,7 @@ const start=source.indexOf('  const loadListings = useCallback('),end=source.ind
 async function main(){
  let feed={key:'',status:'loading'},items=[],resolve;
  const key='["","",false,null,null]';
- const g={listingQueryKey:key,listingQueryRef:{current:key},listingRequest:{current:0},nearby:null,type:'',search:'',highlyRated:false,onlineListingsLoaded:{current:false},API_URL:'https://example.test',URLSearchParams,Date,Error,useCallback:fn=>fn,
+ const g={listingsLoadedAt:{current:{key:'',at:0}},listingQueryKey:key,listingQueryRef:{current:key},listingRequest:{current:0},nearby:null,type:'',search:'',highlyRated:false,onlineListingsLoaded:{current:false},API_URL:'https://example.test',URLSearchParams,Date,Error,useCallback:fn=>fn,
   setListingFeed:value=>{feed=value;},setItems:value=>{items=typeof value==='function'?value(items):value;},setSelected:()=>{},setListingCursor:()=>{},setCacheNotice:()=>{},setError:()=>{},setLoading:()=>{},setLoadingMore:()=>{},setRefreshing:()=>{},freshCatalogURL:x=>x,apiMessage:(body,fallback)=>body.message||fallback,readNearbySnapshot:async()=>null,fetchWithTimeout:()=>new Promise(r=>{resolve=r;})};
  const context=vm.createContext(g);vm.runInContext(ts.transpileModule(source.slice(start,end)+'\nglobalThis.load=loadListings;',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
  const pending=()=>feed.key!==g.listingQueryKey||feed.status==='loading';
