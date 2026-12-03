@@ -7,7 +7,7 @@ import {googleSessionRequest} from './components/googleSessionRequest';
 import {chooseLibraryMedia} from './components/mediaLibraryPicker';
 import {KeyboardScrollView as ScrollView} from './components/KeyboardScroll';
 import {DriverPresenceNotice,useDriverPresenceLifecycle} from './components/DriverPresenceNotice';
-import {DiscoverySections} from './components/DiscoverySections';
+import {DiscoverySections as DiscoverySectionsView} from './components/DiscoverySections';
 import {CustomerEntryAds,CustomerEntryCover} from './components/CustomerEntryAds';
 import {subscribeRealtime} from './components/realtimeClient';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
@@ -35,7 +35,7 @@ import { PaymentHistoryScreen } from "./components/PaymentHistoryScreen";
 import { ProviderWorkspace } from "./components/ProviderWorkspace";
 import {isProviderSubscriptionReturn} from './components/providerSubscriptionPolicy';
 import {providerAppRoute} from './components/providerWorkspacePolicy';
-import React, { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import React, { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -61,10 +61,16 @@ import {readPublicCatalog, writePublicCatalog} from './components/publicCatalogC
 import {publicImageCachePolicy} from './components/publicImageCache';
 import {Image as CachedImage} from 'expo-image';
 import { ALERT_CHANNEL_ID, ensureAndroidNotificationChannels } from "./components/notificationChannels";
-import { ProductCard } from "./components/ProductCard";
+import { ProductCard as ProductCardView } from "./components/ProductCard";
+// Heavy screens kept in memory behind the tabs are redrawn only when their own inputs
+// change, not every time anything else in the app changes (a tab switch, a badge, a timer).
+const MarketplaceScreen = React.memo(MarketplaceScreenView);
+const DiscoverySections = React.memo(DiscoverySectionsView);
+// Product cards ignore new copies of the same tap handlers; the handlers read the latest state.
+const ProductCard = React.memo(ProductCardView, (a, b) => a.product === b.product && a.cartQuantity === b.cartQuantity && a.hideRating === b.hideRating);
 import { ResilientImage } from "./components/ResilientImage";
 import { NAV_ITEMS } from "./components/NavItems";
-import { MarketplaceScreen } from "./components/MarketplaceScreen";
+import { MarketplaceScreen as MarketplaceScreenView } from "./components/MarketplaceScreen";
 import {CommunityScreen,CommunityMode} from "./components/CommunityScreen";
 import {TownHallBubble} from "./components/TownHallBubble";
 import { LaunchScreen, MissingConfigScreen, StartupErrorScreen, AuthScreen, ProductDetailScreen } from "./components/Screens";
@@ -231,7 +237,15 @@ function AcrossApp() {
  const [discoveryServiceID,setDiscoveryServiceID]=useState('');
  const openDiscoveryService=(id:string)=>{setSelectedProduct(null);setDiscoveryServiceID(id);setServiceInitialMode('explore');setActiveTab('services');setNotificationNavigationKey(n=>n+1);};
  const openProfilePost=(kind:'product'|'service',id:string)=>{if(kind==='service'){setProviderWorkspaceVisible(false);openDiscoveryService(id);return;}const query=new URLSearchParams({country_code:catalogCountry,state:catalogState||'',city:catalogCity||''});void fetchJSONWithTimeout(`${API_URL}/api/v1/products/${encodeURIComponent(id)}?${query}`,{cache:'no-store'},10000).then(({response,body})=>{if(!response.ok)throw Error('This product is no longer available.');setProviderWorkspaceVisible(false);setSelectedProduct(mapProduct(body.product||body));}).catch(error=>Alert.alert('Not available now',error instanceof Error&&!/fetch|network|abort/i.test(error.message)?error.message:'No connection. Check your internet and try again.'));};
- const openDiscoveryCard=(card:DiscoveryCard)=>{void openDiscovery(card,{country:catalogCountry,state:catalogState,city:catalogCity},setSelectedProduct,openDiscoveryService).catch(error=>Alert.alert('Not available now',error.message));};
+ const addToCartLatest=useRef<(p:Product)=>void>(()=>{});
+ addToCartLatest.current=addToCart;
+ // One stable row renderer for the home list: it changes only when the cart does.
+ const renderHomeProduct=useCallback(({item}:{item:Product})=><ProductCard product={item} cartQuantity={getCartQuantity(item.sku)} onPress={()=>setSelectedProduct(item)} onAdd={()=>addToCartLatest.current(item)}/>,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [cart]);
+ const openDiscoveryCardLatest=useRef<(card:DiscoveryCard)=>void>(()=>{});
+ const openDiscoveryCard=useCallback((card:DiscoveryCard)=>openDiscoveryCardLatest.current(card),[]);
+ openDiscoveryCardLatest.current=(card:DiscoveryCard)=>{void openDiscovery(card,{country:catalogCountry,state:catalogState,city:catalogCity},setSelectedProduct,openDiscoveryService).catch(error=>Alert.alert('Not available now',error.message));};
   const scrollY = useRef(new Animated.Value(0)).current;
   const trackScrollRef = useRef<ScrollView | null>(null);
   const [expandedOrderSummaries, setExpandedOrderSummaries] = useState<Record<string, boolean>>({});
@@ -253,7 +267,10 @@ function AcrossApp() {
   }
   useEffect(() => {setProviderToolReturn(null);}, [token]);
   const chatCacheOwner=useRef(token);useEffect(()=>{const previous=chatCacheOwner.current;if(previous&&previous!==token){void privateChatStore.clear(previous);setShowSettings(false);}chatCacheOwner.current=token;},[token]);
-  const manageOwnListing=(kind:'product'|'service',id:string)=>{setSelectedProduct(null);setProviderWorkspaceRoute(`view=${kind==='product'?'products':'listings'}&listing=${encodeURIComponent(id)}`);setProviderWorkspaceVisible(true);};
+  const manageOwnListingLatest=useRef<(kind:'product'|'service',id:string)=>void>(()=>{});
+  const manageOwnListing=useCallback((kind:'product'|'service',id:string)=>manageOwnListingLatest.current(kind,id),[]);
+  const clearJobsLink=useCallback(()=>setJobsLink(''),[]);
+  manageOwnListingLatest.current=(kind:'product'|'service',id:string)=>{setSelectedProduct(null);setProviderWorkspaceRoute(`view=${kind==='product'?'products':'listings'}&listing=${encodeURIComponent(id)}`);setProviderWorkspaceVisible(true);};
   const [providerWorkspaceVisible,setProviderWorkspaceVisible]=useState(false),[providerWorkspaceRoute,setProviderWorkspaceRoute]=useState('');
   const [jobsLink,setJobsLink]=useState('');
   const [pendingProviderRoute,setPendingProviderRoute]=useState<string|null>(null);
@@ -360,6 +377,7 @@ function AcrossApp() {
   const catalogCity = String(profile?.city || detectedCityName || "").trim();
 	const previousCatalogCountry = useRef(catalogCountry);
   const productLoadInFlight = useRef<Promise<void> | null>(null);
+  const productsLoadedAt = useRef({key: '', at: 0});
   const productLoadContext = useRef({ key: "", fresh: false });
   const productSnapshots = useRef(new Map<string, Product>());
   const productReloadQueued = useRef<{ key: string; promise: Promise<void> } | null>(null);
@@ -521,7 +539,12 @@ function AcrossApp() {
   }, stage === "app" && !providerWorkspaceVisible && (activeTab === "home" || activeTab === "cart"));
 
   useEffect(() => {
-    if (stage === "app" && !providerWorkspaceVisible && (activeTab === "home" || activeTab === "cart")) void loadProducts(true);
+    if (stage !== "app" || providerWorkspaceVisible || (activeTab !== "home" && activeTab !== "cart")) return;
+    // Coming back to Home within a minute keeps the list as it is; reloading every
+    // product on each switch made the tabs feel slow. Pull down still refreshes.
+    const loaded = productsLoadedAt.current;
+    if (loaded.key === `${catalogCountry}|${catalogState}|${catalogCity}` && Date.now() - loaded.at < 60000) return;
+    void loadProducts(true);
     // The loader coalesces requests and rejects an older destination response.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, activeTab, providerWorkspaceVisible]);
@@ -1037,8 +1060,11 @@ function AcrossApp() {
           if (catalogRequestKeyRef.current && catalogRequestKeyRef.current !== key) return;
           freshCatalogKeys.current.add(key);
           setSavedCatalogKey('');
-          setProducts(catalog.map(item => latestProductSnapshot(productSnapshots.current.get(item.id), item)));
+          const nextProducts = catalog.map(item => latestProductSnapshot(productSnapshots.current.get(item.id), item));
+          // Keep the same object for unchanged products so their cards are not redrawn.
+          setProducts(current => { const previous = new Map(current.map(item => [item.id, item])); return nextProducts.map(item => { const old = previous.get(item.id); return old && JSON.stringify(old) === JSON.stringify(item) ? old : item; }); });
           setProductFeed({key, status: "ready"});
+          productsLoadedAt.current = {key, at: Date.now()};
           void writePublicCatalog(key, catalog);
           await hydrateCart(catalog);
           applyProductSnapshots(catalog);
@@ -2018,11 +2044,11 @@ function AcrossApp() {
               </View>
 			</View></>}
             ListEmptyComponent={<View style={s.emptyPanel}><Ionicons name="cube-outline" size={42} color={theme.color("#BFBFBF")} /><Text style={s.emptyPanelTitle}>{stockView === "international" ? (internationalFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || internationalFeed.status === "loading" ? "Loading products..." : internationalFeed.status === "error" ? "The products did not load. Please try again." : "No products for your area yet") : productFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || productFeed.status === "loading" ? "Loading products..." : productFeed.status === "error" ? "The products did not load. Please try again." : "No products for your area yet"}</Text>{(stockView === "international" ? internationalFeed.status === "error" : productFeed.status === "error") && <Pressable onPress={() => stockView === "international" ? setInternationalRefreshVersion(value=>value+1) : void loadProducts(true)}><Text style={{color: theme.color("#FF4747", "color"), padding: 12}}>Try again</Text></Pressable>}</View>}
-            renderItem={({ item }) => <ProductCard product={item} cartQuantity={getCartQuantity(item.sku)} onPress={() => setSelectedProduct(item)} onAdd={() => addToCart(item)} />} />
+            renderItem={renderHomeProduct} />
         </RetainedFeedTab>
 
         <RetainedFeedTab key={`services:${token || 'guest'}`} active={activeTab === "services"}>
-          <MarketplaceScreen onJobLinkHandled={()=>setJobsLink('')} initialJobId={jobsLink} key={notificationNavigationKey} token={token} active={activeTab === "services" && !providerWorkspaceVisible} bottomInset={bottomInset} initialMode={serviceInitialMode} initialListingId={discoveryServiceID} onManageListing={manageOwnListing} discoveryActive={activeTab === "services"&&!providerWorkspaceVisible&&!selectedProduct&&!showSettings&&!showNotifications&&!showReferrals} country={catalogCountry} destinationState={catalogState} destinationCity={catalogCity} onOpenProduct={setSelectedProduct} initialConversationId={serviceConversationId} onConversationVisibilityChange={setServiceChatVisible} />
+          <MarketplaceScreen onJobLinkHandled={clearJobsLink} initialJobId={jobsLink} key={notificationNavigationKey} token={token} active={activeTab === "services" && !providerWorkspaceVisible} bottomInset={bottomInset} initialMode={serviceInitialMode} initialListingId={discoveryServiceID} onManageListing={manageOwnListing} discoveryActive={activeTab === "services"&&!providerWorkspaceVisible&&!selectedProduct&&!showSettings&&!showNotifications&&!showReferrals} country={catalogCountry} destinationState={catalogState} destinationCity={catalogCity} onOpenProduct={setSelectedProduct} initialConversationId={serviceConversationId} onConversationVisibilityChange={setServiceChatVisible} />
         </RetainedFeedTab>
         {activeTab === "messages" && !providerWorkspaceVisible && token && <CommunityScreen key={`${token}:${notificationNavigationKey}`} token={token} bottomInset={0} initialMode={communityMode} initialConversationId={communityConversationId} initialHallRoomId={communityHallRoomId}/>}
 
