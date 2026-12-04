@@ -64,18 +64,18 @@ export function ProductSellerChat({product,token,onClose,service=false,flightSer
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  useEffect(()=>{const timer=setInterval(()=>{if(AppState.currentState==='active')void load('',true);},realtimeReady?30000:5000);return()=>clearInterval(timer);},[realtimeReady]);
- async function send(text:string,mediaKeys:string[]=[],clientID?:string,location?:ChatLocation) {
+ async function send(text:string,mediaKeys:string[]=[],clientID?:string,location?:ChatLocation,_replyToID?:string,gifID?:string) {
   if(sending.current)return;
   sending.current=true;setBusy(true);setError("");
   try {
    const existing=conversation.current;
    const endpoint=existing?`/marketplace/conversations/${existing}/messages`:`/marketplace/${service?'listings':'products'}/${product.id}/conversations`;
-   const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1${endpoint}`,{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({message:text,media_keys:mediaKeys,location,client_message_id:clientID})});
+   const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1${endpoint}`,{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({message:text,media_keys:mediaKeys,location,gif_id:gifID,client_message_id:clientID})});
    if(!response.ok)throw new Error(body.message || "Message did not send");
    if(!alive.current)return;
    if(!(existing?body.id:body.message_id)||!body.created_at)throw new Error('Your message did not send. Please try again.');
    invalidate();etag.current='';conversation.current=existing || body.id;
-   merge([{id:existing?body.id:body.message_id,sender_type:"buyer",body:body.body || text,created_at:body.created_at,media_urls:body.media_urls || [],location:body.location||location}]);
+   merge([{id:existing?body.id:body.message_id,sender_type:"buyer",body:body.body || text,created_at:body.created_at,media_urls:body.media_urls || [],location:body.location||location,gif:body.gif||null}]);
   }catch(problem){if(alive.current)setError(problem instanceof Error?problem.message:"Message did not send");throw problem;}
   finally{sending.current=false;if(alive.current)setBusy(false);}
  }
