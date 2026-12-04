@@ -10,11 +10,12 @@ import {ReviewStars} from './ReviewStars';
 import {ProviderBadge, type ProviderIdentityData} from './ProviderIdentity';
 import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
+import {compactCount} from './advertStats';
 
 // Social-app style profile pictures: tap a picture to open that person's or
 // business's public page; press and hold to see the picture big.
 export type ProfileTarget = {kind: 'provider' | 'customer'; id: string; name?: string; avatar_url?: string; banner_url?: string; identity?: ProviderIdentityData};
-type ProfilePost = {kind: 'product' | 'service'; id: string; title: string; image_url: string; price: number | null; currency: string; average_rating: number; review_count: number};
+type ProfilePost = {kind: 'product' | 'service'; id: string; title: string; image_url: string; price: number | null; currency: string; average_rating: number; review_count: number; has_video?: boolean; views?: number};
 type ProviderPage = {about: string; city: string; state: string; member_since: string; review_count: number; average_rating: number; posts: ProfilePost[]; provider_identity?: ProviderIdentityData};
 type CustomerPage = {name: string; avatar_url: string; handle: string; member_since: string; review_count: number};
 type Viewer = {openProfile: (target: ProfileTarget) => void; openImage: (uri: string) => void};
@@ -48,6 +49,25 @@ function Stars({rating, count, color}: {rating: number; count: number; color: st
   </View>;
 }
 
+// One tile: the cover picture fills it, a play mark if it has a video, and along the
+// bottom the title, the view count and the price, in white over a soft shadow.
+const tileShadow = {textShadowColor: '#000000CC', textShadowRadius: 4, textShadowOffset: {width: 0, height: 1}};
+export function ProfileGridTile({post, width, height, soft, accent, onPress}: {post: ProfilePost; width: number; height: number; soft: string; accent: string; onPress: () => void}) {
+  const views = Math.max(0, Number(post.views) || 0);
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Open ${post.title}. ${postPrice(post)}${post.has_video ? '. Has a video' : ''}. ${views} ${views === 1 ? 'view' : 'views'}`} onPress={onPress} style={{width, height, backgroundColor: soft, overflow: 'hidden'}}>
+    {post.image_url ? <ResilientImage uri={post.image_url} fallbackUri="" resizeMode="cover" style={{width: '100%', height: '100%'}}/> : <View style={{flex: 1, alignItems: 'center', justifyContent: 'center'}}><Ionicons name={post.kind === 'product' ? 'bag-outline' : 'construct-outline'} size={30} color={accent}/></View>}
+    {post.has_video && <Ionicons name="play" size={18} color="#FFF" style={[{position: 'absolute', top: 6, right: 6}, tileShadow]}/>}
+    <View pointerEvents="none" style={{position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 6, paddingTop: 18, paddingBottom: 5, backgroundColor: 'rgba(0,0,0,0.28)'}}>
+      <Text numberOfLines={1} style={[{color: '#FFF', fontSize: 12, fontWeight: '700'}, tileShadow]}>{post.title}</Text>
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 3}}>
+        <Ionicons name="play-outline" size={12} color="#FFF" style={tileShadow}/>
+        <Text style={[{color: '#FFF', fontSize: 12, fontWeight: '700'}, tileShadow]}>{compactCount(views)}</Text>
+        <Text numberOfLines={1} style={[{color: '#FFF', fontSize: 11, flexShrink: 1, marginLeft: 4}, tileShadow]}>{postPrice(post)}</Text>
+      </View>
+    </View>
+  </Pressable>;
+}
+
 export function ProfileViewerProvider({token, onOpenPost, children}: {token: string | null; onOpenPost: (kind: 'product' | 'service', id: string) => void; children: React.ReactNode}) {
   const c = useAccountDesign(), inset = useSafeAreaInsets(), screen = useWindowDimensions();
   const [target, setTarget] = useState<ProfileTarget | null>(null), [image, setImage] = useState('');
@@ -74,7 +94,8 @@ export function ProfileViewerProvider({token, onOpenPost, children}: {token: str
   const name = (target?.kind === 'provider' ? identity?.name : customer?.name) || target?.name || '';
   const avatar = (target?.kind === 'provider' ? identity?.avatar_url : customer?.avatar_url) || target?.avatar_url || '';
   const banner = target?.kind === 'provider' ? identity?.banner_url || target?.banner_url || '' : '';
-  const tile = (screen.width - 32 - 12) / 2;
+  // A TikTok-style grid: three tall tiles a row, edge to edge, hairline gaps.
+  const gap = 2, tile = Math.floor((screen.width - gap * 2) / 3), tileHeight = Math.round(tile * 4 / 3);
   const hold = (uri: string) => /^https:\/\//i.test(uri) ? () => setImage(uri) : undefined;
   return <ProfileContext.Provider value={viewer}>
     {children}
@@ -104,14 +125,9 @@ export function ProfileViewerProvider({token, onOpenPost, children}: {token: str
             </>}
             {loading && <ActivityIndicator style={{marginTop: 16}}/>}
             {!!error && <View style={{gap: 10, marginTop: 8}}><Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text><Pressable accessibilityRole="button" onPress={() => void load(target)} style={{alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: c.line}}><Text style={{fontWeight: '700', color: c.accent}}>Try again</Text></Pressable></View>}
-            {provider && <>
-              <Text style={{fontSize: 18, fontWeight: '800', marginTop: 12}}>{provider.posts.length ? `Products and services (${provider.posts.length})` : 'No products or services on show right now.'}</Text>
-              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 12}}>{provider.posts.map(post => <Pressable key={`${post.kind}:${post.id}`} accessibilityRole="button" accessibilityLabel={`Open ${post.title}`} onPress={() => {close(); onOpenPost(post.kind, post.id);}} style={{width: tile, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: c.surface}}>
-                {post.image_url ? <ResilientImage uri={post.image_url} fallbackUri="" resizeMode="cover" style={{width: '100%', height: tile}}/> : <View style={{width: '100%', height: tile, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft}}><Ionicons name={post.kind === 'product' ? 'bag-outline' : 'construct-outline'} size={34} color={c.accent}/></View>}
-                <View style={{padding: 9, gap: 4}}><Text numberOfLines={2} style={{fontWeight: '700'}}>{post.title}</Text><Text style={{fontSize: 13}}>{postPrice(post)}</Text>{post.review_count > 0 && <Text style={{fontSize: 12, color: c.muted}}>★ {post.average_rating.toFixed(1)} ({post.review_count})</Text>}</View>
-              </Pressable>)}</View>
-            </>}
+            {provider && <Text style={{fontSize: 16, fontWeight: '800', marginTop: 12}}>{provider.posts.length ? `Posts (${provider.posts.length})` : 'No products or services on show right now.'}</Text>}
           </View>
+          {!!provider?.posts.length && <View style={{flexDirection: 'row', flexWrap: 'wrap', gap, marginTop: 10}}>{provider.posts.map(post => <ProfileGridTile key={`${post.kind}:${post.id}`} post={post} width={tile} height={tileHeight} soft={c.soft} accent={c.accent} onPress={() => {close(); onOpenPost(post.kind, post.id);}}/>)}</View>}
         </ScrollView>
         <Pressable accessibilityRole="button" accessibilityLabel="Close profile" onPress={close} style={{position: 'absolute', top: inset.top + 8, left: 12, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000A0'}}><Ionicons name="arrow-back" size={24} color="#FFF"/></Pressable>
       </View>
