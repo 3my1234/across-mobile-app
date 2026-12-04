@@ -110,7 +110,6 @@ type ConversationMessage = {
   sender_type: "buyer" | "provider";
   body: string;
   media_urls?:string[];
-  gif?:import('./chatGifs').ChatGif|null;
   flight_request?:FlightRequest|null;
   created_at: string;
 };
@@ -524,13 +523,13 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
     if(conversation.id)await loadConversationMessages(conversation);
   }
 
-  async function sendConversationMessage(text: string,mediaKeys:string[]=[],clientID?:string,location?:ChatLocation,_replyToID?:string,gifID?:string) {
+  async function sendConversationMessage(text: string,mediaKeys:string[]=[],clientID?:string,location?:ChatLocation) {
     const conversation=conversationRef.current, actor=token;
-    if(!conversation || (!text.trim() && !mediaKeys.length && !location && !gifID) || chatBusy.current)return;
+    if(!conversation || (!text.trim() && !mediaKeys.length && !location) || chatBusy.current)return;
     chatBusy.current=true;setChatSending(true);setChatError("");
     try {
       const endpoint=conversation.id?`/marketplace/conversations/${conversation.id}/messages`:`/marketplace/listings/${conversation.listing_id}/conversations`;
-      const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1${endpoint}`,{method:"POST",headers:{...authHeaders,"Content-Type":"application/json"},body:JSON.stringify({message:text.trim(),media_keys:mediaKeys,location,gif_id:gifID,client_message_id:clientID})});
+      const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1${endpoint}`,{method:"POST",headers:{...authHeaders,"Content-Type":"application/json"},body:JSON.stringify({message:text.trim(),media_keys:mediaKeys,location,client_message_id:clientID})});
       if(!response.ok)throw new Error(apiMessage(body,"Message did not send"));
       if(!(conversation.id?body.id:body.message_id)||!body.created_at)throw new Error('Your message did not send. Please try again.');
       if(actor!==chatActor.current)return;
@@ -538,7 +537,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       const active={...conversation,id:conversation.id || body.id};
       conversationRef.current=active;setSelectedConversation(active);
       if(body.created_at && (conversation.id ? body.id : body.message_id)) {
-        const saved:ConversationMessage={id:conversation.id?body.id:body.message_id,sender_type:"buyer",body:body.body || text,created_at:body.created_at,media_urls:body.media_urls || [],location:body.location||location,gif:body.gif||null};
+        const saved:ConversationMessage={id:conversation.id?body.id:body.message_id,sender_type:"buyer",body:body.body || text,created_at:body.created_at,media_urls:body.media_urls || [],location:body.location||location};
         setConversationMessages(current=>mergeChatMessages(current,[saved]));
         void loadConversationMessages(active,"",true);
       } else await loadConversationMessages(active);
