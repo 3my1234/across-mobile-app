@@ -3,10 +3,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const code=ts.transpileModule(fs.readFileSync('components/ProductTour.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
 const settle=async()=>{for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));};
 const saved=new Map();let broken=false,timers=[];
+const server=new Map(),posts=[];let offline=false;
+const fetchJSONWithTimeout=async(url,init={})=>{if(offline)throw Error('offline');const who=init.headers.Authorization.slice(7);if(init.method==='POST'){const kind=url.split('/tours/')[1].split('/')[0];posts.push(who+':'+kind);(server.get(who)||server.set(who,new Set()).get(who)).add(kind);return{response:{ok:true},body:{seen:true}};}return{response:{ok:true},body:{seen:[...(server.get(who)||[])]}};};
 const storage={getItem:async k=>{if(broken)throw Error('x');return saved.get(k)||null;},setItem:async(k,v)=>{saved.set(k,v);}};
 let current;
 const R={createElement:(type,p,...k)=>({type,props:p||{},children:k.flat(9)}),Fragment:'F',useState:v=>current.useState(v),useRef:v=>current.useRef(v),useEffect:(f,d)=>current.useEffect(f,d),useCallback:(f,d)=>current.useCallback(f,d)};
-const ctx={exports:{},Math,Map,Set,Promise,setTimeout:(fn,ms)=>{timers.push({fn,ms});return fn;},clearTimeout:fn=>{timers=timers.filter(t=>t.fn!==fn);},require:n=>n==='react'?{__esModule:true,default:R,...R}:n==='react-native'?{Pressable:'Button',View:'View',StyleSheet:{absoluteFill:{}},useWindowDimensions:()=>({width:400,height:800})}:n==='@react-native-async-storage/async-storage'?{__esModule:true,default:storage}:n==='./ThemeProvider'?{ThemedText:'Text'}:n==='./AccountDesign'?{useAccountDesign:()=>({})}:{accountTag:o=>'tag-'+o}};
+const ctx={exports:{},Math,Map,Set,Promise,setTimeout:(fn,ms)=>{timers.push({fn,ms});return fn;},clearTimeout:fn=>{timers=timers.filter(t=>t.fn!==fn);},require:n=>n==='react'?{__esModule:true,default:R,...R}:n==='react-native'?{Pressable:'Button',View:'View',StyleSheet:{absoluteFill:{}},useWindowDimensions:()=>({width:400,height:800})}:n==='@react-native-async-storage/async-storage'?{__esModule:true,default:storage}:n==='./ThemeProvider'?{ThemedText:'Text'}:n==='./AccountDesign'?{useAccountDesign:()=>({})}:n==='./config'?{API_URL:'https://api'}:n==='./utils'?{fetchJSONWithTimeout}:{accountTag:o=>'tag-'+o}};
 vm.runInNewContext(code,ctx);const api=ctx.exports;
 function mount(props){
  let hooks=[],index=0,pending=[],dirty=false,tree,laid=false;const same=(a,b)=>a.length===b.length&&a.every((x,i)=>Object.is(x,b[i]));
@@ -27,6 +29,9 @@ function mount(props){
  api.replayTour('provider');t.draw();await t.fire();assert.ok(!t.shown());api.replayTour('customer');t.draw();await t.fire();assert.ok(t.shown(),'Show me around repeats it');await t.press('Skip');assert.ok(!t.shown());t.off();
  t=mount({kind:'customer',token:'b',ready:true});await t.fire();assert.ok(t.shown(),'another person gets their own');t.set({ready:false});assert.ok(!t.shown(),'hides when the page changes');t.off();
  t=mount({kind:'customer',token:'b',ready:true});await t.fire();assert.ok(!t.shown(),'leaving it half way does not bring it back');t.off();
+ assert.ok(posts.includes('a:customer')&&posts.includes('b:customer'),'the server is told when a guide opens');
+ saved.clear();t=mount({kind:'customer',token:'a',ready:true});await t.fire();assert.ok(!t.shown(),'not after reinstalling or on a new phone');assert.equal(saved.get('atl:tour:v1:customer:tag-a'),'1','the phone remembers it again');t.off();
+ offline=true;t=mount({kind:'chats',token:'d',ready:true});await t.fire();assert.ok(t.shown(),'no connection: the phone decides');await t.press('Skip');t.off();offline=false;
  t=mount({kind:'provider',token:'a',ready:true});await t.fire();assert.match(t.text(),/Overview/,'the provider guide is separate');await t.press('Skip');assert.ok(saved.has('atl:tour:v1:provider:tag-a'));t.off();
  broken=true;t=mount({kind:'provider',token:'c',ready:true});await t.fire();assert.ok(!t.shown(),'a storage problem never causes nagging');t.off();
  const app=fs.readFileSync('App.tsx','utf8'),w=fs.readFileSync('components/ProviderWorkspace.tsx','utf8');

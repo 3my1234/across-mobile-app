@@ -4,6 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {accountTag} from './discoveryClient';
+import {API_URL} from './config';
+import {fetchJSONWithTimeout} from './utils';
 
 export type TourKind = 'customer' | 'provider' | 'chats' | 'townhall-customer' | 'townhall-provider';
 export const tourSteps: Record<TourKind, {target: string; title: string; text: string}[]> = {
@@ -40,6 +42,26 @@ export const tourSteps: Record<TourKind, {target: string; title: string; text: s
 const targets = new Map<string, View>();
 export const tourTarget = (kind: TourKind, name: string) => (node: View | null) => {const key = kind + ':' + name; if (node) targets.set(key, node); else targets.delete(key);};
 const storageKey = (kind: TourKind, owner: string) => `atl:tour:v1:${kind}:${accountTag(owner)}`;
+// The server remembers too, so reinstalling the app or signing in on a new phone does not
+// repeat a guide. Asked once per account while the app is open; if it cannot be reached,
+// the phone's own memory decides.
+const serverSeen = new Map<string, Promise<Set<string> | null>>();
+function seenOnServer(token: string) {
+  const tag = accountTag(token);
+  let seen = serverSeen.get(tag);
+  if (!seen) {
+    seen = fetchJSONWithTimeout(`${API_URL}/api/v1/tours/seen`, {cache: 'no-store', headers: {Authorization: `Bearer ${token}`}}, 8000)
+      .then(({response, body}) => response.ok && Array.isArray(body?.seen) ? new Set<string>(body.seen.map(String)) : null).catch(() => null);
+    serverSeen.set(tag, seen);
+    void seen.then(list => {if (!list) serverSeen.delete(tag);});
+  }
+  return seen;
+}
+function markSeen(kind: TourKind, token: string) {
+  void AsyncStorage.setItem(storageKey(kind, token), '1').catch(() => {});
+  void serverSeen.get(accountTag(token))?.then(list => {list?.add(kind);});
+  void fetchJSONWithTimeout(`${API_URL}/api/v1/tours/${kind}/seen`, {method: 'POST', headers: {Authorization: `Bearer ${token}`}}, 8000).catch(() => {});
+}
 const listeners = new Set<(kind: TourKind) => void>();
 // "Show me around" in Account and in More.
 export function replayTour(kind: TourKind) {listeners.forEach(listener => listener(kind));}
@@ -67,9 +89,10 @@ export function ProductTour({kind, token, ready}: {kind: TourKind; token: string
     const timer = setTimeout(() => {void (async () => {
       let seen = true;
       try {seen = !!(await AsyncStorage.getItem(storageKey(kind, token)));} catch {/* keep quiet */}
+      if (!seen && !asked && (await seenOnServer(token))?.has(kind)) {seen = true; void AsyncStorage.setItem(storageKey(kind, token), '1').catch(() => {});}
       // Counted as seen the moment it opens, so leaving it half way (back button, closing
       // the app, a notification) never brings it back. "Show me around" still replays it.
-      if (alive && (asked || !seen)) {setAsked(false); setStep(0); if (!seen) void AsyncStorage.setItem(storageKey(kind, token), '1').catch(() => {});}
+      if (alive && (asked || !seen)) {setAsked(false); setStep(0); if (!seen) markSeen(kind, token);}
     })();}, asked ? 250 : 1200);
     return () => {alive = false; clearTimeout(timer);};
   }, [ready, asked, kind, token, step]);
