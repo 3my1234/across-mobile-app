@@ -6,6 +6,6 @@ assert.match(hall,/'\/chat\/town-hall\/videos\/stream-upload'/,'upload goes stra
 assert.match(hall,/video_key:video\.key/,'a ready video is sent with the request');
 assert.match(hall,/if\(videoBusy\)\{setError\('Wait for your video to finish/,'cannot post while the video is still uploading');
 assert.match(hall,/\{videoCover\(item\)\}/,'request cards show the video');
-assert.match(hall,/up to 3 open requests/,'the limit is explained');
+assert.match(hall,/up to 3 open requests/,'the limit is explained');assert.match(hall,/must be 1 minute \(60 seconds\) or shorter/,'the 1-minute rule is spelled out');
 for(const file of ['components/CachedListingVideo.tsx','components/SponsoredViewer.tsx'])assert.match(fs.readFileSync(file,'utf8'),/<AtlVideoMark style=/,file+' shows the ATL mark');
 console.log('Town Hall video passed: 1-minute record/choose, direct upload, wait before posting, cards play it, ATL mark on players.');
