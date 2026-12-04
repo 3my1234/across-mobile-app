@@ -3,6 +3,7 @@ import {ActivityIndicator,AppState,Modal,Pressable,StyleSheet,View} from 'react-
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {useVideoPlayer,VideoView} from 'expo-video';
 import {ThemedText as Text} from './ThemeProvider';
+import {AtlVideoMark} from './AtlVideoMark';
 import {tiktokFit,useBoxSize,useVideoSize} from './mediaFit';
 import {hlsBufferOptions,listingVideoSource,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
 function Player({uri,cached,muted}:{uri:string;cached:boolean;muted:boolean}) {
@@ -15,7 +16,7 @@ function Player({uri,cached,muted}:{uri:string;cached:boolean;muted:boolean}) {
  // Native Android fullscreen starts another Activity. Keeping fullscreen inside
  // this Activity avoids AppState background tearing down that Activity's player.
  // Exactly one VideoView is attached at a time; the player/position stay alive.
- const video=<View onLayout={onBox} style={{flex:1,backgroundColor:'#07110D'}}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={tiktokFit(videoSize,box)} nativeControls fullscreenOptions={{enable:false}} surfaceType="textureView" allowsPictureInPicture={false}/>{(state==='loading'||state==='idle')&&<ActivityIndicator pointerEvents="none" color="#75FFCB" style={StyleSheet.absoluteFill}/>}
+ const video=<View onLayout={onBox} style={{flex:1,backgroundColor:'#07110D'}}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={tiktokFit(videoSize,box)} nativeControls fullscreenOptions={{enable:false}} surfaceType="textureView" allowsPictureInPicture={false}/><AtlVideoMark style={{top:10,left:12}}/>{(state==='loading'||state==='idle')&&<ActivityIndicator pointerEvents="none" color="#75FFCB" style={StyleSheet.absoluteFill}/>}
   {state==='error'&&<Text style={{color:'#FFF',padding:20}}>The video did not load. Check your internet and open it again.</Text>}</View>;
  const controls=<View style={{flexDirection:'row',justifyContent:'space-between',backgroundColor:'#07110D',paddingHorizontal:12}}>
   <Pressable accessibilityRole="button" accessibilityLabel={silent?'Turn sound on':'Turn sound off'} onPress={()=>setSilent(!silent)} style={styles.button}><Text style={styles.label}>{silent?'Sound on':'Sound off'}</Text></Pressable>
