@@ -26,6 +26,7 @@ function mount(props){
  t=mount({kind:'customer',token:'a',ready:true});await t.fire();assert.ok(!t.shown(),'not after restarting the app');
  api.replayTour('provider');t.draw();await t.fire();assert.ok(!t.shown());api.replayTour('customer');t.draw();await t.fire();assert.ok(t.shown(),'Show me around repeats it');await t.press('Skip');assert.ok(!t.shown());t.off();
  t=mount({kind:'customer',token:'b',ready:true});await t.fire();assert.ok(t.shown(),'another person gets their own');t.set({ready:false});assert.ok(!t.shown(),'hides when the page changes');t.off();
+ t=mount({kind:'customer',token:'b',ready:true});await t.fire();assert.ok(!t.shown(),'leaving it half way does not bring it back');t.off();
  t=mount({kind:'provider',token:'a',ready:true});await t.fire();assert.match(t.text(),/Overview/,'the provider guide is separate');await t.press('Skip');assert.ok(saved.has('atl:tour:v1:provider:tag-a'));t.off();
  broken=true;t=mount({kind:'provider',token:'c',ready:true});await t.fire();assert.ok(!t.shown(),'a storage problem never causes nagging');t.off();
  const app=fs.readFileSync('App.tsx','utf8'),w=fs.readFileSync('components/ProviderWorkspace.tsx','utf8');

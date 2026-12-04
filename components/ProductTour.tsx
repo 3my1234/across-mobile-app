@@ -67,7 +67,9 @@ export function ProductTour({kind, token, ready}: {kind: TourKind; token: string
     const timer = setTimeout(() => {void (async () => {
       let seen = true;
       try {seen = !!(await AsyncStorage.getItem(storageKey(kind, token)));} catch {/* keep quiet */}
-      if (alive && (asked || !seen)) {setAsked(false); setStep(0);}
+      // Counted as seen the moment it opens, so leaving it half way (back button, closing
+      // the app, a notification) never brings it back. "Show me around" still replays it.
+      if (alive && (asked || !seen)) {setAsked(false); setStep(0); if (!seen) void AsyncStorage.setItem(storageKey(kind, token), '1').catch(() => {});}
     })();}, asked ? 250 : 1200);
     return () => {alive = false; clearTimeout(timer);};
   }, [ready, asked, kind, token, step]);
