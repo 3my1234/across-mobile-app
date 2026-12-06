@@ -148,7 +148,7 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  // textureView keeps the video inside its own page while pages slide past each other.
  // A waiting ad only downloads; without a VideoView it uses no video decoder or surface.
  if(preload)return null;
- return <View style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
+ return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
 export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
@@ -262,7 +262,13 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {!!sponsoredVideo(item)&&!failed.has(item.id)&&<AtlVideoMark style={{top:inset.top+62,left:16}}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
-    <View style={[styles.caption,{bottom:inset.bottom+8}]}>
+    {/* The rail sits inside the same box as the caption (not hanging outside it), so
+        Android delivers taps on the heart even when a video is playing underneath. */}
+    <View pointerEvents="box-none" style={[styles.captionArea,{bottom:inset.bottom+8}]}>
+    <View pointerEvents="box-none" style={styles.railSlot}>
+     <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)}/>
+    </View>
+    <View style={styles.caption}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
      return <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityHint={long?(open?'Shows less':'Shows the full name and title'):undefined} disabled={!long} onPress={()=>setExpanded(open?'':adKey(item))} style={{flex:1,gap:4}}>
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
@@ -276,11 +282,10 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
       {!!pageError&&<Pressable accessibilityRole="button" onPress={()=>{setPageError('');}}><Text style={styles.copy}>{pageError}</Text></Pressable>}
      </Pressable>;})()}
      <View style={{gap:6,width:84}}>
-      <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)}/>
       <Pressable accessibilityRole="button" disabled={opening||!settled||row!==index||access.checking||access.own} onPress={()=>void message()} style={styles.button}><Ionicons name="chatbubble-outline" size={17} color="#FFF"/><Text style={styles.action}>{access.own?'This is yours':opening?'Opening…':access.error?'Try again':'Message provider'}</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={()=>{onClose();onDetails(item);}} style={styles.button}><Ionicons name="information-circle-outline" size={17} color="#FFF"/><Text style={styles.action}>See details</Text></Pressable>
      </View>
-    </View>
+    </View></View>
    </View>}/>}
    <View style={[styles.header,{top:inset.top+8}]}>
     <Pressable accessibilityRole="button" accessibilityLabel={entry?'Go to Home':'Back'} onPress={close} style={styles.icon}><Ionicons name={entry?'home-outline':'chevron-back'} size={entry?22:28} color="#FFF"/>{entry&&<Text style={{color:'#FFF',fontSize:10}}>Home</Text>}</Pressable>
@@ -296,11 +301,13 @@ const styles=StyleSheet.create({
  header:{position:'absolute',left:12,right:12,flexDirection:'row',alignItems:'center',gap:8},
  icon:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:24,backgroundColor:'#000000A0'},
  // See-through glass: a light dark tint and a thin edge, so the video stays visible behind it.
- caption:{position:'absolute',left:8,right:8,flexDirection:'row',alignItems:'flex-end',gap:10,paddingVertical:10,paddingHorizontal:12,borderRadius:16,backgroundColor:'rgba(0,0,0,0.18)',borderWidth:StyleSheet.hairlineWidth,borderColor:'rgba(255,255,255,0.22)'},
+ captionArea:{position:'absolute',left:8,right:8},
+ railSlot:{alignItems:'flex-end'},
+ caption:{flexDirection:'row',alignItems:'flex-end',gap:10,paddingVertical:10,paddingHorizontal:12,borderRadius:16,backgroundColor:'rgba(0,0,0,0.18)',borderWidth:StyleSheet.hairlineWidth,borderColor:'rgba(255,255,255,0.22)'},
  badge:{alignSelf:'flex-start',backgroundColor:'rgba(255,255,255,0.22)',color:'#FFF',paddingHorizontal:8,paddingVertical:2,borderRadius:6,fontSize:10,fontWeight:'700',overflow:'hidden'},
  title:{color:'#FFF',fontSize:16,fontWeight:'700',...shadow},copy:{color:'#FFF',fontSize:12.5,...shadow},
  more:{color:'#FFF',fontSize:11,fontWeight:'700',opacity:.9,textDecorationLine:'underline',...shadow},
- rail:{position:'absolute',bottom:'100%',right:-12,width:56,alignItems:'center',gap:14,marginBottom:18},
+ rail:{width:56,alignItems:'center',gap:14,marginBottom:18},
  railItem:{alignItems:'center',gap:2,minWidth:44},
  railGlyph:{...shadow},
  railAvatar:{width:44,height:44,borderRadius:22,borderWidth:1.5,borderColor:'#FFF',overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:'#1E5A47',marginBottom:2},
