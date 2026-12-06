@@ -10,6 +10,7 @@ import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {providerRequest} from './nativeProviderApi';
 import {providerAvailabilitySession} from './driverPresenceSession';
+import {DriverVehicleForm} from './DriverVehicleForm';
 
 type Service = {id: string; title: string; category?: string; status?: string};
 export function NativeProviderDriver({token, providerID, onManage}: {token: string; providerID: string; onManage?: (view: 'catalog' | 'verification' | 'subscription') => void}) {
@@ -45,14 +46,15 @@ export function NativeProviderDriver({token, providerID, onManage}: {token: stri
   const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} hitSlop={0} pressRetentionOffset={0} onPress={action} style={{padding: 12, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.soft, opacity: disabled ? .5 : 1}}><View pointerEvents="none"><Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></View></Pressable>;
   return <View style={{gap: 12}}>
     <TransportSafetyNotice audience="driver"/>
+    <DriverVehicleForm token={token}/>
     <Text>When you allow location, customers nearby can find you while ATL Xpres is open. Tap Go offline when you want to stop. A notification stays on your phone while you are online, so customers can still find you if you leave the app. Signing out also takes you offline.</Text>
-    <Text>Customers only see roughly how far you are. Your exact location is shared only if you send it in a chat.</Text>
+    <Text>Customers see about how far you are (to the nearest 100 m), never your exact spot. Your exact location is shared only if you send it in a chat.</Text>
     {loading && <ActivityIndicator accessibilityLabel="Loading your driving service"/>}
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
     {items.filter(item => item.status === 'approved').map(item => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{checked: selected === item.id, disabled: online || starting || busy}} disabled={online || starting || busy} onPress={() => setSelected(item.id)} style={{padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 12, backgroundColor: selected === item.id ? c.soft : c.surface}}><Text>{item.title}</Text></Pressable>)}
     {items.filter(item => item.status !== 'approved').map(item => <View key={item.id} style={{padding:10,borderWidth:1,borderColor:c.line,borderRadius:10,gap:4}}><Text style={{fontWeight:'700'}}>{item.title}</Text><Text>{item.status === 'pending' ? 'Waiting for our team to approve your service' : item.status === 'rejected' ? 'Please fix your service and send it again' : item.status === 'suspended' ? 'Service stopped - contact Support' : 'Service not approved yet'}</Text></View>)}
     {!items.some(item => item.status === 'approved') && !loading && !error && <View accessibilityLiveRegion="polite" style={{gap:6}}><Text style={{fontWeight:'700',color:c.danger}}>You do not have an approved driving or delivery service yet{cursor ? ' in this list' : ''}.</Text><Text>{items.length ? 'Your transport service needs approval before you can go online. Open Listings to check its review status.' : 'Signing up as a driver is not enough. Go to Listings and add your driving or delivery service (or check it there).'}</Text></View>}
-    <Text>To go online you need 3 things: 1) an approved driving or delivery service, 2) an active paid plan, 3) approved documents (driver licence, face photo, vehicle photo, plate photo and vehicle papers).</Text>
+    <Text>To go online you need 4 things: 1) an approved driving or delivery service, 2) an active paid plan, 3) approved documents (driver licence, face photo, vehicle photo, plate photo and vehicle papers), 4) your vehicle details above.</Text>
     {onManage && <View style={{gap:6}}>{button('Go to my listings', () => onManage('catalog'))}{button('Go to my documents', () => onManage('verification'))}{button('Go to my plan', () => onManage('subscription'))}</View>}
     {!!cursor && button('Show more', () => setPage(cursor), loading || busy || online)}
     {button('Refresh', () => {setPage(''); setReload(value => value + 1);}, loading || busy || online)}

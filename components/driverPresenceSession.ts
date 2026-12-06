@@ -28,7 +28,7 @@ export function providerAvailabilitySession(token:string,provider:string){
     const position=await currentForegroundLocation(async()=>{
       ensureService();const recent=recentDriverPosition();if(recent)return recent;
       try{const cached=await Location.getLastKnownPositionAsync({maxAge:30000,requiredAccuracy:1000});if(cached){driverPresencePayload(value.listing,cached);recordDriverEvent(token,'recent_gps_fix_used');return cached;}}catch{}
-    },{automatic:true});
+    },{automatic:true,accuracy:Location.Accuracy.High});
     recordDriverEvent(token,'gps_fix_received');return position;
   },foreground:()=>AppState.currentState==='active',publish:async payload=>{const receipt=await publishDriverLocation(token,payload);value.lastAcknowledgedAt=receipt?.acknowledgedAt||value.lastAcknowledgedAt;if(value.lastAcknowledgedAt)expireAcknowledgement();ensureService();return receipt;},remove:async()=>{
     recordDriverEvent(token,'availability_stop_requested');
