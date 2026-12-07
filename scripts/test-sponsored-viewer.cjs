@@ -12,7 +12,7 @@ const store={live:new Map(),mine:new Map(),changed:new Map(),loved:new Set()};
 const reactions={
  myAdvertReactions:async(token,keys)=>({loved:new Set(keys.filter(k=>store.loved.has(k))),saved:new Set()}),
  setAdvertReaction:async(token,kind,id,reaction,on)=>{const k=kind+':'+id;if(on)store.loved.add(k);else store.loved.delete(k);return store.loved.has(k)?1:0;},
- advertCounts:async keys=>Object.fromEntries(keys.map(k=>{reactions.noteCounts(k,{love:store.loved.has(k)?1:0,save:0,view:9});return[k,store.live.get(k)];})),
+ advertCounts:async keys=>{store.countCalls=(store.countCalls||0)+1;store.lastKeys=keys;return Object.fromEntries(keys.map(k=>{reactions.noteCounts(k,{love:store.loved.has(k)?1:0,save:0,view:9});return[k,store.live.get(k)];}));},
  knownCounts:k=>store.live.get(k),noteCounts:(k,p)=>store.live.set(k,{...store.live.get(k),...p}),
  knownMine:(t,k)=>store.mine.get(k),noteMine:(t,k,p)=>store.mine.set(k,{...store.mine.get(k),...p}),
  noteReactionChange:k=>store.changed.set(k,Date.now()),changedSince:(k,started)=>(store.changed.get(k)||0)>=started,
@@ -69,7 +69,10 @@ function reset(){effects.forEach(e=>e?.cleanup?.());cells=[];effects=[];timers.c
 
  // Hearts and views stay right when the viewer opens again from a list loaded earlier.
  const show=async()=>{draw();await settle();nodes(tree).find(n=>n.props.onLayout).props.onLayout({nativeEvent:{layout:{width:400,height:800}}});draw();await settle();draw();};
- reset();selected=a;current=a;owner='buyer';await show();
+ reset();selected=a;current=a;owner='buyer';store.countCalls=0;await show();
+ assert.equal(store.countCalls,1,'one request for the adverts ahead');assert.equal(store.lastKeys.length,3);
+ list().props.onScroll({nativeEvent:{contentOffset:{y:800}}});tick(120);draw();await settle();draw();list().props.onScroll({nativeEvent:{contentOffset:{y:1600}}});tick(120);draw();await settle();draw();
+ assert.equal(store.countCalls,2,'swiping sends no request per swipe');assert.deepEqual(Array.from(store.lastKeys),['product:d'],'only newly loaded adverts are asked about');list().props.onScroll({nativeEvent:{contentOffset:{y:0}}});tick(120);draw();await settle();draw();
  const rail=()=>nodes(page(0)).find(n=>typeof n.type==='function'&&n.type.name==='AdvertRail').props;
  const onRail=()=>{const r=rail();return{loved:r.loved,loves:r.loves??Number(r.stats?.loves||0),views:r.views};};
  assert.deepEqual(onRail(),{loved:false,loves:0,views:9},'live views replace the list number');

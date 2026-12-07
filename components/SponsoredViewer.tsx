@@ -229,8 +229,12 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  // viewer opens, as more load, and whenever the person comes back to the app.
  useEffect(()=>{
   if(!foreground)return;
-  const now=Date.now();
-  const keys=feed.slice(Math.max(0,index-5),index+25).map(adKey).filter(key=>now-(countsAt.current.get(key)||0)>20000);
+  // One request covers the next 30 adverts. Swiping asks again only when the next few
+  // are not covered or their numbers are over 30 seconds old, so a person swiping sends
+  // about one small request per 25 adverts, not one per swipe.
+  const now=Date.now(),stale=(key:string)=>now-(countsAt.current.get(key)||0)>30000;
+  if(!feed.slice(index,index+3).map(adKey).some(stale))return;
+  const keys=feed.slice(Math.max(0,index-5),index+25).map(adKey).filter(stale);
   if(!keys.length)return;
   keys.forEach(key=>countsAt.current.set(key,now));
   void advertCounts(keys).then(result=>{if(alive.current)setCounts(previous=>({...previous,...result}));}).catch(()=>{keys.forEach(key=>countsAt.current.delete(key));});
