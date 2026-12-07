@@ -4,7 +4,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
 import {ThemedText as Text,useTheme} from './ThemeProvider';
-import {savedAdverts,setAdvertReaction,type SavedAdvert} from './advertReactions';
+import {noteCounts,noteMine,noteReactionChange,savedAdverts,setAdvertReaction,type SavedAdvert} from './advertReactions';
 
 // The adverts a customer saved with the bookmark on the full-screen adverts.
 export function SavedAdverts({token,onClose,onOpen}:{token:string;onClose:()=>void;onOpen:(item:SavedAdvert)=>void}) {
@@ -14,7 +14,7 @@ export function SavedAdverts({token,onClose,onOpen}:{token:string;onClose:()=>vo
  useEffect(()=>{void load();},[load]);
  async function remove(item:SavedAdvert) {
   const key=item.kind+':'+item.id;if(removing)return;setRemoving(key);
-  try{await setAdvertReaction(token,item.kind,item.id,'save',false);setItems(current=>(current||[]).filter(entry=>entry.kind+':'+entry.id!==key));}
+  try{const total=await setAdvertReaction(token,item.kind,item.id,'save',false);noteReactionChange(key);noteMine(token,key,{save:false});noteCounts(key,{save:total});setItems(current=>(current||[]).filter(entry=>entry.kind+':'+entry.id!==key));}
   catch(removeError){Alert.alert('Not removed',removeError instanceof Error?removeError.message:'Please try again.');}
   finally{setRemoving('');}
  }

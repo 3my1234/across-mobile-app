@@ -19,7 +19,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
 import {ProfileTouch} from './ProfileViewer';
 import {AtlVideoMark} from './AtlVideoMark';
-import {myAdvertReactions,setAdvertReaction,type AdvertReaction} from './advertReactions';
+import {advertCounts,changedSince,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
 
 export function sponsoredCards(cards:DiscoveryCard[],selected:DiscoveryCard) {
  const seen=new Set<string>();
@@ -75,11 +75,12 @@ function RailShape({path,color}:{path:string;color:string}) {
  return <Svg width={RAIL_ICON} height={RAIL_ICON} viewBox="0 0 512 512"><Path d={path} fill={color} stroke="rgba(0,0,0,0.35)" strokeWidth={14} strokeLinejoin="round"/></Svg>;
 }
 const RAIL_ICON=30;
-type RailProps={stats?:DiscoveryCard['stats'];card?:DiscoveryCard;loved?:boolean;saved?:boolean;loves?:number;saves?:number;onLove?:()=>void;onSave?:()=>void;onShare?:()=>void};
-function AdvertRail({stats,card,loved=false,saved=false,loves,saves,onLove,onSave,onShare}:RailProps) {
- const labels=advertStatLabels(stats);
- const views=Number(stats?.views)||0, asked=Number(stats?.asked)||0;
- const loveCount=Math.max(0,loves??(Number(stats?.loves)||0)), saveCount=Math.max(0,saves??(Number(stats?.saves)||0));
+type RailProps={stats?:DiscoveryCard['stats'];card?:DiscoveryCard;loved?:boolean;saved?:boolean;loves?:number;saves?:number;views?:number;onLove?:()=>void;onSave?:()=>void;onShare?:()=>void};
+function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveViews,onLove,onSave,onShare}:RailProps) {
+ const views=Math.max(0,liveViews??(Number(stats?.views)||0)), asked=Number(stats?.asked)||0;
+ const labels=advertStatLabels({...stats,views});
+ // Your own heart or save is always part of the number, even before fresh counts arrive.
+ const loveCount=Math.max(loved?1:0,loves??(Number(stats?.loves)||0)), saveCount=Math.max(saved?1:0,saves??(Number(stats?.saves)||0));
  // A heart pops like TikTok's when it turns red.
  const pop=useRef(new Animated.Value(1)).current;
  const love=()=>{if(!loved)Animated.sequence([Animated.timing(pop,{toValue:1.35,duration:110,useNativeDriver:true}),Animated.spring(pop,{toValue:1,friction:4,useNativeDriver:true})]).start();onLove?.();};
@@ -175,8 +176,10 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const alive=useRef(true),busy=useRef(false),scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const inset=useSafeAreaInsets(),card=feed[index]||selected;
  // Hearts and saves: what this person did (asked once per advert) and live counts.
- const [mine,setMine]=useState<Record<string,{love?:boolean;save?:boolean}>>({});
- const [counts,setCounts]=useState<Record<string,{love?:number;save?:number}>>({});
+ // Start from the numbers this app already knows; the list passed in may be older.
+ const [mine,setMine]=useState<Record<string,MyReactions>>(()=>Object.fromEntries(feed.map(item=>[item.kind+':'+item.id,knownMine(token,item.kind+':'+item.id)]).filter(entry=>entry[1])));
+ const [counts,setCounts]=useState<Record<string,LiveCounts>>(()=>Object.fromEntries(feed.map(item=>[item.kind+':'+item.id,knownCounts(item.kind+':'+item.id)]).filter(entry=>entry[1])));
+ const countsAt=useRef(new Map<string,number>());
  const askedMine=useRef(new Set<string>()),reacting=useRef(new Set<string>());
  const [expanded,setExpanded]=useState('');
  const muted=sound.id===card.id?sound.muted:false;
@@ -214,20 +217,38 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   const keys=feed.map(adKey).filter(key=>!askedMine.current.has(key)).slice(0,50);
   if(!keys.length)return;
   keys.forEach(key=>askedMine.current.add(key));
-  void myAdvertReactions(token,keys).then(result=>{if(!alive.current)return;setMine(previous=>{const next={...previous};for(const key of keys){if(next[key])continue;next[key]={love:result.loved.has(key),save:result.saved.has(key)};}return next;});}).catch(()=>{keys.forEach(key=>askedMine.current.delete(key));});
+  const started=Date.now();
+  void myAdvertReactions(token,keys).then(result=>{
+   const fresh=keys.filter(key=>!changedSince(key,started));
+   fresh.forEach(key=>noteMine(token,key,{love:result.loved.has(key),save:result.saved.has(key)}));
+   if(alive.current)setMine(previous=>{const next={...previous};for(const key of fresh)next[key]={love:result.loved.has(key),save:result.saved.has(key)};return next;});
+  }).catch(()=>{keys.forEach(key=>askedMine.current.delete(key));});
   // eslint-disable-next-line react-hooks/exhaustive-deps
- },[token,feed]);
+ },[token,feed,foreground]);
+ // Fresh hearts, saves and views for the adverts around the one on screen, when the
+ // viewer opens, as more load, and whenever the person comes back to the app.
+ useEffect(()=>{
+  if(!foreground)return;
+  const now=Date.now();
+  const keys=feed.slice(Math.max(0,index-5),index+25).map(adKey).filter(key=>now-(countsAt.current.get(key)||0)>20000);
+  if(!keys.length)return;
+  keys.forEach(key=>countsAt.current.set(key,now));
+  void advertCounts(keys).then(result=>{if(alive.current)setCounts(previous=>({...previous,...result}));}).catch(()=>{keys.forEach(key=>countsAt.current.delete(key));});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[feed,index,foreground]);
+ useEffect(()=>{if(!foreground){askedMine.current.clear();countsAt.current.clear();}},[foreground]);
  async function react(item:DiscoveryCard,reaction:AdvertReaction) {
   if(!token){Alert.alert('Please sign in',reaction==='love'?'Sign in to love adverts.':'Sign in to save adverts.');return;}
   const key=adKey(item),busyKey=key+':'+reaction;
   if(reacting.current.has(busyKey))return;
   reacting.current.add(busyKey);
-  const was=!!mine[key]?.[reaction],base=counts[key]?.[reaction]??(Number(reaction==='love'?item.stats?.loves:item.stats?.saves)||0);
+  const was=!!mine[key]?.[reaction],base=Math.max(was?1:0,counts[key]?.[reaction]??(Number(reaction==='love'?item.stats?.loves:item.stats?.saves)||0));
+  const show=(on:boolean,total:number)=>{noteMine(token,key,{[reaction]:on});noteCounts(key,{[reaction]:total});if(alive.current){setMine(previous=>({...previous,[key]:{...previous[key],[reaction]:on}}));setCounts(previous=>({...previous,[key]:{...previous[key],[reaction]:total}}));}};
   // Change at once, like TikTok; put it back if the server says no.
-  setMine(previous=>({...previous,[key]:{...previous[key],[reaction]:!was}}));
-  setCounts(previous=>({...previous,[key]:{...previous[key],[reaction]:Math.max(0,base+(was?-1:1))}}));
-  try{const total=await setAdvertReaction(token,item.kind,item.id,reaction,!was);if(alive.current)setCounts(previous=>({...previous,[key]:{...previous[key],[reaction]:total}}));}
-  catch(error){if(!alive.current)return;setMine(previous=>({...previous,[key]:{...previous[key],[reaction]:was}}));setCounts(previous=>({...previous,[key]:{...previous[key],[reaction]:base}}));Alert.alert(reaction==='love'?'Your heart did not save':'The advert was not saved',error instanceof Error?error.message:'Please try again.');}
+  noteReactionChange(key);
+  show(!was,Math.max(0,base+(was?-1:1)));
+  try{const total=await setAdvertReaction(token,item.kind,item.id,reaction,!was);noteReactionChange(key);show(!was,total);}
+  catch(error){noteReactionChange(key);show(was,base);if(!alive.current)return;Alert.alert(reaction==='love'?'Your heart did not save':'The advert was not saved',error instanceof Error?error.message:'Please try again.');}
   finally{reacting.current.delete(busyKey);}
  }
  const share=(item:DiscoveryCard)=>{void Share.share({message:advertShareText(item)}).catch(()=>Alert.alert('Could not share','Please try again.'));};
@@ -266,7 +287,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
         Android delivers taps on the heart even when a video is playing underneath. */}
     <View pointerEvents="box-none" style={[styles.captionArea,{bottom:inset.bottom+8}]}>
     <View pointerEvents="box-none" style={styles.railSlot}>
-     <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)}/>
+     <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)}/>
     </View>
     <View style={styles.caption}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
