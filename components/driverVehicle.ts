@@ -22,3 +22,9 @@ export function distanceText(km: number, approximate: boolean) {
   const base = !Number.isFinite(km) || km < 0.1 ? 'Less than 100 m away' : km < 1 ? `About ${Math.round(km * 10) * 100} m away` : `About ${km.toFixed(1)} km away`;
   return approximate ? `${base} (approximate)` : base;
 }
+// A short, honest description of the space, for the tag under each driver.
+const spaceTags: Record<VehicleType, string> = {saloon: 'Saloon · small boot', suv: 'SUV · big boot', minivan: 'Minivan · lots of space', pickup: 'Pickup · heavy loads', tricycle: 'Keke · small loads', motorcycle: 'Motorcycle · parcels only'};
+export const vehicleSpaceTag = (type: VehicleType) => spaceTags[type] || '';
+export const hasBigBoot = (type?: VehicleType) => type === 'suv' || type === 'minivan' || type === 'pickup';
+// "Toyota Matrix · Silver"
+export const vehicleLine = (vehicle: DriverVehicle) => `${vehicle.make_model} · ${vehicle.colour}`;
