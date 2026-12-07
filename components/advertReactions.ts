@@ -44,14 +44,17 @@ export function noteMine(token:string|null, key:string, patch:MyReactions) {
   mineCache.set(key, {...mineCache.get(key), ...patch});
 }
 // A tap after a request started means that request's heart and save numbers are older.
-export function noteReactionChange(key:string) { changedAt.set(key, Date.now()); }
-export const changedSince = (key:string, started:number) => (changedAt.get(key) || 0) >= started;
+// A counter, not the clock: two things in the same millisecond still have an order.
+let changes = 0;
+export const reactionVersion = () => changes;
+export function noteReactionChange(key:string) { changedAt.set(key, ++changes); }
+export const changedSince = (key:string, started:number) => (changedAt.get(key) || 0) > started;
 
 // Current hearts, saves and views for adverts already on screen (keys are kind:id).
 export async function advertCounts(keys:string[]):Promise<Record<string, LiveCounts>> {
   const wanted = Array.from(new Set(keys)).slice(0, 50);
   if (!wanted.length) return {};
-  const started = Date.now();
+  const started = reactionVersion();
   const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/adverts/counts?items=${encodeURIComponent(wanted.join(','))}`, {cache:'no-store'}, 10000);
   if (!response.ok || !body || typeof body.counts !== 'object') throw Error('Could not load the latest numbers.');
   const result:Record<string, LiveCounts> = {};

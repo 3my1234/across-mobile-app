@@ -154,10 +154,36 @@ export function CommunityScreen({ token, bottomInset = 0, initialMode = "chats",
         if(!cached&&conversation.kind!=='town_hall'){const version=threadSequence.current;void privateChatStore.get(token,conversation.id).then(saved=>{if(saved&&alive.current&&current.current?.id===conversation.id&&!messageRef.current.length){messageRef.current=saved.messages;setMessages(saved.messages);setChatCursor(saved.cursor||'');}});}
         void loadThread(conversation);
     }, [loadThread, token]);
-    useEffect(() => { if (!initialConversationId || openedInitial.current === initialConversationId)
-        return; openedInitial.current = initialConversationId; void call(`/chat/inbox?conversation_id=${encodeURIComponent(initialConversationId)}`).then(({ data }) => { if (alive.current && data.items?.[0])
-        void open(data.items[0]); }).catch(err => { if (alive.current)
-        setError(err.message); }); }, [initialConversationId, call, open]);
+    // A tapped notification opens its chat at once from what this phone already has
+    // (the chat and its last messages), like WhatsApp, and the server's copy refreshes
+    // it a moment later. Only a chat the phone has never seen waits for the server.
+    useEffect(() => {
+        if (!initialConversationId || openedInitial.current === initialConversationId)
+            return;
+        const target = initialConversationId;
+        openedInitial.current = target;
+        let openedLocally = false;
+        const stillWanted = () => alive.current && openedInitial.current === target;
+        const openSaved = (list?: Conversation[] | null) => {
+            const found = list?.find(item => item.id === target);
+            if (!found || openedLocally || !stillWanted() || current.current) return;
+            openedLocally = true;
+            void open(found);
+        };
+        openSaved(snapshots.get(token, "inbox")?.messages);
+        if (!openedLocally) void privateChatStore.get(token, "inbox").then(openSaved);
+        void call(`/chat/inbox?conversation_id=${encodeURIComponent(target)}`).then(({ data }) => {
+            const fresh: Conversation | undefined = data.items?.[0];
+            if (!fresh || !stillWanted()) return;
+            if (current.current?.id === fresh.id) {
+                // Already open from the saved copy: refresh its details without reloading.
+                current.current = fresh; setSelected(fresh); setCanSend(fresh.state === "open");
+            } else if (!openedLocally && !current.current) {
+                openedLocally = true;
+                void open(fresh);
+            }
+        }).catch(err => { if (stillWanted() && !openedLocally) setError(err.message); });
+    }, [initialConversationId, call, open, token]);
     useEffect(() => {
         const timer = setInterval(() => { if (AppState.currentState !== "active")
             return; if (current.current)

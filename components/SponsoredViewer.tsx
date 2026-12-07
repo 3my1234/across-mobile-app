@@ -19,7 +19,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
 import {ProfileTouch} from './ProfileViewer';
 import {AtlVideoMark} from './AtlVideoMark';
-import {advertCounts,changedSince,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
+import {advertCounts,changedSince,reactionVersion,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
 
 export function sponsoredCards(cards:DiscoveryCard[],selected:DiscoveryCard) {
  const seen=new Set<string>();
@@ -217,7 +217,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   const keys=feed.map(adKey).filter(key=>!askedMine.current.has(key)).slice(0,50);
   if(!keys.length)return;
   keys.forEach(key=>askedMine.current.add(key));
-  const started=Date.now();
+  const started=reactionVersion();
   void myAdvertReactions(token,keys).then(result=>{
    const fresh=keys.filter(key=>!changedSince(key,started));
    fresh.forEach(key=>noteMine(token,key,{love:result.loved.has(key),save:result.saved.has(key)}));
