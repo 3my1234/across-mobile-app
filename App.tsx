@@ -13,6 +13,7 @@ import {CustomerEntryAds,CustomerEntryCover} from './components/CustomerEntryAds
 import {subscribeRealtime} from './components/realtimeClient';
 import {SponsoredViewerHost,closeSponsoredViewer} from './components/sponsoredViewerHost';
 import {prepareListingPhoto} from './components/prepareListingPhoto';
+import {noteAppDay} from './components/reviewPrompt';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {NativeReferrals} from './components/NativeReferrals';
@@ -641,6 +642,7 @@ function AcrossApp() {
   useEffect(() => {
     if (stage !== "app" || !token) return;
     void claimDailyXP(token, false);
+    void noteAppDay();
     void loadXPBalance(token);
     void loadOrders(token);
     void loadNotifications(token);
@@ -1636,6 +1638,8 @@ function AcrossApp() {
     }
     if (token) await Promise.all([loadNotifications(token), loadXPBalance(token), loadOrders(token)]);
     setActiveTab("track");
+    // A paid order is a good moment; the store rating box comes after the "Payment successful" message.
+    void import('./components/reviewPrompt').then(m => m.askForReviewAfterHappyMoment(6000)).catch(() => {});
     const remainingGroups = groupCart(cartRef.current).length;
     Alert.alert("Payment successful", remainingGroups
       ? `This order is paid. You still have ${remainingGroups} unpaid ${remainingGroups === 1 ? "group" : "groups"} in your cart. Would you like to pay for the next group?`

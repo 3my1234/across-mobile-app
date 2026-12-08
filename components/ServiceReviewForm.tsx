@@ -43,6 +43,7 @@ export function ServiceReviewForm({token, listingID, onSaved}: {token: string | 
       const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/listings/${encodeURIComponent(listingID)}/review`, {method: 'PUT', headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'}, body: JSON.stringify({rating, review_text: text.trim(), media_urls: photos})}, 15000);
       if (!response.ok) throw Error(typeof body?.message === 'string' && body.message ? body.message : 'Your review did not save. Please try again.');
       if (!alive.current) return;
+      if (rating >= 4) void import('./reviewPrompt').then(m => m.askForReviewAfterHappyMoment()).catch(() => {});
       setExisting(true); setNotice(body.xp_awarded ? `Thank you. You earned ${body.xp_awarded} XP.` : 'Thank you. Your review is saved.'); onSaved();
     } catch (problem) {if (alive.current) setError(problem instanceof Error && !/fetch|network|undefined/i.test(problem.message) ? problem.message : 'No connection. Check your internet and try again.');}
     finally {saving.current = false; if (alive.current) setBusy(false);}

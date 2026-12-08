@@ -443,6 +443,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
       setReviewError("");
       setCanReview(true);
       setHasExistingReview(true);
+      if (reviewRating >= 4) void import('./reviewPrompt').then(m => m.askForReviewAfterHappyMoment(5000)).catch(() => {});
       Alert.alert(
         wasUpdating ? "Review changed" : "Review posted",
         d.review_reward_claimed ? "Thank you! Your reward has been added to your XP. You can withdraw cash from 1,000 XP." : wasUpdating ? "People can now see your changes." : "People can now see your review."
