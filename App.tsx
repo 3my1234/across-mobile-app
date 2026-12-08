@@ -12,6 +12,7 @@ import {DiscoverySections as DiscoverySectionsView} from './components/Discovery
 import {CustomerEntryAds,CustomerEntryCover} from './components/CustomerEntryAds';
 import {subscribeRealtime} from './components/realtimeClient';
 import {SponsoredViewerHost,closeSponsoredViewer} from './components/sponsoredViewerHost';
+import {prepareListingPhoto} from './components/prepareListingPhoto';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {NativeReferrals} from './components/NativeReferrals';
@@ -1925,10 +1926,13 @@ function AcrossApp() {
   const [avatarUploading, setAvatarUploading] = useState(false);
   async function pickAvatar() {
     if (!token) { Alert.alert("Please sign in again", "You were signed out to keep your account safe."); return; }
-    const result = await chooseLibraryMedia({ mediaTypes: ["images"], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
+    // No crop screen: on small phones Android often closes ATL while it is open and the photo is lost.
+    const result = await chooseLibraryMedia({ mediaTypes: ["images"], quality: 0.8 });
     if (result.canceled || !result.assets[0]) return;
 
-    const asset = result.assets[0];
+    let asset: { uri: string; mimeType?: string | null; fileName?: string | null } = result.assets[0];
+    // A small JPEG uploads fast and needs little memory; if shrinking fails the photo goes as it is.
+    try { const small = await prepareListingPhoto({ uri: asset.uri, mimeType: asset.mimeType === "image/png" ? "image/png" : "image/jpeg", fileSize: (asset as { fileSize?: number }).fileSize }, 1080); asset = { uri: small.uri, mimeType: small.mimeType, fileName: `avatar-${Date.now()}.${small.mimeType === "image/png" ? "png" : "jpg"}` }; } catch { /* send the photo as it is */ }
     const previousAvatar = profileAvatar;
     const mimeType = asset.mimeType || "image/jpeg";
     const filename = asset.fileName || `avatar-${Date.now()}.jpg`;

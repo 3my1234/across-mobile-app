@@ -1,4 +1,5 @@
 import {chooseLibraryMedia} from './mediaLibraryPicker';
+import {prepareListingPhoto} from './prepareListingPhoto';
 import {ProfileTouch, useProfileViewer} from './ProfileViewer';
 import React, {useEffect, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View} from 'react-native';
@@ -24,16 +25,25 @@ export function NativeProviderProfile({token, provider, onSaved}: {token: string
   };
   const button = (label: string, action: () => void) => <Pressable accessibilityRole="button" disabled={busy} onPress={action} style={{borderRadius: 12, padding: 12, minHeight: 44, backgroundColor: c.soft, opacity: 1}}><Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></Pressable>;
   const media = (banner: boolean) => void run(async () => {
-    const result = await chooseLibraryMedia({mediaTypes: ['images'], quality: .8, allowsEditing: true, aspect: banner ? [16, 6] : [1, 1]}); if (result.canceled) return;
-    const asset = result.assets[0], mime = asset.mimeType || '';
+    // No crop screen: on small phones Android often closes ATL while that screen is open, and the
+    // chosen photo is lost. Pictures are shown filled to their frame, so a crop is not needed.
+    const result = await chooseLibraryMedia({mediaTypes: ['images'], quality: .8}); if (result.canceled) return;
+    let asset: {uri: string; mimeType?: string | null; fileSize?: number | null; fileName?: string | null} = result.assets[0];
     setUploading({banner, uri: asset.uri});
     try {
+    // Made smaller first (like driver documents), so it uploads fast and is always a JPEG or PNG.
+    try {const small = await prepareListingPhoto({uri: asset.uri, mimeType: asset.mimeType === 'image/png' ? 'image/png' : 'image/jpeg', fileSize: asset.fileSize}, banner ? 1600 : 1080); asset = {uri: small.uri, mimeType: small.mimeType, fileSize: small.fileSize, fileName: banner ? 'banner.jpg' : 'profile.jpg'};} catch {/* send the photo as it is */}
+    const mime = asset.mimeType || '';
     const validation = verificationImageError(mime, asset.fileSize || 0); if (validation) throw new Error(validation);
     if ((asset.fileSize || 0) > 5 * 1024 * 1024) throw new Error('This photo is too big. Choose one of 5 MB or less.');
     const signed = await providerRequest(token, '/providers/me/uploads/presign', {method: 'POST', body: JSON.stringify({filename: asset.fileName || 'profile.jpg', mime_type: mime, purpose: banner ? 'banner' : 'logo',file_size:asset.fileSize})});
     const processed=await putProviderPhoto(signed.upload_url,asset.uri,mime,5*1024*1024,{token,key:signed.key,processing_required:signed.processing_required,active:()=>mounted.current&&AppState.currentState!=='background'&&AppState.currentState!=='inactive'});
     await providerRequest(token, '/providers/me/media', {method: 'PUT', body: JSON.stringify({[banner ? 'banner_url' : 'photo_url']: processed?.url || signed.view_url})});
     if (mounted.current) {setNotice('Photo changed.'); await onSaved();}
+    } catch (failure) {
+      // The message under the form is far below these buttons; say it where the person is looking.
+      if (mounted.current) Alert.alert('Your photo did not save', failure instanceof Error ? failure.message : 'Please try again.');
+      throw failure;
     } finally {if (mounted.current) setUploading(null);}
   });
   const remove = (banner: boolean) => Alert.alert('Remove this photo?', 'You can add another one any time.', [{text: 'Keep image', style: 'cancel'}, {text: 'Remove', style: 'destructive', onPress: () => void run(async () => {await providerRequest(token, '/providers/me/media', {method: 'PUT', body: JSON.stringify({[banner ? 'banner_url' : 'photo_url']: ''})}); if (mounted.current) {setNotice('Photo removed.'); await onSaved();}})}]);
