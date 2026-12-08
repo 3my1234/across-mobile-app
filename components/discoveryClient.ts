@@ -4,7 +4,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout, mapProduct} from './utils';
 import type {Product} from './types';
 import type {ProviderIdentityData} from './ProviderIdentity';
-export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted';label?:string;receipt:string;video_autoplay?:boolean;stats?:import('./advertStats').AdvertStats};
+export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted'|'following';label?:string;receipt:string;video_autoplay?:boolean;stats?:import('./advertStats').AdvertStats;followers?:number;following?:boolean};
 type Context = {owner:string|null;country:string;state?:string;city?:string;search?:string;kind?:'product'|'service';sourceKind?:'product'|'service';sourceID?:string};
 type Feed = {similar:DiscoveryCard[];recommended:DiscoveryCard[];promoted:DiscoveryCard[]};
 const feeds=new Map<string,{at:number;value:Feed}>(), flights=new Map<string,Promise<Feed>>();
@@ -74,7 +74,7 @@ async function loadDiscoveryFeed(context:Context):Promise<Feed> {
  if(context.kind)query.set('kind',context.kind);
  if(context.kind&&!context.sourceID)query.set('promoted_limit','12');
  if(context.sourceID){query.set('source_id',context.sourceID);query.set('source_kind',context.sourceKind||'product');}
- const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/discovery?${query}`,{cache:'no-store'},10000);
+ const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/discovery?${query}`,{cache:'no-store',headers:viewerHeaders(context.owner)},10000);
  // The listing being viewed may be off (a driver who is offline): that is not a failure,
  // there is just nothing related to it.
  if(context.sourceID&&response.status===404)return {similar:[],recommended:[],promoted:[]};
@@ -123,17 +123,26 @@ export async function openDiscovery(card:DiscoveryCard,destination:{country:stri
 export function recordDiscoveryDetail(owner:string|null,kind:'product'|'service',id:string,categories:string[]=[]) {rememberDiscoveryTopics(owner,categories);const card=attribution.get(kind+':'+id);if(card)recordDiscovery(card,'detail_open');}
 export function recordDiscoveryContact(owner:string|null,kind:'product'|'service',id:string) {discoverySession(owner);const card=attribution.get(kind+':'+id);if(card?.categories?.length)rememberDiscoveryTopics(owner,card.categories);if(card)recordDiscovery(card,'contact_tap');}
 
+// A signed-in person's feed learns from who they follow and what they loved or saved.
+// The token only goes to our own API, as on every other signed-in request.
+function viewerHeaders(owner:string|null):Record<string,string>{return owner?{Authorization:`Bearer ${owner}`}:{};}
 // Bounded continuation for the sponsored viewer, with the same market/search scope.
-export async function discoverySponsoredPage(context:Context,after='') {
+// following: every post from businesses the person follows, newest first.
+export async function discoverySponsoredPage(context:Context,after='',following=false) {
  discoverySession(context.owner);const version=epoch;
- const query=new URLSearchParams({country_code:context.country,state:context.state||'',city:context.city||'',kind:context.kind||'',session:discoverySession(context.owner),sponsored_viewer:'1'});
+ if(following&&!context.owner)throw Error('Sign in to see businesses you follow.');
+ const query=new URLSearchParams({country_code:context.country,state:context.state||'',city:context.city||'',kind:context.kind||'',session:discoverySession(context.owner),sponsored_viewer:'1',interests:topics.join(' ').slice(0,240)});
+ if(following)query.set('following','1');
  if(after)query.set('sponsored_after',after);
  if(context.search?.trim())query.set('search',context.search.trim().slice(0,100));
- const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/discovery?${query}`,{cache:'no-store'},10000);
- if(!response.ok)throw Error('We could not load more adverts.');
+ const {response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/discovery?${query}`,{cache:'no-store',headers:viewerHeaders(context.owner)},10000);
+ if(following&&response.status===401)throw Error('Please sign in again to see businesses you follow.');
+ if(!response.ok)throw Error(following?'Posts from businesses you follow did not load.':'We could not load more adverts.');
  if(version!==epoch)throw Error('Please close the adverts and open them again.');
  // A backend predating viewer pagination has no cursor; retain the existing row.
  if(typeof body.sponsored_next!=='string')return {cards:[] as DiscoveryCard[],next:''};
- const cards=(Array.isArray(body.promoted)?body.promoted:[]).filter((item:any)=>(item?.kind==='product'||item?.kind==='service')&&(!context.kind||item.kind===context.kind)&&item.placement==='promoted'&&typeof item.id==='string'&&typeof item.receipt==='string'&&Array.isArray(item.image_urls)) as DiscoveryCard[];
+ const cards=(Array.isArray(body.promoted)?body.promoted:[]).filter((item:any)=>(item?.kind==='product'||item?.kind==='service')&&(!context.kind||item.kind===context.kind)&&item.placement===(following?'following':'promoted')&&typeof item.id==='string'&&typeof item.receipt==='string'&&Array.isArray(item.image_urls)) as DiscoveryCard[];
+ // A signed-in page says whether each business is followed; no mark means not followed.
+ if(context.owner)for(const item of cards)item.following=item.following===true;
  return {cards,next:body.sponsored_next};
 }

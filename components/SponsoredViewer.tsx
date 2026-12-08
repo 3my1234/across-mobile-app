@@ -10,7 +10,8 @@ import {useVideoPlayer,VideoView} from 'expo-video';
 import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
 import {FitImage,tiktokFit,useVideoSize} from './mediaFit';
-import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage} from './discoveryClient';
+import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage,rememberDiscoveryTopics} from './discoveryClient';
+import {knownFollow,knownFollowers,myFollows,noteFollow,setFollow,subscribeFollows} from './businessFollows';
 import {advertStatLabels,compactCount,watchedEnough} from './advertStats';
 import {ProductSellerChat} from './ProductSellerChat';
 import {isFlightService} from './flightCards';
@@ -75,8 +76,8 @@ function RailShape({path,color}:{path:string;color:string}) {
  return <Svg width={RAIL_ICON} height={RAIL_ICON} viewBox="0 0 512 512"><Path d={path} fill={color} stroke="rgba(0,0,0,0.35)" strokeWidth={14} strokeLinejoin="round"/></Svg>;
 }
 const RAIL_ICON=30;
-type RailProps={stats?:DiscoveryCard['stats'];card?:DiscoveryCard;loved?:boolean;saved?:boolean;loves?:number;saves?:number;views?:number;onLove?:()=>void;onSave?:()=>void;onShare?:()=>void};
-function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveViews,onLove,onSave,onShare}:RailProps) {
+type RailProps={stats?:DiscoveryCard['stats'];card?:DiscoveryCard;loved?:boolean;saved?:boolean;loves?:number;saves?:number;views?:number;following?:boolean;followable?:boolean;onLove?:()=>void;onSave?:()=>void;onShare?:()=>void;onFollow?:()=>void};
+function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveViews,following=false,followable=true,onLove,onSave,onShare,onFollow}:RailProps) {
  const views=Math.max(0,liveViews??(Number(stats?.views)||0)), asked=Number(stats?.asked)||0;
  const labels=advertStatLabels({...stats,views});
  // Your own heart or save is always part of the number, even before fresh counts arrive.
@@ -88,6 +89,10 @@ function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveVi
  return <View pointerEvents="box-none" style={styles.rail}>
   {/* The provider's picture at the top of the side rail, as on TikTok: tap for their page, hold to see the picture big. */}
   {!!providerID&&<ProfileTouch target={{kind:'provider',id:providerID,name,avatar_url:avatar,identity}} image={avatar||undefined}><View style={styles.railAvatar}>{avatar?<Image source={{uri:avatar}} style={{width:'100%',height:'100%'}} contentFit="cover" accessible={false}/>:<Text style={{color:'#FFF',fontSize:18,fontWeight:'800'}}>{name.trim().charAt(0).toUpperCase()||'P'}</Text>}</View></ProfileTouch>}
+  {/* Follow, as on TikTok: a red + under the picture; a tick once followed (tap to stop). */}
+  {!!providerID&&followable&&<Pressable accessibilityRole="button" accessibilityState={{selected:following}} accessibilityLabel={following?`You follow ${name}. Tap to stop following`:`Follow ${name}`} hitSlop={10} onPress={onFollow} style={[styles.followBadge,following&&styles.followingBadge]}>
+   <Ionicons name={following?'checkmark':'add'} size={16} color={following?LOVED_RED:'#FFF'}/>
+  </Pressable>}
   <Pressable accessibilityRole="button" accessibilityState={{selected:loved}} accessibilityLabel={loved?`You love this. ${loveCount} ${loveCount===1?'heart':'hearts'}. Tap to take it back`:`Love this. ${loveCount} ${loveCount===1?'heart':'hearts'}`} hitSlop={8} onPress={love} style={styles.railItem}>
    <Animated.View style={{transform:[{scale:pop}]}}><RailShape path={HEART_PATH} color={loved?LOVED_RED:'#FFF'}/></Animated.View>
    <Text style={styles.railValue}>{compactCount(loveCount)}</Text>
@@ -154,6 +159,12 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
 export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
  const [feed,setFeed]=useState(()=>sponsoredCards(cards,selected));
+ // Two lists, like TikTok's tabs: the adverts, and new posts from businesses this person
+ // follows. Each keeps its place while the other is open.
+ const [mode,setMode]=useState<'sponsored'|'following'>('sponsored');
+ const modeRef=useRef(mode),stash=useRef<Record<string,{feed:DiscoveryCard[];index:number;cursor:string;hasMore:boolean}>>({});
+ const [,setFollowVersion]=useState(0);
+ useEffect(()=>subscribeFollows(()=>setFollowVersion(value=>value+1)),[]);
  const [cacheReady,setCacheReady]=useState<boolean|null>(null);
  useEffect(()=>{let mounted=true;void prepareVideoCache().then(value=>{if(mounted)setCacheReady(value);});return()=>{mounted=false;};},[]);
  const [hasMore,setHasMore]=useState(true),[pageError,setPageError]=useState(''),[pageLoading,setPageLoading]=useState(false);
@@ -166,7 +177,10 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const watchTotals=useRef(new Map<string,number>());
  // A real view: 30% of the video or 10 seconds (2 seconds for a photo), once per advert.
  const durations=useRef(new Map<string,number>()),viewed=useRef(new Set<string>());
- const countView=(item:DiscoveryCard)=>{const key=item.kind+':'+item.id;if(viewed.current.has(key))return;viewed.current.add(key);recordDiscovery(item,'view');};
+ // Watching an advert properly, hearting, saving or following teaches the feed: those
+ // categories are remembered on this phone and sent with the next pages.
+ const learn=(item:DiscoveryCard)=>{if(item.categories?.length)rememberDiscoveryTopics(token,item.categories);};
+ const countView=(item:DiscoveryCard)=>{const key=item.kind+':'+item.id;if(viewed.current.has(key))return;viewed.current.add(key);recordDiscovery(item,'view');learn(item);};
  const addWatch=(item:DiscoveryCard,ms:number)=>{if(!(ms>0))return;const key=item.kind+':'+item.id;const total=(watchTotals.current.get(key)||0)+ms;watchTotals.current.set(key,total);recordDiscoveryWatch(item,total);if(watchedEnough(total,durations.current.get(key)))countView(item);};
  const autoplay=(item:DiscoveryCard)=>item.video_autoplay!==false||tapped.has(item.kind+':'+item.id);
  // Get the next ad's opening seconds ready once the current video is playing.
@@ -184,7 +198,8 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const [expanded,setExpanded]=useState('');
  const muted=sound.id===card.id?sound.muted:false;
  const access=useBusinessContact(token,card.provider_id);
- const onScreen=active&&foreground&&!chat&&!opening,visible=onScreen&&settled;
+ // An empty Following list shows its note, never the advert it was opened from.
+ const onScreen=active&&foreground&&!chat&&!opening&&feed.length>0,visible=onScreen&&settled;
  const playing=visible&&!paused;
  const adKey=(item:DiscoveryCard)=>item.kind+':'+item.id;
  const currentReady=startedID===adKey(card)||!sponsoredVideo(card)||failed.has(card.id);
@@ -203,14 +218,50 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const more=useCallback(async()=>{
   if(paging.current||!hasMore||!active||!foreground||chat||pageError)return;
   paging.current=true;setPageLoading(true);
+  const asked=mode,placement=mode==='following'?'following':'promoted';
   try {
-   const result=await discoverySponsoredPage({owner:token,country:market.country,state:market.state,city:market.city,search:market.search},cursor.current);
-   if(!alive.current)return;
-   setFeed(previous=>{const seen=new Set(previous.map(item=>item.kind+':'+item.id));return [...previous,...result.cards.filter(item=>{const key=item.kind+':'+item.id;if(item.placement!=='promoted'||seen.has(key))return false;seen.add(key);return true;})];});
+   const result=await discoverySponsoredPage({owner:token,country:market.country,state:market.state,city:market.city,search:market.search},cursor.current,asked==='following');
+   // A page for the other tab, after a switch, is dropped.
+   if(!alive.current||modeRef.current!==asked)return;
+   result.cards.forEach(item=>{if(typeof item.following==='boolean'||typeof item.followers==='number')noteFollow(token,item.provider_id,knownFollow(token,item.provider_id)??item.following,item.followers);});
+   setFeed(previous=>{const seen=new Set(previous.map(item=>item.kind+':'+item.id));return [...previous,...result.cards.filter(item=>{const key=item.kind+':'+item.id;if(item.placement!==placement||seen.has(key))return false;seen.add(key);return true;})];});
    setHasMore(!!result.next&&result.next!==cursor.current);cursor.current=result.next;
-  }catch{if(alive.current)setPageError('Could not load more. Tap to try again.');}
-  finally{paging.current=false;if(alive.current)setPageLoading(false);}
- },[active,foreground,hasMore,chat,pageError,token,market.country,market.state,market.city,market.search]);
+  }catch(error){if(alive.current&&modeRef.current===asked)setPageError(asked==='following'&&error instanceof Error?error.message:'Could not load more. Tap to try again.');}
+  // After a tab switch the new tab owns these; switchMode already reset them.
+  finally{if(modeRef.current===asked){paging.current=false;if(alive.current)setPageLoading(false);}}
+ },[active,foreground,hasMore,chat,pageError,token,mode,market.country,market.state,market.city,market.search]);
+ function switchMode(next:'sponsored'|'following') {
+  if(next===mode)return;
+  if(next==='following'&&!token){Alert.alert('Please sign in','Sign in to follow businesses and see their new posts here.');return;}
+  stash.current[mode]={feed,index,cursor:cursor.current,hasMore};
+  // The adverts keep their place; Following always opens fresh, newest first, so a
+  // business followed a moment ago is there.
+  const back=next==='sponsored'?stash.current[next]:undefined;
+  modeRef.current=next;paging.current=false;setPageLoading(false);setPageError('');setExpanded('');setSound({id:'',muted:false});
+  setFeed(back?.feed||[]);setIndex(back?.index||0);cursor.current=back?.cursor||'';setHasMore(back?back.hasMore:true);setMode(next);
+ }
+ // Who follows which business: the server marks pages it sends; adverts that came from
+ // the home screen are asked about in one small request.
+ const askedFollows=useRef(new Set<string>());
+ useEffect(()=>{
+  if(!token)return;
+  const ids=Array.from(new Set(feed.map(item=>item.provider_id))).filter(id=>id&&knownFollow(token,id)===undefined&&!askedFollows.current.has(id)).slice(0,50);
+  if(!ids.length)return;
+  ids.forEach(id=>askedFollows.current.add(id));
+  void myFollows(token,ids).then(result=>{ids.forEach(id=>{if(knownFollow(token,id)===undefined)noteFollow(token,id,result.has(id));});}).catch(()=>{ids.forEach(id=>askedFollows.current.delete(id));});
+ },[token,feed]);
+ const followBusy=useRef(new Set<string>());
+ async function follow(item:DiscoveryCard) {
+  if(!token){Alert.alert('Please sign in','Sign in to follow businesses.');return;}
+  const id=item.provider_id;if(!id||followBusy.current.has(id))return;
+  followBusy.current.add(id);
+  const was=knownFollow(token,id)??item.following===true,before=knownFollowers(id)??item.followers??0;
+  noteFollow(token,id,!was,Math.max(0,before+(was?-1:1)));
+  if(!was)learn(item);
+  try{const result=await setFollow(token,id,!was);noteFollow(token,id,result.following,result.followers);}
+  catch(error){noteFollow(token,id,was,before);if(alive.current)Alert.alert(was?'You are still following':'You are not following yet',error instanceof Error?error.message:'Please try again.');}
+  finally{followBusy.current.delete(id);}
+ }
  useEffect(()=>{if(!pageError&&hasMore&&index>=feed.length-2)void more();},[more,pageError,hasMore,index,feed.length,foreground]);
  useEffect(()=>{
   if(!token)return;
@@ -251,6 +302,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   // Change at once, like TikTok; put it back if the server says no.
   noteReactionChange(key);
   show(!was,Math.max(0,base+(was?-1:1)));
+  if(!was)learn(item);
   try{const total=await setAdvertReaction(token,item.kind,item.id,reaction,!was);noteReactionChange(key);show(!was,total);}
   catch(error){noteReactionChange(key);show(was,base);if(!alive.current)return;Alert.alert(reaction==='love'?'Your heart did not save':'The advert was not saved',error instanceof Error?error.message:'Please try again.');}
   finally{reacting.current.delete(busyKey);}
@@ -276,7 +328,13 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed,retried]} onScroll={event=>{
+   {size.height>0&&<FlatList key={`${mode}:${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} ListEmptyComponent={<View style={{width:size.width,height:size.height,alignItems:'center',justifyContent:'center',padding:32,gap:12}}>
+    {pageLoading?<ActivityIndicator color="#FFF"/>:pageError?<Pressable accessibilityRole="button" onPress={()=>setPageError('')}><Text style={[styles.copy,{textAlign:'center',fontSize:15}]}>{pageError}{'\n'}Tap to try again.</Text></Pressable>:<>
+     <Ionicons name="people-outline" size={44} color="#FFF"/>
+     <Text style={[styles.title,{textAlign:'center'}]}>{mode==='following'?'No posts from businesses you follow yet':'No adverts here right now'}</Text>
+     {mode==='following'&&<Text style={[styles.copy,{textAlign:'center',fontSize:14}]}>Tap the + under a business's picture to follow it. Its new posts will show here.</Text>}
+    </>}
+   </View>} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed,retried]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
@@ -291,19 +349,19 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
         Android delivers taps on the heart even when a video is playing underneath. */}
     <View pointerEvents="box-none" style={[styles.captionArea,{bottom:inset.bottom+8}]}>
     <View pointerEvents="box-none" style={styles.railSlot}>
-     <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)}/>
+     <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} following={knownFollow(token,item.provider_id)??item.following===true} followable={!(row===index&&access.own)} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)} onFollow={()=>void follow(item)}/>
     </View>
     <View style={styles.caption}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
      return <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityHint={long?(open?'Shows less':'Shows the full name and title'):undefined} disabled={!long} onPress={()=>setExpanded(open?'':adKey(item))} style={{flex:1,gap:4}}>
-      <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
-      <Text numberOfLines={open?undefined:1} style={[styles.copy,{fontWeight:'700'}]}>{name}</Text>
+      <Text style={styles.badge}>{item.placement==='following'?'Following':'Sponsored'} · {item.kind==='product'?'Product':'Service'}</Text>
+      <Text numberOfLines={open?undefined:1} style={[styles.copy,{fontWeight:'700'}]}>{name}{(()=>{const n=knownFollowers(item.provider_id)??item.followers??0;return n>0?<Text style={[styles.copy,{fontWeight:'400'}]}>{` · ${compactCount(n)} ${n===1?'follower':'followers'}`}</Text>:null;})()}</Text>
       <Text numberOfLines={open?4:1} style={styles.title}>{item.title}</Text>
       {long&&<Text style={styles.more}>{open?'Show less':'More'}</Text>}
       <AdvertStars stats={item.stats}/>
       <Text numberOfLines={1} style={styles.copy}>{item.city}{item.city?' · ':''}{item.price===null||item.price_mode==='quote'?'Ask for the price':`${item.price_mode==='from'?'From ':''}${item.currency} ${Number(item.price).toLocaleString('en-NG')}`}</Text>
       {failed.has(item.id)&&<Text style={styles.copy}>The video did not load. Here is the photo.</Text>}
-      <Text style={[styles.copy,{fontSize:11,opacity:.85}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?'More adverts':"You've seen all the adverts for now"}</Text>
+      <Text style={[styles.copy,{fontSize:11,opacity:.85}]}>{row<feed.length-1?'Swipe up for more':pageLoading?'Loading more...':hasMore?(mode==='following'?'More posts':'More adverts'):mode==='following'?"You're all caught up":"You've seen all the adverts for now"}</Text>
       {!!pageError&&<Pressable accessibilityRole="button" onPress={()=>{setPageError('');}}><Text style={styles.copy}>{pageError}</Text></Pressable>}
      </Pressable>;})()}
      <View style={{gap:6,width:84}}>
@@ -314,8 +372,13 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
    </View>}/>}
    <View style={[styles.header,{top:inset.top+8}]}>
     <Pressable accessibilityRole="button" accessibilityLabel={entry?'Go to Home':'Back'} onPress={close} style={styles.icon}><Ionicons name={entry?'home-outline':'chevron-back'} size={entry?22:28} color="#FFF"/>{entry&&<Text style={{color:'#FFF',fontSize:10}}>Home</Text>}</Pressable>
-    <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored</Text>
-    {!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
+    <View accessibilityRole="tablist" style={{flex:1,flexDirection:'row',justifyContent:'center',gap:18}}>
+     {(['sponsored','following'] as const).map(tab=><Pressable key={tab} accessibilityRole="tab" accessibilityState={{selected:mode===tab}} hitSlop={8} onPress={()=>switchMode(tab)} style={{alignItems:'center',minHeight:44,justifyContent:'center'}}>
+      <Text style={[styles.title,{fontSize:17,opacity:mode===tab?1:.65}]}>{tab==='sponsored'?'Sponsored':'Following'}</Text>
+      <View style={{height:2.5,width:22,borderRadius:2,marginTop:3,backgroundColor:mode===tab?'#FFF':'transparent'}}/>
+     </Pressable>)}
+    </View>
+    {feed.length>0&&!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
    </View>
    {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} flightService={isFlightService((chat.categories||[]).join(' '),chat.title)} token={token} onClose={()=>setChat(null)}/></View>}
   </View>
@@ -337,5 +400,7 @@ const styles=StyleSheet.create({
  railGlyph:{...shadow},
  railAvatar:{width:44,height:44,borderRadius:22,borderWidth:1.5,borderColor:'#FFF',overflow:'hidden',alignItems:'center',justifyContent:'center',backgroundColor:'#1E5A47',marginBottom:2},
  railValue:{color:'#FFF',fontSize:12,fontWeight:'700',...shadow},
+ followBadge:{width:22,height:22,borderRadius:11,backgroundColor:LOVED_RED,alignItems:'center',justifyContent:'center',marginTop:-22,marginBottom:2},
+ followingBadge:{backgroundColor:'#FFF'},
  button:{minHeight:46,paddingVertical:6,paddingHorizontal:4,borderRadius:12,borderWidth:StyleSheet.hairlineWidth,borderColor:'rgba(255,255,255,0.45)',backgroundColor:'rgba(0,0,0,0.28)',alignItems:'center',gap:2},action:{color:'#FFF',fontSize:11,fontWeight:'600',textAlign:'center',...shadow},
 });
