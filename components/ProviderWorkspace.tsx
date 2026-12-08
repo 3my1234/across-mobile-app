@@ -46,6 +46,8 @@ type Props = {notificationUnreadCount?:number;onNotificationReadAll?:()=>void;to
 // The last business account seen in this session, so the screen opens at once and then
 // refreshes. Kept in memory only, for one signed-in person; the server still decides access.
 let lastAccount: {token: string; provider: ProviderAccount | null} | null = null;
+// Last documents answer for this sign-in, so reopening "My documents" shows the real status at once instead of a moment of "not uploaded".
+let lastDocuments: {token: string; items: Document[]; driver: boolean; flight: boolean; legacy: boolean} | null = null;
 export function ProviderWorkspace(props: Props) {
   return <NativeProviderAccount {...props}/>;
 }
@@ -71,12 +73,14 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   useEffect(()=>{if(provider?.is_driver)void refreshAutomaticDriverAvailability(token);},[token,provider?.id,provider?.is_driver,provider?.verification_status,provider?.subscription?.status,provider?.subscription?.current_period_end]);
   const [ready, setReady] = useState(!!remembered), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [documents, setDocuments] = useState<Document[]>([]);
-  const [documentDriver,setDocumentDriver]=useState(false);
-  const [documentFlight,setDocumentFlight]=useState(false);
+  const savedDocuments = lastDocuments?.token === token ? lastDocuments : null;
+  const [documents, setDocuments] = useState<Document[]>(savedDocuments?.items || []), [documentsReady, setDocumentsReady] = useState(!!savedDocuments);
+  const [documentDriver,setDocumentDriver]=useState(!!savedDocuments?.driver);
+  const [documentFlight,setDocumentFlight]=useState(!!savedDocuments?.flight);
   // Flight selling opens once the flight approval is complete (server switch).
   const flightsOpen=useFlightsOpen();
-  const [documentLegacy,setDocumentLegacy]=useState(false);
+  const [documentLegacy,setDocumentLegacy]=useState(!!savedDocuments?.legacy);
+  useEffect(()=>{if(lastDocuments?.token===token)lastDocuments={...lastDocuments,items:documents};},[documents,token]);
   const [documentRevision,refreshDocumentReview]=useState(0);
   const [kind, setKind] = useState<string>('');
   const verificationScroll=useRef<React.ElementRef<typeof ScrollView>|null>(null);
@@ -119,8 +123,8 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   useEffect(() => {void load(); return invalidate;}, [load, invalidate]);
   useEffect(() => {
     if (view !== 'verification' || !provider?.id) return;
-    let current = true;setDocumentLegacy(false);
-    void providerRequest(token, '/providers/me/verification-documents').then(data => {if (current) {setDocuments(data.items || []);setDocumentDriver(data.is_driver===true);setDocumentFlight(data.is_flight_seller===true);setDocumentLegacy(data.legacy_driver_screening===true);}}).catch(failure => {if (current) setError(failure instanceof Error ? failure.message : 'Your documents did not load. Please try again.');});
+    let current = true;
+    void providerRequest(token, '/providers/me/verification-documents').then(data => {if (current) {const saved={token,items:data.items || [],driver:data.is_driver===true,flight:data.is_flight_seller===true,legacy:data.legacy_driver_screening===true};lastDocuments=saved;setDocuments(saved.items);setDocumentDriver(saved.driver);setDocumentFlight(saved.flight);setDocumentLegacy(saved.legacy);setDocumentsReady(true);}}).catch(failure => {if (current) setError(failure instanceof Error ? failure.message : 'Your documents did not load. Please try again.');});
     return () => {current = false;};
   }, [token, view, provider?.id,documentRevision]);
 
@@ -207,7 +211,8 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
       </>}
 {provider && view === 'verification' && <View style={{gap:12}}>
  {!provider.is_driver&&!documentDriver&&<View style={[s.card,{backgroundColor:c.surface,borderColor:c.line,gap:6}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,fontWeight:'700'}}>I sell flight tickets (travel agency or airline){!flightsOpen&&!(provider.is_flight_seller||documentFlight)?' · Coming soon':''}</Text><Switch accessibilityLabel="I sell flight tickets" accessibilityHint={!flightsOpen?FLIGHTS_COMING_SOON:undefined} disabled={busy||loading||provider.is_active===false||(!flightsOpen&&!(provider.is_flight_seller||documentFlight))} value={!!provider.is_flight_seller||documentFlight} onValueChange={on=>void run(async()=>{await providerRequest(token,'/providers/me/flight-seller',{method:'POST',body:JSON.stringify({on})});setDocumentFlight(on);setNotice(on?'Upload your CAC certificate, NCAA licence and IATA accreditation below. Customers see your flights once our team approves them.':'Flight selling is off. Customers no longer see your flights.');await load();refreshDocumentReview(n=>n+1);})}/></View><Text style={{fontSize:12,color:c.muted}}>Turn this on to add flight routes and prices. You will need your CAC certificate, NCAA licence and IATA accreditation.</Text></View>}
- <ProviderVerificationDocuments legacy={documentLegacy} flight={!!provider.is_flight_seller||documentFlight} driver={!!provider.is_driver||documentDriver} documents={documents} busy={busy||loading||provider.is_active===false} onSelect={setKind} onView={id=>previewDocument(id)}/>
+ {!documentsReady&&<ActivityIndicator accessibilityLabel="Loading your documents" style={{padding:24}}/>}
+ {documentsReady&&<ProviderVerificationDocuments legacy={documentLegacy} flight={!!provider.is_flight_seller||documentFlight} driver={!!provider.is_driver||documentDriver} documents={documents} busy={busy||loading||provider.is_active===false} onSelect={setKind} onView={id=>previewDocument(id)}/>}
  {(provider.is_driver||documentDriver)&&<TransportSafetyNotice audience="driver"/>}
  {!!kind&&<View key={kind} onLayout={()=>{if(revealedKind.current===kind)return;revealedKind.current=kind;verificationScroll.current?.scrollToEnd({animated:true});}} style={[s.card,{backgroundColor:c.surface,borderColor:c.accent,gap:10}]}>
   <Text style={{fontSize:17,fontWeight:'700'}}>Upload {verificationKinds.find(([value])=>value===kind)?.[1]||'ID'}</Text>

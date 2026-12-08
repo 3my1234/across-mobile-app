@@ -39,13 +39,19 @@ export function useInboxDeliveryReceipts(token:string,items:ReceiptInboxItem[]){
 // Only message IDs and own-message flags enter receipt requests. Receipt state
 // stays in memory, separate from encrypted history, so cached blue ticks cannot
 // outlive a privacy preference change.
+// Ticks already seen this session, in memory only (never written to the phone), so reopening a chat
+// shows the read ticks at once instead of one tick for a moment. Cleared when the receipt setting changes.
+const receiptMemory=new Map<string,Record<string,MessageReceipt>>();
+const receiptKey=(token:string,context?:ReceiptContext)=>context?.conversationId?`${token}:${context.channel}:${context.conversationId}`:'';
+function rememberReceipts(key:string,value:Record<string,MessageReceipt>){if(!key)return;receiptMemory.delete(key);receiptMemory.set(key,value);while(receiptMemory.size>50)receiptMemory.delete(receiptMemory.keys().next().value!);}
 export function useMessageReceipts(token:string,context:ReceiptContext|undefined,messages:{id:string;mine:boolean}[],visible:string[]){
- const [receipts,setReceipts]=useState<Record<string,MessageReceipt>>({});
+ const memoryKey=receiptKey(token,context);
+ const [receipts,setReceipts]=useState<Record<string,MessageReceipt>>(()=>receiptMemory.get(memoryKey)||{});
  const current=useRef({messages,visible});current.current={messages,visible};
  const wake=useRef<()=>void>(()=>{});
  const fingerprint=messages.map(m=>m.id+':'+m.mine).join(',')+'|'+visible.join(',');
  useEffect(()=>{
-  setReceipts({});if(!token||!context?.conversationId||!uuid.test(context.conversationId))return;
+  setReceipts(receiptMemory.get(memoryKey)||{});if(!token||!context?.conversationId||!uuid.test(context.conversationId))return;
   let alive=true,busy=false,pending=false,privacyVersion=0;const delivered=new Set<string>(),read=new Set<string>();
   const base={channel:context.channel,conversation_id:context.conversationId};
   const sync=async()=>{
@@ -58,13 +64,13 @@ export function useMessageReceipts(token:string,context:ReceiptContext|undefined
     if(seen.length){await communityRequest(token,'/messaging/receipts',{method:'POST',body:JSON.stringify({...base,message_ids:seen,read:true})});if(!currentResponse())return;seen.forEach(id=>read.add(id));}
     const own=current.current.messages.filter(m=>m.mine&&uuid.test(m.id));
     const ids=[...new Set([...own.filter(m=>current.current.visible.includes(m.id)),...own.slice(-100)].map(m=>m.id))].slice(0,100);
-    if(ids.length){const {data}=await communityRequest(token,'/messaging/receipts?'+new URLSearchParams({...base,message_ids:ids.join(',')}));if(currentResponse())setReceipts(previous=>Object.entries(data.items||{}).every(([id,value]:[string,any])=>previous[id]?.status===value.status&&previous[id]?.delivered_count===value.delivered_count&&previous[id]?.read_count===value.read_count)?previous:{...previous,...data.items});}
+    if(ids.length){const {data}=await communityRequest(token,'/messaging/receipts?'+new URLSearchParams({...base,message_ids:ids.join(',')}));if(currentResponse())setReceipts(previous=>{if(Object.entries(data.items||{}).every(([id,value]:[string,any])=>previous[id]?.status===value.status&&previous[id]?.delivered_count===value.delivered_count&&previous[id]?.read_count===value.read_count))return previous;const next={...previous,...data.items};rememberReceipts(memoryKey,next);return next;});}
    }catch{/* Retry receipt synchronization later; never block or resend chat messages. */}
    finally{busy=false;if(pending&&alive){pending=false;void sync();}}
   };
   wake.current=()=>void sync();void sync();
   const timer=setInterval(()=>void sync(),5000),foreground=AppState.addEventListener('change',state=>{if(state==='active')void sync();});
-  const preference=DeviceEventEmitter.addListener('message-receipts-preference',()=>{privacyVersion++;setReceipts({});read.clear();void sync();});
+  const preference=DeviceEventEmitter.addListener('message-receipts-preference',()=>{privacyVersion++;receiptMemory.clear();setReceipts({});read.clear();void sync();});
   const realtime=subscribeRealtime(token,notice=>{if(notice!=='disconnected')void sync();});
   return()=>{alive=false;wake.current=()=>{};clearInterval(timer);foreground.remove();preference.remove();realtime();};
  },[token,context?.channel,context?.conversationId]);
