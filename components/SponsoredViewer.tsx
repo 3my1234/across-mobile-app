@@ -15,6 +15,7 @@ import {advertStatLabels,compactCount,watchedEnough} from './advertStats';
 import {ProductSellerChat} from './ProductSellerChat';
 import {isFlightService} from './flightCards';
 import {flightsOpenNow} from './features';
+import {advertShareMessage,priceLabel} from './shareLinks';
 import {useBusinessContact} from './useBusinessContact';
 import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
@@ -107,9 +108,9 @@ function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveVi
   </Pressable>
  </View>;
 }
+// The shared link opens this advert in the app (or its web page without the app).
 export function advertShareText(card:DiscoveryCard) {
- const price=card.price===null||card.price_mode==='quote'?'Ask for the price':`${card.price_mode==='from'?'From ':''}${card.currency} ${Number(card.price).toLocaleString('en-NG')}`;
- return `${card.title} (${price}) on ATL Xpres. Find it in the ATL Xpres app: https://atlxpres.com`;
+ return advertShareMessage(card.kind,card.id,card.title,priceLabel(card.price,card.currency,card.price_mode));
 }
 function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false,box}:{box:{width:number;height:number};uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);

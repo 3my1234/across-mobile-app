@@ -1,3 +1,4 @@
+import {advertShareMessage} from './shareLinks';
 import {CrossedPrice} from './CrossedPrice';
 import {chooseLibraryMedia} from './mediaLibraryPicker';
 import {ReviewHelpfulButton, loadMyHelpful} from './ReviewHelpful';
@@ -475,7 +476,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
           <View style={styles.sectionTabs}>
             {(["overview", "reviews", "recommended"] as const).map(section=><Pressable key={section} accessibilityRole="tab" accessibilityState={{selected:activeSection===section}} style={styles.sectionTab} onPress={()=>scrollToSection(section)}><Text maxFontSizeMultiplier={1.2} style={[styles.sectionTabText,activeSection===section && styles.sectionTabActive]}>{section === "overview" ? "Overview" : section === "reviews" ? "Reviews" : "Similar items"}</Text>{activeSection===section && <View style={styles.sectionUnderline}/>}</Pressable>)}
           </View>
-          <Pressable style={styles.detailBackButton} accessibilityLabel="Share product" onPress={()=>void Share.share({message:`${product.title} — ${money(product.price,product.currency)}. Find it in ATL Xpres: https://atlxpres.com`}).catch(()=>{})}><Ionicons name="share-outline" size={21} color={theme.color("#191919")} /></Pressable>
+          <Pressable style={styles.detailBackButton} accessibilityLabel="Share product" onPress={()=>void Share.share({message:advertShareMessage('product',product.id,product.title,money(product.price,product.currency))}).catch(()=>{})}><Ionicons name="share-outline" size={21} color={theme.color("#191919")} /></Pressable>
         </View>
         <ScrollView ref={detailScrollRef} scrollEventThrottle={100} onScrollBeginDrag={()=>{sectionJump.current=false;}} onScroll={event=>{if(sectionJump.current)return;const y=event.nativeEvent.contentOffset.y+48-sectionOffsets.current.overview;const section=y>=sectionOffsets.current.recommended && sectionOffsets.current.recommended>0 ? "recommended" : y>=sectionOffsets.current.reviews && sectionOffsets.current.reviews>0 ? "reviews" : "overview";setActiveSection(section);}} contentContainerStyle={[styles.detailScroll, { paddingBottom: keyboardVisible ? 180 : actionBarHeight + 24 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { void loadDetail(true); }} tintColor="#FF4747" />}>
           <ListingMediaGallery images={images} videos={product.video_urls} active={!sellerChat&&!galleryOpen} width={windowWidth} onImage={index=>{setGalleryIndex(index);setGalleryPhotos(null);setGalleryOpen(true);}}/>

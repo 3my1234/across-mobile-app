@@ -1,3 +1,4 @@
+import {advertLinkTarget,type AdvertTarget} from './components/shareLinks';
 import {ProviderBadge} from './components/ProviderIdentity';
 import {providerRequest} from './components/nativeProviderApi';
 import type {ProviderAccount} from './components/nativeProviderPolicy';
@@ -274,9 +275,13 @@ function AcrossApp() {
   const [providerWorkspaceVisible,setProviderWorkspaceVisible]=useState(false),[providerWorkspaceRoute,setProviderWorkspaceRoute]=useState('');
   const [jobsLink,setJobsLink]=useState('');
   const [pendingProviderRoute,setPendingProviderRoute]=useState<string|null>(null);
+  // A shared advert link (atlxpres.com/a/...) opens that product or service.
+  const [pendingAdvert,setPendingAdvert]=useState<AdvertTarget|null>(null);
+  const openProfilePostLatest=useRef(openProfilePost);openProfilePostLatest.current=openProfilePost;
+  useEffect(()=>{if(!pendingAdvert)return;setPendingAdvert(null);openProfilePostLatest.current(pendingAdvert.kind,pendingAdvert.id);},[pendingAdvert]);
   useEffect(()=>{
     let mounted=true;
-    const receive=(url:string|null)=>{if(!mounted||!url)return;const job=jobLinkID(url);if(job){setJobsLink(job);setSelectedProduct(null);setProviderWorkspaceVisible(false);setActiveTab('services');setNotificationNavigationKey(n=>n+1);return;}const route=isProviderSubscriptionReturn(url)?'view=subscription':providerAppRoute(url);if(route!==null)setPendingProviderRoute(route);};
+    const receive=(url:string|null)=>{if(!mounted||!url)return;const advert=advertLinkTarget(url);if(advert){setPendingAdvert(advert);return;}const job=jobLinkID(url);if(job){setJobsLink(job);setSelectedProduct(null);setProviderWorkspaceVisible(false);setActiveTab('services');setNotificationNavigationKey(n=>n+1);return;}const route=isProviderSubscriptionReturn(url)?'view=subscription':providerAppRoute(url);if(route!==null)setPendingProviderRoute(route);};
     void Linking.getInitialURL().then(receive).catch(()=>{});
     const listener=Linking.addEventListener('url',event=>receive(event.url));
     return ()=>{mounted=false;listener.remove();};
