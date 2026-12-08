@@ -47,8 +47,14 @@ async function main(){
  rn.AppState.currentState='background';release(gpsPosition);await flush();assert.equal(find(render(),n=>n.type==='Pin'),undefined,'a background return cannot install a new chat draft');rn.AppState.currentState='active';heldGPS=new Promise(resolve=>release=resolve);
  labeled('Share location pin').props.onPress();props.token='another-account';render();release(gpsPosition);await flush();assert.equal(find(render(),n=>n.type==='Pin'),undefined,'late GPS cannot become a pin for another account');heldGPS=null;
  props.customerSafety=true;props.loading=false;props.messages=[];props.error='';
- const wording=tree=>typeof tree==='string'?tree:tree?.children?.map(wording).join(' ')||'';
+ const wording=tree=>typeof tree==='string'?tree:[...(tree?.children||[]).map(wording),tree?.props?.ListEmptyComponent?wording(tree.props.ListEmptyComponent):''].join(' ');
  let card=render();assert.match(wording(card),/check that the driver's face and car match/);assert.match(wording(card),/Do not pay if you are not sure/);assert.match(wording(card),/tell us quickly/);
+ {const list=find(render(),n=>n.type==='List');assert.match(wording(list.props.ListEmptyComponent),/Before you proceed/,'the tips sit inside the message list, so they never move the typing box');
+  const inList=label=>find(find(render(),n=>n.type==='List').props.ListEmptyComponent,n=>n.props?.accessibilityLabel===label);
+  inList('Fold the safety tips').props.onPress();let folded=wording(render());assert.match(folded,/Safety tips/);assert.doesNotMatch(folded,/Before you proceed|driver's face/,'folded is one small line');
+  inList('Show the safety tips').props.onPress();assert.match(wording(render()),/Before you proceed/,'the small line opens them again');
+  inList('Close the safety tips').props.onPress();assert.doesNotMatch(wording(render()),/Safety tips|Before you proceed/,'the X hides them');assert.match(wording(render()),/Send Seller a message to start/);}
+ index=0;slots=[];
  props.customerSafety=false;assert.doesNotMatch(wording(render()),/Before you proceed/,'providers do not see a customer first-contact warning');props.customerSafety=true;props.roomStyle=true;assert.doesNotMatch(wording(render()),/Before you proceed/,'Town Hall rooms are separate');props.roomStyle=false;
  props.messages=[{id:'sent',body:'hello',sender_type:'buyer',created_at:new Date().toISOString(),is_mine:true}];assert.doesNotMatch(wording(render()),/Before you proceed/,'existing chats do not get a repeated first-contact card');
  console.log('Chat composer passed: stale/coarse GPS rejection, first-send freshness, manual map point, dialog dismissal and immutable retry after movement, with existing send/error/idempotency behavior.');

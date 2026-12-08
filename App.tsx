@@ -11,6 +11,7 @@ import {DriverPresenceNotice,useDriverPresenceLifecycle} from './components/Driv
 import {DiscoverySections as DiscoverySectionsView} from './components/DiscoverySections';
 import {CustomerEntryAds,CustomerEntryCover} from './components/CustomerEntryAds';
 import {subscribeRealtime} from './components/realtimeClient';
+import {SponsoredViewerHost,closeSponsoredViewer} from './components/sponsoredViewerHost';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {NativeReferrals} from './components/NativeReferrals';
@@ -237,7 +238,7 @@ function AcrossApp() {
   const [searchQuery, setSearchQuery] = useState("");
  const [discoveryServiceID,setDiscoveryServiceID]=useState('');
  const openDiscoveryService=(id:string)=>{setSelectedProduct(null);setDiscoveryServiceID(id);setServiceInitialMode('explore');setActiveTab('services');setNotificationNavigationKey(n=>n+1);};
- const openProfilePost=(kind:'product'|'service',id:string)=>{if(kind==='service'){setProviderWorkspaceVisible(false);openDiscoveryService(id);return;}const query=new URLSearchParams({country_code:catalogCountry,state:catalogState||'',city:catalogCity||''});void fetchJSONWithTimeout(`${API_URL}/api/v1/products/${encodeURIComponent(id)}?${query}`,{cache:'no-store'},10000).then(({response,body})=>{if(!response.ok)throw Error('This product is no longer available.');setProviderWorkspaceVisible(false);setSelectedProduct(mapProduct(body.product||body));}).catch(error=>Alert.alert('Not available now',error instanceof Error&&!/fetch|network|abort/i.test(error.message)?error.message:'No connection. Check your internet and try again.'));};
+ const openProfilePost=(kind:'product'|'service',id:string):Promise<void>=>{if(kind==='service'){setProviderWorkspaceVisible(false);openDiscoveryService(id);return Promise.resolve();}const query=new URLSearchParams({country_code:catalogCountry,state:catalogState||'',city:catalogCity||''});return fetchJSONWithTimeout(`${API_URL}/api/v1/products/${encodeURIComponent(id)}?${query}`,{cache:'no-store'},10000).then(({response,body})=>{if(!response.ok)throw Error('This product is no longer available.');setProviderWorkspaceVisible(false);setSelectedProduct(mapProduct(body.product||body));}).catch(error=>Alert.alert('Not available now',error instanceof Error&&!/fetch|network|abort/i.test(error.message)?error.message:'No connection. Check your internet and try again.'));};
  const addToCartLatest=useRef<(p:Product)=>void>(()=>{});
  addToCartLatest.current=addToCart;
  // One stable row renderer for the home list: it changes only when the cart does.
@@ -277,21 +278,24 @@ function AcrossApp() {
   const [pendingProviderRoute,setPendingProviderRoute]=useState<string|null>(null);
   // A shared advert link (atlxpres.com/a/...) opens that product or service.
   const [pendingAdvert,setPendingAdvert]=useState<AdvertTarget|null>(null);
+  // Covers the app from the moment a shared advert link arrives until the advert is on screen,
+  // so the tab the person was last on (often Account) never flashes first.
+  const [advertOpening,setAdvertOpening]=useState(false);
   const openProfilePostLatest=useRef(openProfilePost);openProfilePostLatest.current=openProfilePost;
   const pendingAdvertRef=useRef(pendingAdvert);pendingAdvertRef.current=pendingAdvert;
   // Wait until the person is signed in and the start-up check has finished; otherwise the business
   // workspace or the opening adverts screen covers the advert the link asked for.
   const advertLinkReady=stage==='app'&&!!token&&workspaceEntryToken===token;
-  useEffect(()=>{if(!pendingAdvert||!advertLinkReady)return;setPendingAdvert(null);openProfilePostLatest.current(pendingAdvert.kind,pendingAdvert.id);},[pendingAdvert,advertLinkReady]);
+  useEffect(()=>{if(!pendingAdvert||!advertLinkReady)return;setPendingAdvert(null);setAdvertOpening(true);if(pendingAdvert.kind==='product')setActiveTab('home');void openProfilePostLatest.current(pendingAdvert.kind,pendingAdvert.id).finally(()=>setAdvertOpening(false));},[pendingAdvert,advertLinkReady]);
   useEffect(()=>{
     let mounted=true;
-    const receive=(url:string|null)=>{if(!mounted||!url)return;const advert=advertLinkTarget(url);if(advert){setPendingAdvert(advert);return;}const job=jobLinkID(url);if(job){setJobsLink(job);setSelectedProduct(null);setProviderWorkspaceVisible(false);setActiveTab('services');setNotificationNavigationKey(n=>n+1);return;}const route=isProviderSubscriptionReturn(url)?'view=subscription':providerAppRoute(url);if(route!==null)setPendingProviderRoute(route);};
+    const receive=(url:string|null)=>{if(!mounted||!url)return;const advert=advertLinkTarget(url);if(advert){closeSponsoredViewer();setAdvertOpening(true);setPendingAdvert(advert);return;}const job=jobLinkID(url);if(job){setJobsLink(job);setSelectedProduct(null);setProviderWorkspaceVisible(false);setActiveTab('services');setNotificationNavigationKey(n=>n+1);return;}const route=isProviderSubscriptionReturn(url)?'view=subscription':providerAppRoute(url);if(route!==null)setPendingProviderRoute(route);};
     void Linking.getInitialURL().then(receive).catch(()=>{});
     const listener=Linking.addEventListener('url',event=>receive(event.url));
     return ()=>{mounted=false;listener.remove();};
   },[]);
   useEffect(()=>{
-    if(token&&pendingProviderRoute!==null){setProviderWorkspaceRoute(pendingProviderRoute);setProviderWorkspaceVisible(true);setPendingProviderRoute(null);}
+    if(token&&pendingProviderRoute!==null){closeSponsoredViewer();setProviderWorkspaceRoute(pendingProviderRoute);setProviderWorkspaceVisible(true);setPendingProviderRoute(null);}
   },[token,pendingProviderRoute]);
   const cartHydrated = useRef(false);
   const cartStorageWrites = useRef(Promise.resolve());
@@ -822,6 +826,7 @@ function AcrossApp() {
 
   async function openNotification(notification: any) {
     setShowSettings(false);
+    closeSponsoredViewer();
     if (!token || token!==sessionTokenRef.current) return;
     const actor=token,request=++notificationNavigationRequest.current;
     // Product details are an absolute overlay. Changing the tab underneath it
@@ -2297,6 +2302,8 @@ function AcrossApp() {
 
       </>}
       {!providerWorkspaceVisible && selectedProduct && <ProductDetailScreen key={selectedProduct.id + (token || '')} getCartQuantity={getCartQuantity} product={selectedProduct} destination={{ country_code: catalogCountry, state: catalogState, city: catalogCity }} token={token} cartQuantity={getCartQuantity(selectedProduct.sku)} onClose={() => setSelectedProduct(null)} onAdd={addToCart} onRemove={removeFromCart} onProductChange={updateProductSnapshot} onSelectProduct={setSelectedProduct} onOpenService={openDiscoveryService} onManageListing={manageOwnListing} />}
+      <SponsoredViewerHost token={token} active={stage==='app'&&!providerWorkspaceVisible&&!showSettings}/>
+      {advertOpening&&<View accessibilityLiveRegion="polite" style={{position:'absolute',top:0,left:0,right:0,bottom:0,zIndex:1000,elevation:1000,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.color('#FFFFFF','backgroundColor')}}><ActivityIndicator size="large" color="#16A34A"/><Text style={{fontWeight:'700',color:theme.color('#1F2A27')}}>Opening the advert…</Text></View>}
       <Modal visible={showSettings} animationType="slide" onRequestClose={returnToProvider}><View style={{flex:1,paddingTop:insets.top,backgroundColor:accountColors.background}}>
         <View style={{flexDirection:'row',alignItems:'center',padding:12,gap:12}}><Pressable onPress={returnToProvider} accessibilityLabel="Close settings" style={{padding:10}}><Ionicons name="arrow-back" size={24} color={accountColors.text}/></Pressable><Ionicons name="settings-outline" size={24} color={accountColors.accent}/><Text preserveTypography style={{fontSize:22,fontWeight:'700'}}>Settings</Text></View>
         <ScrollView contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24}}>

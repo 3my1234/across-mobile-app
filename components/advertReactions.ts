@@ -8,11 +8,29 @@ export type SavedAdvert = {kind:'product'|'service';id:string;provider_id:string
 const auth = (token:string) => ({Authorization:`Bearer ${token}`});
 const message = (body:any, fallback:string) => typeof body?.error === 'string' ? body.error : typeof body?.message === 'string' ? body.message : fallback;
 
+// Waits between tries when the network is bad: about 25 seconds in all before giving up.
+export const REACTION_RETRY_WAITS = [1500, 4000, 8000];
+const wait = (ms:number) => new Promise(resolve => setTimeout(resolve, ms));
+
 // Hearts or saves one advert (or takes it back) and returns the new count.
-export async function setAdvertReaction(token:string, kind:'product'|'service', id:string, reaction:AdvertReaction, on:boolean) {
-  const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/adverts/${kind}/${encodeURIComponent(id)}/${reaction}`, {method:on?'POST':'DELETE', headers:auth(token)}, 10000);
-  if (!response.ok) throw Error(message(body, on ? 'That did not save. Please try again.' : 'That did not change. Please try again.'));
-  return Number(body.count) || 0;
+// Turning a heart on or off twice gives the same result, so on a weak or busy network
+// it quietly tries again instead of telling the person it failed after one try.
+export async function setAdvertReaction(token:string, kind:'product'|'service', id:string, reaction:AdvertReaction, on:boolean, waits:number[] = REACTION_RETRY_WAITS) {
+  for (let attempt = 0; ; attempt++) {
+    let failure:Error;
+    try {
+      const {response, body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/adverts/${kind}/${encodeURIComponent(id)}/${reaction}`, {method:on?'POST':'DELETE', headers:auth(token)}, 15000);
+      if (response.ok) return Number(body?.count) || 0;
+      failure = Error(message(body, on ? 'That did not save. Please try again.' : 'That did not change. Please try again.'));
+      // A clear "no" from the server (signed out, advert removed) will not change by trying again.
+      if (response.status < 500 && response.status !== 408 && response.status !== 429) throw failure;
+    } catch (error) {
+      if (error === failure!) throw error;
+      failure = Error('No connection. Check your internet and try again.');
+    }
+    if (attempt >= waits.length) throw failure;
+    await wait(waits[attempt]);
+  }
 }
 
 // Which of these adverts the person already hearted or saved (keys are kind:id).

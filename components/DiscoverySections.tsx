@@ -8,7 +8,8 @@ import {ProductCard} from './ProductCard';
 import type {Product} from './types';
 import {useAccountDesign} from './AccountDesign';
 import {ResilientImage} from './ResilientImage';
-import {SponsoredViewer,sponsoredVideo} from './SponsoredViewer';
+import {sponsoredVideo} from './SponsoredViewer';
+import {openSponsoredViewer} from './sponsoredViewerHost';
 import {useCatalogFreshness} from './catalogFreshness';
 import {cachedDiscoveryFeed,discoveryFeed,recentDiscoveryFeed,DiscoveryCard,recordDiscovery,rememberDiscoveryTopics} from './discoveryClient';
 
@@ -114,8 +115,8 @@ function Rail({title,cards,active,onOpen,compact=false}:{title:string;cards:Disc
 }
 export function DiscoverySections({owner,country='NG',state='',city='',search='',kind,sourceKind,sourceID,topics=[],active=true,onOpen}:{owner:string|null;country?:string;state?:string;city?:string;search?:string;kind?:'product'|'service';sourceKind?:'product'|'service';sourceID?:string;topics?:string[];active?:boolean;onOpen:(card:DiscoveryCard)=>void}) {
  const listingKind=sourceID?sourceKind:kind, noun=listingKind==='product'?'Products':listingKind==='service'?'Services':'Listings';
- const [ad,setAd]=useState<{cards:DiscoveryCard[];selected:DiscoveryCard}|null>(null);
- useEffect(()=>setAd(null),[owner,country,state,city,search,kind,sourceID,active]);
+ // True while this row's advert is open full screen (the viewer itself is drawn at the top of the app).
+ const [ad,setAd]=useState(false);
  const c=useAccountDesign(),[data,setData]=useState<{similar:DiscoveryCard[];recommended:DiscoveryCard[];promoted:DiscoveryCard[]}|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[more,setMore]=useState<DiscoveryCard[]>([]),sequence=useRef(0),dataContext=useRef(''),topicsRef=useRef(topics);topicsRef.current=topics;
  useCatalogFreshness(()=>setRetry(n=>n+1),active);
  useEffect(()=>{
@@ -149,5 +150,5 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
  },[active,owner,country,state,city,listingKind,sourceID,!data||short]);
  const shown=new Set<string>([listingKind+':'+sourceID]);
  const cards=!sourceID?data?.promoted||[]:[...related,...(short?more:[])].filter(card=>{const key=card.kind+':'+card.id;if(shown.has(key))return false;shown.add(key);return true;}).slice(0,8);
- return <View>{!data&&!error&&!cards.length&&<ActivityIndicator accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&!cards.length&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{(data||!!cards.length)&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd({cards,selected:card});}}}/>}{ad&&active&&<SponsoredViewer market={{country,state,city,search}} cards={ad.cards} selected={ad.selected} token={owner} active={active} onClose={()=>setAd(null)} onDetails={onOpen}/>}</View>;
+ return <View>{!data&&!error&&!cards.length&&<ActivityIndicator accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&!cards.length&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{(data||!!cards.length)&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd(true);openSponsoredViewer({owner,cards,selected:card,market:{country,state,city,search},onDetails:onOpen,onClosed:()=>setAd(false)});}}}/>}</View>;
 }
