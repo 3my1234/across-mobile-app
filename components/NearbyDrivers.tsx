@@ -16,6 +16,7 @@ import * as Location from 'expo-location';
 import {DriverVehicle,distanceText,hasBigBoot,vehicleLine,vehicleSpaceTag} from './driverVehicle';
 type Pin={latitude:number;longitude:number;accuracy?:number};
 // Says how exact the GPS pickup is; past 50 m the customer is asked to check it on the map.
+export function metresApart(a:{latitude:number;longitude:number},b:{latitude:number;longitude:number}){const r=Math.PI/180,x=(b.longitude-a.longitude)*r*Math.cos((a.latitude+b.latitude)*r/2),y=(b.latitude-a.latitude)*r;return Math.sqrt(x*x+y*y)*6371000;}
 export function pickupNote(accuracy?:number){
  if(typeof accuracy!=='number'||!Number.isFinite(accuracy))return 'Pickup: where you are now. Closest drivers first.';
  const metres=Math.max(5,Math.ceil(accuracy/5)*5);
@@ -31,7 +32,9 @@ export function NearbyDrivers({token,onClose,onOpen,active=true}:{token:string;a
  const [safetyDriver,setSafetyDriver]=useState<Driver|null>(null),[bigBoot,setBigBoot]=useState(false);
  useEffect(()=>{setSafetyDriver(null);},[token]);
  const screenActive=useRef(active);screenActive.current=active;
- const actor=useRef(token),gps=useRef(''),gpsSequence=useRef(0),pickupMode=useRef<'gps'|'manual'>('gps');actor.current=token;const theme=useTheme();
+ const actor=useRef(token),gps=useRef(''),gpsSequence=useRef(0),pickupMode=useRef<'gps'|'manual'>('gps'),pickupRef=useRef<Pin|null>(null);actor.current=token;pickupRef.current=pickup;const theme=useTheme();
+ // Updates the pickup spot without clearing the list; it only moves when the customer moved more than 25 m.
+ async function refreshPickup(){const before=pickupRef.current,owner=token,version=gpsSequence.current;if(!before)return;try{const p=await exactForegroundLocation({timeoutMs:15000});if(!screenActive.current||actor.current!==owner||version!==gpsSequence.current||pickupMode.current!=='gps'||AppState.currentState!=='active')return;const next={latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:typeof p.coords.accuracy==='number'?p.coords.accuracy:undefined};setPickup(metresApart(before,next)>25?next:{...before,accuracy:next.accuracy});}catch{}}
  async function locate(){if(!screenActive.current||gps.current===token)return;pickupMode.current='gps';gps.current=token;const owner=token,version=++gpsSequence.current;setPickup(null);setItems([]);setChecked(false);setBusy(false);setError('');try{const p=await exactForegroundLocation({timeoutMs:15000});if(screenActive.current&&actor.current===owner&&version===gpsSequence.current&&AppState.currentState==='active'){setPickup({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:typeof p.coords.accuracy==='number'?p.coords.accuracy:undefined});setReload(n=>n+1);}}catch(e){if(actor.current===owner&&version===gpsSequence.current)setError(isApproximateLocationError(e)&&e instanceof Error?e.message:'We could not find where you are. Choose your pickup place on the map.');}finally{if(version===gpsSequence.current&&gps.current===owner)gps.current='';}}
  useEffect(()=>{actor.current=token;pickupMode.current='gps';gps.current='';setPickup(null);return()=>{gpsSequence.current++;if(actor.current===token)actor.current='';};},[token]);
  // Bottom-tab visibility is separate from the application's foreground state.
@@ -47,7 +50,8 @@ export function NearbyDrivers({token,onClose,onOpen,active=true}:{token:string;a
    finally{flight=false;if(alive)setBusy(false);}}
   void load();const timer=setInterval(()=>void load(),5000);return()=>{alive=false;clearInterval(timer);};
  },[token,active,foreground,pickup?.latitude,pickup?.longitude,kind,radius,reload]);
- useEffect(()=>{if(!active)return;const listener=AppState.addEventListener('change',state=>{if(!screenActive.current)return;setSafetyDriver(null);setMap(false);setFilters(false);setForeground(state==='active');setItems([]);setChecked(false);setBusy(false);gpsSequence.current++;gps.current='';if(pickupMode.current==='gps'){setPickup(null);if(state==='active')void locate();}else if(state==='active')setReload(n=>n+1);});return()=>listener.remove();},[token,active]);
+ // Coming back to the app keeps the pickup spot and the drivers, and checks again at once, so drivers do not vanish while GPS is found again.
+ useEffect(()=>{if(!active)return;const listener=AppState.addEventListener('change',state=>{if(!screenActive.current)return;setSafetyDriver(null);setMap(false);setFilters(false);setForeground(state==='active');setBusy(false);if(state!=='active'){gpsSequence.current++;gps.current='';return;}if(pickupMode.current==='gps'&&!pickupRef.current){void locate();return;}setReload(n=>n+1);if(pickupMode.current==='gps')void refreshPickup();});return()=>listener.remove();},[token,active]);
  useEffect(()=>{if(!active||!foreground)return;setNow(Date.now());const tick=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(tick);},[active,foreground]);
  const colors={text:theme.dark?'#F0F8F4':'#14231E',surface:theme.dark?'#101614':'#FFFFFF',panel:theme.dark?'#13251C':'#E8F6EF',border:theme.dark?'#2A3630':'#C5DED2',muted:theme.dark?'#AFC5BB':'#50695D',accent:theme.dark?'#50E3AF':'#007C55',background:theme.dark?'#060A08':'#F3F8F5'};
  const visible=active&&foreground?items.filter(item=>item.freshUntil>now&&(!bigBoot||hasBigBoot(item.vehicle?.vehicle_type))):[];

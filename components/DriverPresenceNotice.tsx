@@ -1,10 +1,19 @@
 import {automaticDriverAvailability,setAutomaticDriverAvailability} from './automaticDriverAvailability';
 import React,{useEffect,useState} from 'react';
-import {Alert,AppState,Pressable,View} from 'react-native';
+import {Alert,AppState,Linking,Platform,Pressable,View} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useAccountDesign} from './AccountDesign';
 import {ThemedText as Text} from './ThemeProvider';
 import {driverPresenceSummary,driverPresenceStates,stopDriverPresence,subscribeDriverPresence,pauseDriverPresence,resumeDriverPresence} from './driverPresenceSession';
-export function useDriverPresenceLifecycle(token:string|null){useEffect(()=>{const automatic=token?automaticDriverAvailability(token):null;const listener=AppState.addEventListener('change',state=>{if(state==='background')void pauseDriverPresence(token);else if(state==='active'){void resumeDriverPresence(token);void automatic?.refresh(true);}});return()=>{automatic?.dispose();listener.remove();void stopDriverPresence(token,true);};},[token]);}
+const BATTERY_TIP='atl.driver.battery.tip.v1';let batteryTipAsked=false;
+// Many Android phones (Tecno, Infinix, Samsung and others) stop apps in the background to save battery,
+// which hides a driver from customers. Shown once, the first time a driver is online.
+export async function maybeShowBatteryTip(token:string|null){
+ if(batteryTipAsked||Platform.OS!=='android'||!token||!driverPresenceStates(token).some(entry=>entry.online))return;batteryTipAsked=true;
+ try{if(await AsyncStorage.getItem(BATTERY_TIP))return;await AsyncStorage.setItem(BATTERY_TIP,'1');}catch{return;}
+ Alert.alert('Stay visible when you leave the app','Some phones stop apps in the background to save battery, and then customers cannot see you. Open Settings, tap Battery, and choose "Unrestricted" (or turn off battery saving for ATL Xpres).',[{text:'Later',style:'cancel'},{text:'Open settings',onPress:()=>{void Linking.openSettings().catch(()=>{});}}]);
+}
+export function useDriverPresenceLifecycle(token:string|null){useEffect(()=>{const tip=subscribeDriverPresence(()=>{void maybeShowBatteryTip(token);});const automatic=token?automaticDriverAvailability(token):null;const listener=AppState.addEventListener('change',state=>{if(state==='background')void pauseDriverPresence(token);else if(state==='active'){void resumeDriverPresence(token);void automatic?.refresh(true);}});return()=>{tip();automatic?.dispose();listener.remove();void stopDriverPresence(token,true);};},[token]);}
 export function DriverPresenceNotice({token,alwaysVisible=false,onManage}:{token:string|null;alwaysVisible?:boolean;onManage?:()=>void}){
  const c=useAccountDesign();
  const [,render]=useState(0);useEffect(()=>subscribeDriverPresence(()=>render(n=>n+1)),[]);

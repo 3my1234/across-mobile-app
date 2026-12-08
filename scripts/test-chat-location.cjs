@@ -4,7 +4,7 @@ const {validLocation,locationMapURL,locationDirectionsURL}=context.exports;
 for(const pin of [{latitude:91,longitude:0},{latitude:9,longitude:Infinity},{latitude:'9',longitude:7},null])assert.equal(validLocation(pin),false);
 assert.equal(locationMapURL({latitude:9.08,longitude:7.45}),'https://www.google.com/maps/search/?api=1&query=9.08%2C7.45');
 assert.equal(locationMapURL({latitude:NaN,longitude:7}), '');
-assert.equal(locationDirectionsURL({latitude:9.08,longitude:7.45}),'https://www.google.com/maps/dir/?api=1&destination=9.08%2C7.45');
+assert.equal(locationDirectionsURL({latitude:9.08,longitude:7.45}),'https://www.google.com/maps/dir/?api=1&destination=9.08%2C7.45&travelmode=driving');
 assert.equal(locationDirectionsURL({latitude:91,longitude:7}), '');
 const opened=[];const ui={exports:{},require:name=>name==='react'?{createElement:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)})}:name==='react-native'?{View:'View',Pressable:'Pressable',Linking:{openURL:async url=>opened.push(url)},Alert:{alert:()=>{}}}:name==='./ThemeProvider'?{ThemedText:'Text'}:context.exports};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/LocationPin.tsx','utf8'),{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,ui);
