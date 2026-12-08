@@ -11,6 +11,7 @@ const compile = path => ts.transpileModule(fs.readFileSync(path, 'utf8'), {compi
 const policy = {}; vm.runInNewContext(compile('components/providerOnboardingPolicy.ts'), {exports: policy, URL});
 const verificationPolicy={};vm.runInNewContext(compile('components/nativeProviderPolicy.ts'),{exports:verificationPolicy,URL});
 const context = {exports: {}, require: name => {
+  if (name === './features') return {FLIGHTS_COMING_SOON:'Flights are coming soon',useFlightsOpen:()=>true,flightsOpenNow:()=>true,loadFeatures:async()=>({flights:true})};
   if (name === 'react') return react;
   if (name === 'react-native') return {ActivityIndicator: 'Spinner', Pressable: 'Button', Switch: 'Switch', View: 'View'};
   if (name === './ThemeProvider') return {ThemedText: 'Text', ThemedTextInput: 'Input'};

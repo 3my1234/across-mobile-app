@@ -15,6 +15,7 @@ import { KeyboardFrame } from "./KeyboardFrame";
 import { useTheme, useThemedStyles, ThemedText as Text, ThemedTextInput as TextInput } from "./ThemeProvider";
 import {mergeChatMessages} from "./chatImages";
 import {isFlightService,FlightRequest} from './flightCards';
+import {FLIGHTS_COMING_SOON,useFlightsOpen} from './features';
 import {ServiceReviewForm} from './ServiceReviewForm';
 import {FlightSearch} from './FlightSearch';
 import { ProviderConversation } from "./ProviderConversation";
@@ -149,6 +150,8 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const [showDrivers,setShowDrivers]=useState(false);
   const [openingDriver,setOpeningDriver]=useState(false);
   const [showFlights,setShowFlights]=useState(false);
+  // Flights wait for the flight approval; the server switch opens them without a new build.
+  const flightsOpen=useFlightsOpen();
   const [reviewVersion,setReviewVersion]=useState(0);
   const [showJobs,setShowJobs]=useState(!!initialJobId),[jobLinkTarget,setJobLinkTarget]=useState(initialJobId),[jobConversation,setJobConversation]=useState('');
   useEffect(()=>{if(initialJobId){setJobLinkTarget(initialJobId);setShowJobs(true);onJobLinkHandled?.();}},[initialJobId]);
@@ -474,7 +477,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       if (chatActor.current !== actor || selectedRef.current?.id !== listing.id) return;
       const existing = (body.items || []).find((item: Conversation)=>item.listing_id === listing.id);
       const conversation: Conversation = existing || {id:"",listing_id:listing.id,listing_title:listing.title,counterpart_name:listing.provider_name,provider_identity:listing.provider_identity,status:"open",last_message:"",last_message_at:"",unread_count:0,subscription_active:listing.contact_available !== false};
-      await openConversation({...conversation,flight:isFlightService(listing.category,listing.title)});
+      await openConversation({...conversation,flight:flightsOpen&&isFlightService(listing.category,listing.title)});
     } catch (messageError) { if(chatActor.current===actor && selectedRef.current?.id===listing.id) Alert.alert("The chat did not open", messageError instanceof Error ? messageError.message : "Please try again."); }
     finally { if(chatActor.current===actor){chatOpening.current=false;setOpeningChat(false);} }
   }
@@ -749,7 +752,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             {contactAccess.own&&<Text style={styles.fieldHelp}>This is your own service, so you cannot message yourself.</Text>}
             {!!contactAccess.error&&<Text accessibilityRole="alert" style={{color:'#C62828'}}>{contactAccess.error}</Text>}
             <Pressable disabled={openingChat||contactAccess.checking||contactAccess.own&&(!contactAccess.canManage||!onManageListing)} style={[styles.primary, (openingChat||contactAccess.checking||contactAccess.own&&!contactAccess.canManage) && styles.disabled]} onPress={() => void startConversation()}>
-              <Text style={styles.primaryText}>{contactAccess.checking?"Please wait...":contactAccess.error?"Try again":contactAccess.own?(contactAccess.canManage&&onManageListing?"Manage my service":"This is your service"):openingChat ? "Opening chat..." : isFlightService(selected.category,selected.title) ? "See flights and message" : "Message provider"}</Text>
+              <Text style={styles.primaryText}>{contactAccess.checking?"Please wait...":contactAccess.error?"Try again":contactAccess.own?(contactAccess.canManage&&onManageListing?"Manage my service":"This is your service"):openingChat ? "Opening chat..." : flightsOpen&&isFlightService(selected.category,selected.title) ? "See flights and message" : "Message provider"}</Text>
             </Pressable>
             <Pressable disabled={requiresSafetyAcknowledgement && !safetyAcknowledged} style={[styles.secondary, requiresSafetyAcknowledgement && !safetyAcknowledged && styles.disabled]} onPress={revealContact}>
               <Text style={styles.secondaryText}>See phone and email</Text>
@@ -769,7 +772,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   }
 
   if(showJobs)return <JobsScreen token={token||''} active={active&&discoveryActive} initialJobId={jobLinkTarget} onClose={()=>{setShowJobs(false);setJobLinkTarget('');}} onConversation={id=>{setShowJobs(false);setJobConversation(id);}}/>;
-  if(showFlights)return <FlightSearch token={token} onClose={()=>setShowFlights(false)} onSent={id=>{setShowFlights(false);if(id){initialConversationHandled.current='';setJobConversation(id);}}}/>;
+  if(showFlights&&flightsOpen)return <FlightSearch token={token} onClose={()=>setShowFlights(false)} onSent={id=>{setShowFlights(false);if(id){initialConversationHandled.current='';setJobConversation(id);}}}/>;
   if(showDrivers)return <View style={{flex:1}}><NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{if(openingDriver)return;setOpeningDriver(true);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver is no longer available.');const listing=await response.json();setShowDrivers(false);await openListing(listing);}catch(error){Alert.alert('Driver not available',error instanceof Error?error.message:'Please refresh the page.');}finally{setOpeningDriver(false);}})();}}/>{openingDriver&&<View pointerEvents="auto" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',backgroundColor:'#00000055'}]}><ActivityIndicator size="large" color="#FFF" accessibilityLabel="Opening the driver"/></View>}</View>;
   return (
     <View style={styles.fill}>
@@ -783,7 +786,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         <>
           <View style={{flexDirection:"row",gap:8,marginHorizontal:12,marginTop:8}}>
             <Pressable accessibilityRole="button" accessibilityLabel="Find drivers and delivery riders near you" onPress={()=>{if(!token){Alert.alert("Sign in","Sign in to find nearby drivers.");return;}setShowDrivers(true);}} style={{flex:1,flexDirection:"row",alignItems:"center",gap:8,padding:12,minHeight:52,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16}}><Ionicons name="car-outline" size={20} color={theme.dark?"#69E4BB":"#087B58"}/><Text style={{flex:1,fontWeight:"700"}}>Drivers nearby</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Find and compare flights" onPress={()=>setShowFlights(true)} style={{flex:1,flexDirection:"row",alignItems:"center",gap:8,padding:12,minHeight:52,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16}}><Ionicons name="airplane-outline" size={20} color={theme.dark?"#69E4BB":"#087B58"}/><Text style={{flex:1,fontWeight:"700"}}>Flights</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={flightsOpen?"Find and compare flights":"Flights, coming soon"} onPress={()=>{if(!flightsOpen){Alert.alert("Flights are coming soon",FLIGHTS_COMING_SOON);return;}setShowFlights(true);}} style={{flex:1,flexDirection:"row",alignItems:"center",gap:8,padding:12,minHeight:52,backgroundColor:theme.dark?"#13251C":"#D9F2E8",borderRadius:16}}><Ionicons name="airplane-outline" size={20} color={theme.dark?"#69E4BB":"#087B58"}/><Text style={{flex:1,fontWeight:"700"}}>Flights</Text>{!flightsOpen&&<Text maxFontSizeMultiplier={1.2} style={{fontSize:11,fontWeight:"700",color:"#FFF",backgroundColor:"#F59E0B",paddingHorizontal:7,paddingVertical:2,borderRadius:8,overflow:"hidden"}}>Coming soon</Text>}</Pressable>
           </View>
           <View style={styles.searchTools}>
             <View style={styles.search}><Ionicons name="search" size={18} color={theme.color("#777")} /><TextInput value={search} onChangeText={setSearch} placeholder="Search services" style={styles.searchInput} returnKeyType="search" /></View>

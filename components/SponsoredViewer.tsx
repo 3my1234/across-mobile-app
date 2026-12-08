@@ -15,6 +15,7 @@ import {knownFollow,knownFollowers,myFollows,noteFollow,setFollow,subscribeFollo
 import {advertStatLabels,compactCount,watchedEnough} from './advertStats';
 import {ProductSellerChat} from './ProductSellerChat';
 import {isFlightService} from './flightCards';
+import {flightsOpenNow} from './features';
 import {useBusinessContact} from './useBusinessContact';
 import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
@@ -380,7 +381,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     </View>
     {feed.length>0&&!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
    </View>
-   {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} flightService={isFlightService((chat.categories||[]).join(' '),chat.title)} token={token} onClose={()=>setChat(null)}/></View>}
+   {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} flightService={flightsOpenNow()&&isFlightService((chat.categories||[]).join(' '),chat.title)} token={token} onClose={()=>setChat(null)}/></View>}
   </View>
  </Modal>;
 }

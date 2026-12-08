@@ -10,6 +10,7 @@ const react = {
   useCallback: (fn, deps) => {const i = index++; if (!hooks[i] || !same(hooks[i].deps, deps)) hooks[i] = {deps, fn}; return hooks[i].fn;},
 };
 const modules = {
+ './features':{FLIGHTS_COMING_SOON:'Flights are coming soon',useFlightsOpen:()=>true,flightsOpenNow:()=>true,loadFeatures:async()=>({flights:true})},
  './providerDraftStorage':{readListingDraft:async()=>null,saveListingDraft:async()=>{},clearListingDraft:async()=>{}},
  './prepareListingPhoto':{prepareListingPhoto:async asset=>({...asset,cleanup(){}})},'./CachedListingVideo':{ListingVideoPreview:'VideoPreview'},
   './prepareProviderVideo': {prepareProviderVideo: async()=>{throw Error('not selected');}},

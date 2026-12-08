@@ -1,3 +1,4 @@
+import {FLIGHTS_COMING_SOON,useFlightsOpen} from './features';
 import {ProviderBadge} from './ProviderIdentity';
 import {ProfileTouch} from './ProfileViewer';
 import {NotificationBell} from './NotificationPopover';
@@ -73,6 +74,8 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentDriver,setDocumentDriver]=useState(false);
   const [documentFlight,setDocumentFlight]=useState(false);
+  // Flight selling opens once the flight approval is complete (server switch).
+  const flightsOpen=useFlightsOpen();
   const [documentLegacy,setDocumentLegacy]=useState(false);
   const [documentRevision,refreshDocumentReview]=useState(0);
   const [kind, setKind] = useState<string>('');
@@ -203,7 +206,7 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
         {row('Show me around', 'help-circle-outline', () => {tab('overview'); replayTour('provider');})}{row('Switch to customer', 'swap-horizontal-outline', onClose)}<Text>Shop with this same account. To come back here, open Account.</Text>
       </>}
 {provider && view === 'verification' && <View style={{gap:12}}>
- {!provider.is_driver&&!documentDriver&&<View style={[s.card,{backgroundColor:c.surface,borderColor:c.line,gap:6}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,fontWeight:'700'}}>I sell flight tickets (travel agency or airline)</Text><Switch accessibilityLabel="I sell flight tickets" disabled={busy||loading||provider.is_active===false} value={!!provider.is_flight_seller||documentFlight} onValueChange={on=>void run(async()=>{await providerRequest(token,'/providers/me/flight-seller',{method:'POST',body:JSON.stringify({on})});setDocumentFlight(on);setNotice(on?'Upload your CAC certificate, NCAA licence and IATA accreditation below. Customers see your flights once our team approves them.':'Flight selling is off. Customers no longer see your flights.');await load();refreshDocumentReview(n=>n+1);})}/></View><Text style={{fontSize:12,color:c.muted}}>Turn this on to add flight routes and prices. You will need your CAC certificate, NCAA licence and IATA accreditation.</Text></View>}
+ {!provider.is_driver&&!documentDriver&&<View style={[s.card,{backgroundColor:c.surface,borderColor:c.line,gap:6}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,fontWeight:'700'}}>I sell flight tickets (travel agency or airline){!flightsOpen&&!(provider.is_flight_seller||documentFlight)?' · Coming soon':''}</Text><Switch accessibilityLabel="I sell flight tickets" accessibilityHint={!flightsOpen?FLIGHTS_COMING_SOON:undefined} disabled={busy||loading||provider.is_active===false||(!flightsOpen&&!(provider.is_flight_seller||documentFlight))} value={!!provider.is_flight_seller||documentFlight} onValueChange={on=>void run(async()=>{await providerRequest(token,'/providers/me/flight-seller',{method:'POST',body:JSON.stringify({on})});setDocumentFlight(on);setNotice(on?'Upload your CAC certificate, NCAA licence and IATA accreditation below. Customers see your flights once our team approves them.':'Flight selling is off. Customers no longer see your flights.');await load();refreshDocumentReview(n=>n+1);})}/></View><Text style={{fontSize:12,color:c.muted}}>Turn this on to add flight routes and prices. You will need your CAC certificate, NCAA licence and IATA accreditation.</Text></View>}
  <ProviderVerificationDocuments legacy={documentLegacy} flight={!!provider.is_flight_seller||documentFlight} driver={!!provider.is_driver||documentDriver} documents={documents} busy={busy||loading||provider.is_active===false} onSelect={setKind} onView={id=>previewDocument(id)}/>
  {(provider.is_driver||documentDriver)&&<TransportSafetyNotice audience="driver"/>}
  {!!kind&&<View key={kind} onLayout={()=>{if(revealedKind.current===kind)return;revealedKind.current=kind;verificationScroll.current?.scrollToEnd({animated:true});}} style={[s.card,{backgroundColor:c.surface,borderColor:c.accent,gap:10}]}>

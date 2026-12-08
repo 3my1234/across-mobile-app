@@ -69,7 +69,7 @@ const ok=body=>({response:{ok:true,status:200},body}),no=(status,message)=>({res
  // Where it is connected.
  const read=f=>fs.readFileSync('components/'+f,'utf8'),chat=read('ProviderConversation.tsx');
  assert.match(chat,/flightStart=!!flightListing&&!props\.loading&&!props\.paused&&!props\.hasEarlier&&props\.messages\.length===0&&!props\.error/,'prices open once, only on a new chat');assert.match(chat,/item\.flight_request\?<FlightRequestCard/);
- assert.match(read('MarketplaceScreen.tsx'),/flight:isFlightService\(listing\.category,listing\.title\)/);assert.match(read('SponsoredViewer.tsx'),/flightService=\{isFlightService/);assert.match(read('ProviderPostGrid.tsx'),/isFlightService\(actions\.category, actions\.title\) && action\('My flights and prices'/);
+ assert.match(read('MarketplaceScreen.tsx'),/flight:flightsOpen&&isFlightService\(listing\.category,listing\.title\)/);assert.match(read('SponsoredViewer.tsx'),/flightService=\{flightsOpenNow\(\)&&isFlightService/);assert.match(read('ProviderPostGrid.tsx'),/isFlightService\(actions\.category, actions\.title\) && action\('My flights and prices'/);
  const fc={exports:{}};vm.runInNewContext(compile('flightContext.ts'),fc);assert.equal(fc.exports.flightContext([{id:'a'}],'customer',()=>{}),undefined,'ordinary chats are unchanged');assert.equal(fc.exports.flightContext([{flight_request:request,context:{listing_id:'L',title:'Sky'}},{id:'b'}],'customer',()=>{}).listingID,'L');
  console.log('Flight cards passed: prices, city order, form, retries, chat answers, provider editing and unchanged ordinary chats.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

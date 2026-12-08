@@ -30,7 +30,7 @@ const offer=(id,price,extra={})=>({id,flight_type:'local',from_city:'Abuja',to_c
  menu.props.onSent('thread');draw();assert.equal(sent,'thread');assert.ok(!nodes(tree).some(n=>n.type==='Menu'));
  props.token=null;draw();button('Abuja to Lagos with Sky 1').props.onPress();draw();assert.ok(!nodes(tree).some(n=>n.type==='Menu'));assert.match(text(tree),/Sign in/);
  button('Back to services').props.onPress();assert.equal(closed,1);
- const market=fs.readFileSync('components/MarketplaceScreen.tsx','utf8');assert.match(market,/accessibilityLabel="Find and compare flights"/);assert.match(market,/<FlightSearch token=\{token\}/);assert.match(market,/setJobConversation\(id\)/,'after asking, the chat opens');
+ const market=fs.readFileSync('components/MarketplaceScreen.tsx','utf8');assert.match(market,/accessibilityLabel=\{flightsOpen\?"Find and compare flights":"Flights, coming soon"\}/);assert.match(market,/if\(!flightsOpen\)\{Alert\.alert\("Flights are coming soon",FLIGHTS_COMING_SOON\);return;\}/,'closed flights say coming soon');assert.match(market,/\{!flightsOpen&&<Text[^>]*>Coming soon<\/Text>\}/,'a Coming soon label on the button');assert.match(market,/if\(showFlights&&flightsOpen\)return <FlightSearch/);assert.match(market,/<FlightSearch token=\{token\}/);assert.match(market,/setJobConversation\(id\)/,'after asking, the chat opens');
  assert.match(fs.readFileSync('components/FlightMenu.tsx','utf8'),/routes\.find\(item => item\.id === initialRouteID\)/);
  console.log('Flight search passed: city first, swap, instant filters, straight to the form, sign-in and chat opening.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
