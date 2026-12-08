@@ -14,7 +14,7 @@ assert.equal(s.priceLabel(25000,'NGN'),'NGN 25,000');assert.equal(s.priceLabel(n
 assert.equal(s.advertShareMessage('product',id,'Prestige/Liquid Wall Paper','NGN 25,000'),'Prestige/Liquid Wall Paper (NGN 25,000) on ATL Xpres: https://atlxpres.com/a/p/'+id);
 // The app opens these links: Android intent filter, the link receiver, and every advert share uses the link.
 const app=JSON.parse(fs.readFileSync('app.json','utf8')).expo.android.intentFilters[0];
-assert.equal(app.autoVerify,true);assert.deepEqual(app.data.map(d=>d.scheme+'://'+d.host+d.pathPrefix),['https://atlxpres.com/a/','https://www.atlxpres.com/a/']);
+assert.equal(app.autoVerify,true);assert.deepEqual(app.data.map(d=>d.scheme+'://'+d.host+d.pathPrefix),['https://atlxpres.com/a/']);
 assert.match(fs.readFileSync('App.tsx','utf8'),/const advert=advertLinkTarget\(url\);if\(advert\)\{setPendingAdvert\(advert\);return;\}/);
 assert.match(fs.readFileSync('components/SponsoredViewer.tsx','utf8'),/return advertShareMessage\(card\.kind,card\.id/);
 assert.match(fs.readFileSync('components/Screens.tsx','utf8'),/advertShareMessage\('product',product\.id/);

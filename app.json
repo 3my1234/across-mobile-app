@@ -44,11 +44,6 @@
               "scheme": "https",
               "host": "atlxpres.com",
               "pathPrefix": "/a/"
-            },
-            {
-              "scheme": "https",
-              "host": "www.atlxpres.com",
-              "pathPrefix": "/a/"
             }
           ],
           "category": [
