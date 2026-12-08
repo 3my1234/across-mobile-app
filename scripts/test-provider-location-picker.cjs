@@ -8,11 +8,12 @@ const react={createElement:(type,props,...children)=>({type,props:props||{},chil
 const context={exports:{},Number,setTimeout:()=>1,clearTimeout:()=>{},require:name=>{if(name==='./KeyboardScroll')return {KeyboardScrollView:'Scroll',KeyboardFlatList:'List'};if(name==='./KeyboardFrame')return {KeyboardFrame:'Frame'};
  if(name==='react')return react;
  if(name==='react-native')return {ActivityIndicator:'Spinner',Keyboard:{dismiss(){}},Modal:'Modal',Pressable:'Button',ScrollView:'Scroll',View:'View',StyleSheet:{create:x=>x}};
- if(name==='@maplibre/maplibre-react-native')return {MapView:'Map',Camera:'Camera',PointAnnotation:'Pin'};
+ if(name==='@maplibre/maplibre-react-native')return {MapView:'Map',Camera:'Camera',PointAnnotation:'Pin',UserLocation:'Me'};
  if(name==='react-native-safe-area-context')return {useSafeAreaInsets:()=>({top:0,bottom:16})};
  if(name==='./ThemeProvider')return {ThemedText:'Text',ThemedTextInput:'Input'};
  if(name==='./AccountDesign')return {useAccountDesign:()=>({})};
- if(name==='./foregroundLocation')return {currentForegroundLocation:async()=>({coords:{latitude:7,longitude:4}})};
+ if(name==='./foregroundLocation')return {exactForegroundLocation:async()=>({coords:{latitude:7,longitude:4,accuracy:12}})};
+ if(name==='expo-location')return {getForegroundPermissionsAsync:async()=>({granted:true})};
  if(name==='./providerAddressSearch')return {providerAddressSearch:async()=>{searchCalls++;return lookup?lookup:[{latitude:6,longitude:3}];}};
  throw Error('Unexpected dependency '+name);
 }};

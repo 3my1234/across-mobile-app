@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import {currentForegroundLocation} from './foregroundLocation';
+import {exactForegroundLocation} from './foregroundLocation';
 import {ChatLocation,validLocation} from './chatLocation';
 
 // Draft-only metadata: the existing server wire format stays unchanged.
@@ -13,8 +13,8 @@ export function chatDraftFromGPS(position:Location.LocationObject,now=Date.now()
  return {pin:{latitude:coords.latitude,longitude:coords.longitude,accuracy_m:coords.accuracy},source:'gps',capturedAt:position.timestamp};
 }
 export async function captureChatLocation(){
- // Driver availability keeps its existing Balanced accuracy and deadlines.
- return chatDraftFromGPS(await currentForegroundLocation(undefined,{accuracy:Location.Accuracy.High,timeoutMs:20000}));
+ // The most exact spot the phone can give (full GPS, then its best mode); still refused past 100 m.
+ return chatDraftFromGPS(await exactForegroundLocation({timeoutMs:20000}));
 }
 export function chatDraftFromMap(point:ChatLocation,now=Date.now()):ChatLocationDraft{
  if(!validLocation(point))throw Error('Choose a place on the map.');

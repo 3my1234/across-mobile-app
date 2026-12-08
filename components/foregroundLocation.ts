@@ -28,3 +28,23 @@ export async function quietDistanceFrom(latitude:number,longitude:number):Promis
   return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
  }catch{return null;}
 }
+
+// Android lets people allow only an "approximate" location (about 1-3 km off). A pickup
+// or a shared spot needs the exact one, so say how to switch it on instead of using it.
+export const APPROXIMATE_LOCATION_MESSAGE='Your phone is only sharing an approximate location with ATL Xpres, so the spot can be far off. Open Settings, then Apps, ATL Xpres, Permissions, Location, and turn on "Use precise location".';
+export const isApproximateLocationError=(error:unknown)=>!!error&&typeof error==='object'&&(error as {code?:string}).code==='approximate';
+// The most exact spot the phone can give, like ride apps use: full GPS first, then the
+// phone's best mode if the first answer is not within 50 m. The better answer wins.
+export async function exactForegroundLocation(options?:{timeoutMs?:number}):Promise<Location.LocationObject>{
+ const first=await currentForegroundLocation(undefined,{accuracy:Location.Accuracy.High,timeoutMs:options?.timeoutMs??15000});
+ const permission=await Location.getForegroundPermissionsAsync().catch(()=>null);
+ if(permission?.android?.accuracy==='coarse')throw Object.assign(Error(APPROXIMATE_LOCATION_MESSAGE),{code:'approximate'});
+ const accuracy=first.coords.accuracy;
+ if(typeof accuracy==='number'&&accuracy<=50)return first;
+ try{
+  const better=await currentForegroundLocation(undefined,{accuracy:Location.Accuracy.Highest,timeoutMs:options?.timeoutMs??15000});
+  const b=better.coords.accuracy;
+  if(typeof b==='number'&&(typeof accuracy!=='number'||b<accuracy))return better;
+ }catch{/* keep the first answer */}
+ return first;
+}

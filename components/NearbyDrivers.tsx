@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {View,Pressable,FlatList,AppState,ActivityIndicator,Modal,ScrollView,StyleSheet,Alert} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
-import {currentForegroundLocation} from './foregroundLocation';
+import {exactForegroundLocation,isApproximateLocationError} from './foregroundLocation';
 import {ThemedText as Text,useTheme} from './ThemeProvider';
 import {ProviderBadge,ProviderIdentityData} from './ProviderIdentity';
 import {ResilientImage} from './ResilientImage';
@@ -14,7 +14,13 @@ import {DriverSafetyProfile} from './DriverSafetyProfile';
 import {TransportSafetyNotice} from './TransportSafetyNotice';
 import * as Location from 'expo-location';
 import {DriverVehicle,distanceText,hasBigBoot,vehicleLine,vehicleSpaceTag} from './driverVehicle';
-type Pin={latitude:number;longitude:number};
+type Pin={latitude:number;longitude:number;accuracy?:number};
+// Says how exact the GPS pickup is; past 50 m the customer is asked to check it on the map.
+export function pickupNote(accuracy?:number){
+ if(typeof accuracy!=='number'||!Number.isFinite(accuracy))return 'Pickup: where you are now. Closest drivers first.';
+ const metres=Math.max(5,Math.ceil(accuracy/5)*5);
+ return accuracy<=50?`Pickup: where you are now, correct to about ${metres} m. Closest drivers first.`:`Pickup: where you are now, but only correct to about ${metres} m. Tap "Choose on map" and move the pin to your exact spot.`;
+}
 type Driver={id:string;title:string;transport_kind?:TransportKind;provider_identity?:ProviderIdentityData;distance_km:number;distance_approximate?:boolean;vehicle?:DriverVehicle|null;vehicle_status?:'approved'|'pending'|'rejected'|'missing';face_photo_url?:string;vehicle_photo_url?:string;location_age_seconds:number;fresh_for_seconds:number;freshUntil:number;received:number};
 const shortTransport:Record<string,string>={all:'All transport',passenger:'Car drivers',courier:'Motorcycle riders',delivery:'Other delivery'};
 const transports=[['all','All transport','car-outline'],['passenger','Car drivers (carry people)','car-sport-outline'],['courier','Motorcycle riders (deliver items)','bicycle-outline'],['delivery','Other delivery','cube-outline']] as const;
@@ -26,7 +32,7 @@ export function NearbyDrivers({token,onClose,onOpen,active=true}:{token:string;a
  useEffect(()=>{setSafetyDriver(null);},[token]);
  const screenActive=useRef(active);screenActive.current=active;
  const actor=useRef(token),gps=useRef(''),gpsSequence=useRef(0),pickupMode=useRef<'gps'|'manual'>('gps');actor.current=token;const theme=useTheme();
- async function locate(){if(!screenActive.current||gps.current===token)return;pickupMode.current='gps';gps.current=token;const owner=token,version=++gpsSequence.current;setPickup(null);setItems([]);setChecked(false);setBusy(false);setError('');try{const p=await currentForegroundLocation(undefined,{accuracy:Location.Accuracy.High,timeoutMs:15000});if(screenActive.current&&actor.current===owner&&version===gpsSequence.current&&AppState.currentState==='active'){setPickup({latitude:p.coords.latitude,longitude:p.coords.longitude});setReload(n=>n+1);}}catch(e){if(actor.current===owner&&version===gpsSequence.current)setError('We could not find where you are. Choose your pickup place on the map.');}finally{if(version===gpsSequence.current&&gps.current===owner)gps.current='';}}
+ async function locate(){if(!screenActive.current||gps.current===token)return;pickupMode.current='gps';gps.current=token;const owner=token,version=++gpsSequence.current;setPickup(null);setItems([]);setChecked(false);setBusy(false);setError('');try{const p=await exactForegroundLocation({timeoutMs:15000});if(screenActive.current&&actor.current===owner&&version===gpsSequence.current&&AppState.currentState==='active'){setPickup({latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:typeof p.coords.accuracy==='number'?p.coords.accuracy:undefined});setReload(n=>n+1);}}catch(e){if(actor.current===owner&&version===gpsSequence.current)setError(isApproximateLocationError(e)&&e instanceof Error?e.message:'We could not find where you are. Choose your pickup place on the map.');}finally{if(version===gpsSequence.current&&gps.current===owner)gps.current='';}}
  useEffect(()=>{actor.current=token;pickupMode.current='gps';gps.current='';setPickup(null);return()=>{gpsSequence.current++;if(actor.current===token)actor.current='';};},[token]);
  // Bottom-tab visibility is separate from the application's foreground state.
  useEffect(()=>{setSafetyDriver(null);setMap(false);setFilters(false);setItems([]);setChecked(false);setBusy(false);gpsSequence.current++;gps.current='';setForeground(active&&AppState.currentState==='active');
@@ -60,7 +66,7 @@ export function NearbyDrivers({token,onClose,onOpen,active=true}:{token:string;a
    <Pressable accessibilityRole="button" accessibilityLabel="Use where I am now" onPress={()=>void locate()} style={[styles.control,styles.primary]}><Ionicons name="navigate-outline" size={17} color="#FFFFFF"/><Text style={styles.primaryText}>Use where I am</Text></Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel="Choose pickup place on the map" onPress={()=>setMap(true)} style={[styles.control,styles.outline,outline]}><Ionicons name="map-outline" size={17} color={colors.text}/><Text style={styles.controlText}>Choose on map</Text></Pressable>
   </View>
-  {pickup&&<Text style={[styles.caption,styles.pickupNote,{color:colors.muted}]}>{pickupMode.current==='manual'?'Pickup: the place you chose on the map. Closest drivers first.':'Pickup: where you are now. Closest drivers first.'}</Text>}
+  {pickup&&<Text style={[styles.caption,styles.pickupNote,{color:colors.muted}]}>{pickupMode.current==='manual'?'Pickup: the place you chose on the map. Closest drivers first.':pickupNote(pickup.accuracy)}</Text>}
   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
    <Pressable accessibilityRole="button" accessibilityLabel={`Transport filter: ${selected[1]}`} accessibilityState={{expanded:filters}} onPress={openFilters} style={kind==='all'?[styles.chip,{borderColor:colors.border,backgroundColor:colors.surface}]:[styles.chip,{borderColor:colors.accent,backgroundColor:colors.panel}]}><Text style={styles.chipText}>{shortTransport[kind]||selected[1]}</Text><Ionicons name="chevron-down" size={13} color={colors.muted}/></Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={`How far?: ${radius} kilometres`} accessibilityState={{expanded:filters}} onPress={openFilters} style={[styles.chip,{borderColor:colors.border,backgroundColor:colors.surface}]}><Text style={styles.chipText}>Within {radius} km</Text><Ionicons name="chevron-down" size={13} color={colors.muted}/></Pressable>
