@@ -278,7 +278,11 @@ function AcrossApp() {
   // A shared advert link (atlxpres.com/a/...) opens that product or service.
   const [pendingAdvert,setPendingAdvert]=useState<AdvertTarget|null>(null);
   const openProfilePostLatest=useRef(openProfilePost);openProfilePostLatest.current=openProfilePost;
-  useEffect(()=>{if(!pendingAdvert)return;setPendingAdvert(null);openProfilePostLatest.current(pendingAdvert.kind,pendingAdvert.id);},[pendingAdvert]);
+  const pendingAdvertRef=useRef(pendingAdvert);pendingAdvertRef.current=pendingAdvert;
+  // Wait until the person is signed in and the start-up check has finished; otherwise the business
+  // workspace or the opening adverts screen covers the advert the link asked for.
+  const advertLinkReady=stage==='app'&&!!token&&workspaceEntryToken===token;
+  useEffect(()=>{if(!pendingAdvert||!advertLinkReady)return;setPendingAdvert(null);openProfilePostLatest.current(pendingAdvert.kind,pendingAdvert.id);},[pendingAdvert,advertLinkReady]);
   useEffect(()=>{
     let mounted=true;
     const receive=(url:string|null)=>{if(!mounted||!url)return;const advert=advertLinkTarget(url);if(advert){setPendingAdvert(advert);return;}const job=jobLinkID(url);if(job){setJobsLink(job);setSelectedProduct(null);setProviderWorkspaceVisible(false);setActiveTab('services');setNotificationNavigationKey(n=>n+1);return;}const route=isProviderSubscriptionReturn(url)?'view=subscription':providerAppRoute(url);if(route!==null)setPendingProviderRoute(route);};
@@ -1963,7 +1967,7 @@ function AcrossApp() {
   if (stage === "booting") return <LaunchScreen />;
 	if (stage === "auth") return <AuthScreen referralCode={referralCode} onReferralCode={setReferralCode} workspaceIntent={workspaceIntent} onWorkspaceIntent={setWorkspaceIntent} mode={authMode} countryCode={catalogCountry} buyerMarkets={buyerMarkets} onCountryChange={setSelectedMarketCountry} busy={busy} googleReady={privyReady && !googleSessionClearing} googleTimedOut={googleInitTimedOut} googleBusy={oauthBusy} noticeText={countryNotice} loginNotice={loginNotice} onCancelLogin={cancelPasswordLogin} onModeChange={mode => { if (oauthBusy) return; cancelPasswordLogin(); if (!authAttempts.current.pending) setAuthMode(mode); }} onSubmit={authenticate} onResend={resendVerification} onForgotPassword={requestPasswordReset} onGoogle={authenticateWithGoogle} />;
 
-  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
+  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
 
   const LOGO_FULL_HEIGHT = 52;
   const logoHeight = scrollY.interpolate({ inputRange: [0, LOGO_FULL_HEIGHT], outputRange: [LOGO_FULL_HEIGHT, 0], extrapolate: "clamp" });

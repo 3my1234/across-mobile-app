@@ -16,6 +16,7 @@ assert.equal(s.advertShareMessage('product',id,'Prestige/Liquid Wall Paper','NGN
 const app=JSON.parse(fs.readFileSync('app.json','utf8')).expo.android.intentFilters[0];
 assert.equal(app.autoVerify,true);assert.deepEqual(app.data.map(d=>d.scheme+'://'+d.host+d.pathPrefix),['https://atlxpres.com/a/']);
 assert.match(fs.readFileSync('App.tsx','utf8'),/const advert=advertLinkTarget\(url\);if\(advert\)\{setPendingAdvert\(advert\);return;\}/);
+{const app=fs.readFileSync('App.tsx','utf8');assert.match(app,/const advertLinkReady=stage==='app'&&!!token&&workspaceEntryToken===token;/,'a shared advert waits for sign-in and the start-up check');assert.match(app,/if\(!pendingAdvert\|\|!advertLinkReady\)return;/,'it opens only once the app is ready');assert.match(app,/&& !pendingAdvertRef\.current\) \{if\(provider\)setProviderWorkspaceVisible\(true\);else setShowCustomerEntryAds\(true\);\}/,'the business workspace and opening adverts do not cover a shared advert');}
 assert.match(fs.readFileSync('components/SponsoredViewer.tsx','utf8'),/return advertShareMessage\(card\.kind,card\.id/);
 assert.match(fs.readFileSync('components/Screens.tsx','utf8'),/advertShareMessage\('product',product\.id/);
 console.log('Share links passed: advert links, safe parsing, intent filter, receiver and share text.');
