@@ -17,6 +17,7 @@ import {NativeReferrals} from './NativeReferrals';
 import {NativeProviderNotifications} from './NativeProviderNotifications';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ProductTour, replayTour, tourTarget} from './ProductTour';
+import {prepareListingPhoto} from './prepareListingPhoto';
 import {ActivityIndicator, Image, Keyboard, Modal, Pressable, RefreshControl,  StyleSheet, Switch, View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
@@ -155,6 +156,11 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
       const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await chooseLibraryMedia(options);
       if (result.canceled) return;
       const asset = result.assets[0]; file = {uri: asset.uri, mime: asset.mimeType || '', bytes: asset.fileSize || 0, name: asset.fileName || 'verification.jpg'};
+    }
+    // Phone photos are often 3-12 MB. Shrink to at most 2048 px (still sharp enough to read a licence or plate)
+    // so they upload, and open for our team and customers, quickly on slow networks. PDFs are sent as they are.
+    if (/^image\/(jpeg|png|webp)$/i.test(file.mime)) {
+      try {const small = await prepareListingPhoto({uri: file.uri, mimeType: file.mime === 'image/png' ? 'image/png' : 'image/jpeg', fileSize: file.bytes}); if (!file.bytes || small.fileSize < file.bytes) file = {uri: small.uri, mime: small.mimeType, bytes: small.fileSize, name: file.name.replace(/\.[a-z0-9]+$/i, '') + (small.mimeType === 'image/png' ? '.png' : '.jpg')};} catch {/* the original photo is still sent */}
     }
     if (!mounted.current) return;
     const validation = verificationFileError(documentKind, file.mime, file.bytes);

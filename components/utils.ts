@@ -138,6 +138,12 @@ export async function fetchHistoryJSON(url: string, init?: RequestInit): Promise
 }
 
 export async function uploadReviewImage(token: string, uri: string, mimeType: string, filename: string) {
+  // Shrink phone photos (often 3-12 MB) to at most 2048 px before upload; if that fails, the original is sent.
+  try {
+    const {prepareListingPhoto} = await import("./prepareListingPhoto");
+    const small = await prepareListingPhoto({uri, mimeType: mimeType === "image/png" ? "image/png" : "image/jpeg"});
+    uri = small.uri; mimeType = small.mimeType; filename = filename.replace(/\.[a-z0-9]+$/i, "") + (small.mimeType === "image/png" ? ".png" : ".jpg");
+  } catch {/* send the original photo */}
   const pr = await fetch(`${API_URL}/api/v1/uploads/presign`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
