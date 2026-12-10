@@ -18,6 +18,7 @@ import {prepareListingPhoto} from './components/prepareListingPhoto';
 import {noteAppDay} from './components/reviewPrompt';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
+import {SponsoredStrip,adProduct,mixAds,setAdDetails,setAdMarket,usePromotedCards,type GridItem} from './components/SponsoredStrip';
 import {NativeReferrals} from './components/NativeReferrals';
 import {SavedAdverts} from './components/SavedAdverts';
 import {validateSignupReferral} from './components/referralApi';
@@ -73,7 +74,7 @@ import { ProductCard as ProductCardView } from "./components/ProductCard";
 const MarketplaceScreen = React.memo(MarketplaceScreenView);
 const DiscoverySections = React.memo(DiscoverySectionsView);
 // Product cards ignore new copies of the same tap handlers; the handlers read the latest state.
-const ProductCard = React.memo(ProductCardView, (a, b) => a.product === b.product && a.cartQuantity === b.cartQuantity && a.hideRating === b.hideRating);
+const ProductCard = React.memo(ProductCardView, (a, b) => a.product === b.product && a.cartQuantity === b.cartQuantity && a.hideRating === b.hideRating && a.sponsored === b.sponsored);
 import { ResilientImage } from "./components/ResilientImage";
 import { NAV_ITEMS } from "./components/NavItems";
 import { MarketplaceScreen as MarketplaceScreenView } from "./components/MarketplaceScreen";
@@ -175,7 +176,7 @@ function AcrossApp() {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === "android" ? 16 : 8);
   const winWidth = Dimensions.get("window").width;
-  const homeColumns = winWidth < 390 ? 2 : 3;
+  const homeColumns = winWidth < 330 ? 2 : 3;
   const { user: privyUser, isReady: privyReady, getAccessToken, logout: privyLogout } = usePrivy();
   const { login: loginWithOAuth } = useLoginWithOAuth();
   const [stage, setStage] = useState<AppStage>("booting");
@@ -246,7 +247,7 @@ function AcrossApp() {
  const addToCartLatest=useRef<(p:Product)=>void>(()=>{});
  addToCartLatest.current=addToCart;
  // One stable row renderer for the home list: it changes only when the cart does.
- const renderHomeProduct=useCallback(({item}:{item:Product})=><ProductCard product={item} cartQuantity={getCartQuantity(item.sku)} onPress={()=>setSelectedProduct(item)} onAdd={()=>addToCartLatest.current(item)}/>,
+ const renderHomeProduct=useCallback(({item}:{item:GridItem})=>item.ad?<ProductCard product={item} cartQuantity={0} hideRating sponsored onPress={()=>openDiscoveryCard(item.ad!)}/>:<ProductCard product={item} cartQuantity={getCartQuantity(item.sku)} onPress={()=>setSelectedProduct(item)} onAdd={()=>addToCartLatest.current(item)}/>,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [cart]);
  const openDiscoveryCardLatest=useRef<(card:DiscoveryCard)=>void>(()=>{});
@@ -462,6 +463,14 @@ function AcrossApp() {
     }
     return filtered;
   }, [products, internationalProducts, stockView, catalogCountry, selectedCategory, searchQuery]);
+  // Sponsored products sit among the others (one after every three rows), and a slim
+  // sponsored line stays at the top once the big carousel has scrolled away.
+  const homeAds = usePromotedCards(token, 'product', searchQuery || (selectedCategory === 'All' ? '' : selectedCategory), activeTab === 'home');
+  const homeItems = useMemo<GridItem[]>(() => mixAds<GridItem>(visibleProducts, homeAds.filter(card => card.kind === 'product'), homeColumns * 3, adProduct), [visibleProducts, homeAds, homeColumns]);
+  const [homeStrip, setHomeStrip] = useState(false);
+  const homeStripRef = useRef(false);
+  useEffect(() => {setAdMarket({country: catalogCountry, state: catalogState, city: catalogCity});}, [catalogCountry, catalogState, catalogCity]);
+  useEffect(() => {setAdDetails(card => {setProviderWorkspaceVisible(false); openDiscoveryCard(card);});}, [openDiscoveryCard]);
 
   const cartGroups = useMemo(() => groupCart(cart), [cart]);
   const activeCartGroup = quote?.cart_group_key || (cartGroups.some(group => group.key === selectedCartGroup) ? selectedCartGroup : cartGroups[0]?.key || "");
@@ -2079,9 +2088,9 @@ function AcrossApp() {
 
       <View style={s.content}>
         <RetainedFeedTab key={`products:${token || 'guest'}`} active={activeTab === "home"}>
-          <Animated.FlatList data={visibleProducts} keyExtractor={item => item.id} numColumns={homeColumns} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={5}
+          <Animated.FlatList data={homeItems} keyExtractor={item => item.slot || item.id} numColumns={homeColumns} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={5}
             contentContainerStyle={[s.productList, { paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} columnWrapperStyle={s.productRow}
-            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })} scrollEventThrottle={16}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: (event: any) => {const past = event.nativeEvent.contentOffset.y > 220; if (past !== homeStripRef.current) {homeStripRef.current = past; setHomeStrip(past);}} })} scrollEventThrottle={16}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}
             ListHeaderComponent={<>{stockView !== 'international' && savedCatalogKey === `${catalogCountry}|${catalogState}|${catalogCity}` && <Text accessibilityLiveRegion="polite" style={{paddingHorizontal:14,paddingVertical:8,color:theme.color('#66736F')}}>You are seeing saved items. Connect to the internet to see the latest prices.</Text>}<DiscoverySections kind="product" owner={token} country={catalogCountry} state={catalogState} city={catalogCity} search={searchQuery || (selectedCategory === 'All' ? '' : selectedCategory)} active={activeTab === "home"&&!selectedProduct&&!providerWorkspaceVisible&&!showSettings&&!showNotifications&&!showReferrals} onOpen={openDiscoveryCard}/><View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -2091,6 +2100,7 @@ function AcrossApp() {
 			</View></>}
             ListEmptyComponent={<View style={s.emptyPanel}><Ionicons name="cube-outline" size={42} color={theme.color("#BFBFBF")} /><Text style={s.emptyPanelTitle}>{stockView === "international" ? (internationalFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || internationalFeed.status === "loading" ? "Loading products..." : internationalFeed.status === "error" ? "The products did not load. Please try again." : "No products for your area yet") : productFeed.key !== `${catalogCountry}|${catalogState}|${catalogCity}` || productFeed.status === "loading" ? "Loading products..." : productFeed.status === "error" ? "The products did not load. Please try again." : "No products for your area yet"}</Text>{(stockView === "international" ? internationalFeed.status === "error" : productFeed.status === "error") && <Pressable onPress={() => stockView === "international" ? setInternationalRefreshVersion(value=>value+1) : void loadProducts(true)}><Text style={{color: theme.color("#FF4747", "color"), padding: 12}}>Try again</Text></Pressable>}</View>}
             renderItem={renderHomeProduct} />
+          {homeStrip && activeTab === "home" && <View style={{position: "absolute", top: 0, left: 0, right: 0, backgroundColor: theme.color("#FFFFFF", "backgroundColor")}}><SponsoredStrip owner={token} kind="product" cards={homeAds} search={searchQuery || (selectedCategory === 'All' ? '' : selectedCategory)} active={!selectedProduct && !providerWorkspaceVisible && !showSettings}/></View>}
         </RetainedFeedTab>
 
         <RetainedFeedTab key={`services:${token || 'guest'}`} active={activeTab === "services"}>

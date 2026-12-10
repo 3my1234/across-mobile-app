@@ -40,7 +40,7 @@ function Rail({title,cards,active,onOpen,compact=false}:{title:string;cards:Disc
  // Recommendations fill a two-column grid, like the rest of the catalogue.
  const gridWidth=Math.floor((screen.width-36)/2);
  // The same columns as Home (products) and Services (services).
- const productColumns=screen.width<390?2:3,productWidth=Math.floor((screen.width-16-8*(productColumns-1))/productColumns),serviceWidth=Math.floor((screen.width-24)/2);
+ const productColumns=screen.width<330?2:3,productWidth=Math.floor((screen.width-16-8*(productColumns-1))/productColumns),serviceWidth=Math.floor((screen.width-24)/2);
  const bannerHeight=Math.ceil(16+72*Math.max(1,screen.fontScale||1));
  const imageWidth=Math.round(Math.min(126,tileWidth*.31)),imageHeight=bannerHeight-16;
  const row=useRef<View|null>(null),scroll=useRef<ScrollView|null>(null),viewport=useRef({width:screen.width,content:0,x:0}),interaction=useRef({touching:false,until:0});

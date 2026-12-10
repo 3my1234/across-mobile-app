@@ -1,0 +1,25 @@
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
+const compile=code=>ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
+const strip={exports:{},require:name=>({react:{useEffect(){},useRef:v=>({current:v}),useState:v=>[typeof v==='function'?v():v,()=>{}]},'react-native':{StyleSheet:{create:x=>x}}}[name]||{})};
+vm.runInNewContext(compile(fs.readFileSync('components/SponsoredStrip.tsx','utf8')),strip);
+const {mixAds,adProduct,stripPrice}=strip.exports;
+const ad=(id,placement='promoted')=>({kind:'product',id,placement,title:'Ad '+id,image_urls:[],price:3000,currency:'NGN',receipt:'r'+id});
+const products=Array.from({length:20},(_,i)=>({id:'p'+i}));
+const mixed=mixAds(products,[ad('a'),ad('b')],9,adProduct);
+assert.equal(mixed.length,22,'one advert after every 9 products (3 rows of 3)');
+assert.equal(mixed[9].ad.id,'a');assert.equal(mixed[19].ad.id,'b');
+assert.equal(new Set(mixed.map(item=>item.slot||item.id)).size,mixed.length,'every tile has its own list key');
+assert.equal(JSON.stringify(mixAds(products.slice(0,9),[ad('a')],9,adProduct).map(item=>item.id)),JSON.stringify(products.slice(0,9).map(item=>item.id)),'never an advert as the last tile');
+assert.equal(mixAds(products,[ad('x','recommended')],9,adProduct).length,20,'only paid adverts are labelled sponsored');
+assert.equal(mixAds(products.slice(0,5),[ad('a')],9,adProduct).length,5,'short lists stay as they are');
+assert.equal(stripPrice({price:3000,currency:'NGN'}),'₦3,000');assert.equal(stripPrice({price:null,currency:'NGN'}),'Ask for price');
+// Comments: the advert page shrinks into the strip above the 70% panel, top at the status bar.
+const viewer=fs.readFileSync('components/SponsoredViewer.tsx','utf8'),fn=viewer.slice(viewer.indexOf('export const COMMENTS_SHEET_SHARE'),viewer.indexOf('export function advertShareText'));
+const s={exports:{}};vm.runInNewContext(compile(fn+'\nexports.commentShrink=commentShrink;'),s);
+const {scale,translateY}=s.exports.commentShrink(800,24);
+assert.ok(Math.abs(800/2-scale*800/2+translateY-24)<0.01,'scaled top meets the status bar');
+assert.ok(Math.abs(24+scale*800-800*0.3)<0.01,'scaled bottom meets the comments panel');
+const sheet=fs.readFileSync('components/AdvertCommentsSheet.tsx','utf8');
+assert.match(sheet,/\}, \[token, card\.kind, card\.id\]\);/,'loading comments does not depend on the parent callback (no reload loop)');
+assert.match(sheet,/totalHandler\.current\(page\.total\)/);
+console.log('Sponsored strip passed: adverts every 3 rows with unique keys, paid-only, price line, TikTok comment shrink geometry and no comments reload loop.');

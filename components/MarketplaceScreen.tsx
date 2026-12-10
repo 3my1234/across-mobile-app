@@ -2,6 +2,7 @@ import {JobsScreen} from './JobsScreen';
 import {KeyboardScrollView as ScrollView,KeyboardFlatList as FlatList} from './KeyboardScroll';
 import {useBusinessContact} from './useBusinessContact';
 import {DiscoverySections} from './DiscoverySections';
+import {SponsoredStrip} from './SponsoredStrip';
 import {openDiscovery,recordDiscoveryDetail,recordDiscoveryContact} from './discoveryClient';
 import type {Product} from './types';
 import {ListingMediaGallery} from "./ListingMediaGallery";
@@ -195,6 +196,11 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const [listingFeed, setListingFeed] = useState<{key:string;status:"loading"|"ready"|"error"}>({key:"",status:"loading"});
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // Three small tiles across (two on very narrow phones), like Home. Once the sponsored
+  // carousel has scrolled away, a slim sponsored line stays at the top of the list.
+  const serviceColumns = viewportWidth < 330 ? 2 : 3;
+  const [serviceStrip, setServiceStrip] = useState(false);
+  const serviceStripRef = useRef(false);
   const [listingCursor, setListingCursor] = useState("");
   const [requestCursor, setRequestCursor] = useState("");
   const [error, setError] = useState("");
@@ -798,14 +804,17 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             {LISTING_TYPES.map(item => <Pressable key={item.key} onPress={() => setType(item.key)} style={[styles.chip, type === item.key && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, type === item.key && styles.chipTextActive]}>{item.label}</Text></Pressable>)}
           </ScrollView>
           {listingPending && !items.length ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.loader} /> : (
-            <FlatList
+            <View style={styles.results}><FlatList
+              key={`services:${serviceColumns}`}
               style={styles.results}
               data={items}
+              onScroll={event => {const past = event.nativeEvent.contentOffset.y > 220; if (past !== serviceStripRef.current) {serviceStripRef.current = past; setServiceStrip(past);}}}
+              scrollEventThrottle={64}
               keyExtractor={item => item.id}
               ListHeaderComponent={<><DiscoverySections kind="service" owner={token} country={country} state={destinationState} city={destinationCity} search={search || type} active={active&&discoveryActive&&!selected&&!selectedConversation} onOpen={card=>{void openDiscovery(card,{country,state:destinationState,city:destinationCity},product=>onOpenProduct?.(product),id=>{void openDiscoveryService(id);}).catch(error=>Alert.alert('Not available now',error.message));}}/><View style={styles.listHeading}><Text style={styles.sectionTitle}>{heading}</Text><Text style={styles.meta}>{listingPending ? "Loading services..." : `${items.length} services`}</Text></View></>}
-              numColumns={2}
-              initialNumToRender={2}
-              maxToRenderPerBatch={2}
+              numColumns={serviceColumns}
+              initialNumToRender={9}
+              maxToRenderPerBatch={6}
               windowSize={5}
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadListings(true)} tintColor="#FF4747" />}
               onEndReached={() => { if (active && listingCursor && !loadingMore) void loadListings(false, listingCursor); }}
@@ -813,23 +822,25 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
               contentContainerStyle={{ padding: 8, paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 24 }}
               columnWrapperStyle={styles.columns}
               renderItem={({ item, index: listingIndex }) => (
-                <Pressable style={styles.card} onPress={() => void openListing(item)}>
-                  <View style={styles.cardGallery}>
-                    {(item.media_urls?.length ? item.media_urls.slice(0,4) : [""]).map((uri,index)=><ResilientImage key={`${item.id}:photo:${index}`} uri={uri} priority={index===0&&listingIndex<4?"high":index===0?"normal":"low"} style={item.media_urls?.length>1 ? [styles.cardGalleryTile,item.media_urls.length===2 && {height:160},item.media_urls.length===3 && index===2 && {width:"100%"}] : styles.cardGallerySingle} resizeMode="cover"/>)}
-                    {item.media_urls?.length>4 && <Text style={styles.morePhotos}>+{item.media_urls.length-4} photos</Text>}
+                <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}, ${servicePriceLabel(item)}`} style={[styles.card, {maxWidth: serviceColumns === 3 ? "32.5%" : "49%"}]} onPress={() => void openListing(item)}>
+                  <View>
+                    <ResilientImage uri={item.media_urls?.[0] || ""} priority={listingIndex < 6 ? "high" : "normal"} style={styles.cardPhoto} resizeMode="cover"/>
+                    {item.media_urls?.length > 1 && <Text style={styles.morePhotos}>{item.media_urls.length} photos</Text>}
                   </View>
                   <View style={styles.cardBody}>
-                    <Text numberOfLines={4} style={styles.cardTitle}>{item.title}</Text>
-                    <Text style={styles.cardPrice}>{servicePriceLabel(item)}</Text>
-                    <Text numberOfLines={1} style={styles.meta}>{item.city}</Text><ProviderIdentity identity={item.provider_identity}/>{!!item.description && <Text numberOfLines={3} style={styles.cardDescription}>{item.description}</Text>}{item.provider_identity?.verified && item.provider_identity.paid_active && <Text style={styles.meta}>Promoted</Text>}
-                    {typeof item.distance_km === "number" && <Text numberOfLines={1} style={styles.distance}>{item.distance_km.toFixed(1)} km away{item.is_available_now ? " · Available now" : ""}</Text>}
-                    <View style={styles.ratingRow}><ReviewStars rating={item.average_rating || 0} size={10} /><Text style={styles.rating}>{item.review_count ? `${item.average_rating?.toFixed(1)} (${item.review_count})` : "New · no reviews"}</Text></View>
+                    <Text numberOfLines={2} style={styles.cardTitle}>{item.title}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.cardPrice}>{servicePriceLabel(item)}</Text>
+                    <ProviderIdentity identity={item.provider_identity} dense/>
+                    <View style={styles.ratingRow}><ReviewStars rating={item.average_rating || 0} size={10} /><Text numberOfLines={1} style={styles.rating}>{item.review_count ? `${item.average_rating?.toFixed(1)} (${item.review_count})` : "New"}</Text></View>
+                    {typeof item.distance_km === "number" ? <Text numberOfLines={1} style={styles.distance}>{item.distance_km.toFixed(1)} km{item.is_available_now ? " · Available" : ""}</Text> : !!item.city && <Text numberOfLines={1} style={styles.meta}>{item.city}</Text>}
                   </View>
                 </Pressable>
               )}
               ListEmptyComponent={<EmptyState icon="business-outline" title={error ? "The services did not load" : "Nothing found"} message={error || (nearby ? "We found no services within 100 km of you. Refresh your location or tap Show all." : "Try another word or another type.")} />}
               ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.pageLoader} /> : null}
             />
+            {serviceStrip && <View style={{position: "absolute", top: 0, left: 0, right: 0, backgroundColor: theme.color("#FFFFFF", "backgroundColor")}}><SponsoredStrip owner={token} kind="service" search={search || type} active={active && discoveryActive && !selected && !selectedConversation}/></View>}
+            </View>
           )}
         </>
       ) : mode === "requests" ? (loading && !requests.length ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.loader} /> : (
@@ -918,7 +929,7 @@ const baseStyles = StyleSheet.create({
   showAllText: { color: "#333", fontSize: 12, fontWeight: "900" },
   locationStrip: { flexShrink: 0, marginHorizontal: 12, marginBottom: 2, minHeight: 20, flexDirection: "row", alignItems: "center", gap: 5 },
   locationSummary: { flex: 1, color: "#C9353B", fontSize: 10, fontWeight: "800" },
-  distance: { marginTop: 4, color: "#12805F", fontSize: 11, fontWeight: "900" },
+  distance: { color: "#12805F", fontSize: 10, fontWeight: "800" },
   chipScroller: { height: 42, minHeight: 42, flexGrow: 0, flexShrink: 0 },
   chips: { minHeight: 42, paddingHorizontal: 10, gap: 6, paddingVertical: 4, alignItems: "center" },
   chip: { flexDirection: "row", gap: 4, minHeight: 34, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: "#FFF", borderWidth: 1, borderColor: "#E5E5E5", alignItems: "center", justifyContent: "center" },
@@ -926,18 +937,19 @@ const baseStyles = StyleSheet.create({
   chipText: { fontSize: 12, lineHeight: 18, fontWeight: "800", color: "#555", includeFontPadding: false },
   chipTextActive: { color: "#FFF" },
   listHeading: { flexShrink: 0, paddingHorizontal: 12, paddingVertical: 4, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  columns: { gap: 8 },
-  card: { flex: 1, backgroundColor: "#FFF", borderRadius: 16, overflow: "hidden", marginBottom: 8, maxWidth: "49%", borderWidth: 1, borderColor: "#ECECEC" },
+  columns: { gap: 6 },
+  card: { flex: 1, backgroundColor: "#FFF", borderRadius: 10, overflow: "hidden", marginBottom: 6, borderWidth: 1, borderColor: "#ECECEC" },
+  cardPhoto: { width: "100%", aspectRatio: 1, backgroundColor: "#EEE" },
   cardGallery: {height:160,flexDirection:"row",flexWrap:"wrap",overflow:"hidden",backgroundColor:"#EEE"},
   cardGalleryTile: {width:"50%",height:80},
   cardGallerySingle: {width:"100%",height:160},
   morePhotos: {position:"absolute",right:4,bottom:4,backgroundColor:"#102C25",color:"#FFF",padding:4,borderRadius:4,fontSize:10},
   cardImage: { width: "100%", aspectRatio: 1.35, backgroundColor: "#EEE" },
-  cardBody: { padding: 8 },
+  cardBody: { paddingHorizontal: 6, paddingTop: 5, paddingBottom: 6, gap: 1 },
   relatedCard:{flexDirection:"row",gap:12,alignItems:"center",paddingVertical:12,borderBottomWidth:1,borderColor:"#E8E8E8"},
   cardDescription:{fontSize:11,lineHeight:16,color:"#66736F",marginTop:3},
-  cardTitle: { fontSize: 12, lineHeight: 17, fontWeight: "800", color: "#191919" },
-  cardPrice: { fontSize: 15, fontWeight: "900", color: "#FF4747", marginTop: 3 },
+  cardTitle: { fontSize: 12, lineHeight: 16, fontWeight: "700", color: "#191919" },
+  cardPrice: { fontSize: 13, fontWeight: "900", color: "#FF4747" },
   meta: { color: "#777", fontSize: 12, marginTop: 3 },
   empty: { alignItems: "center", padding: 50, gap: 8 },
   emptyText: { color: "#777", fontSize: 13, textAlign: "center", lineHeight: 20 },
