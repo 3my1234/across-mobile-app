@@ -680,7 +680,7 @@ const baseStyles = StyleSheet.create({
   quantityButton: {width:34,height:40,alignItems:"center",justifyContent:"center"},
   quantityValue: {minWidth:18,textAlign:"center",fontSize:14,fontWeight:"700"},
   detailCartButton: {flex:1,minHeight:46,borderRadius:24,paddingHorizontal:12,alignItems:"center",justifyContent:"center",backgroundColor:"#FF4747"},
-  recommendationSection: {marginTop:12,paddingTop:12,borderTopWidth:6,borderColor:"#F5F5F5",marginHorizontal:-12,paddingHorizontal:4},
+  recommendationSection: {marginTop:12,paddingTop:12,borderTopWidth:6,borderColor:"#F5F5F5",marginHorizontal:-12,paddingHorizontal:0},
   recommendationHint: { marginTop: 5, color: "#8C8C8C", fontSize: 12, lineHeight: 18 },
   recommendationEmpty: { marginTop: 14, color: "#8C8C8C", fontSize: 13 },
   recommendationGrid: {marginTop:10,flexDirection:"row",flexWrap:"wrap",gap:4},
