@@ -23,6 +23,10 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
   const [draft, setDraft] = useState(''), [replyTo, setReplyTo] = useState<{id:string;root:string;name:string}|null>(null), [sending, setSending] = useState(false);
   const alive = useRef(true), paging = useRef(false), input = useRef<TextInput>(null), shownTotal = useRef(total);
   shownTotal.current = total;
+  // The advert screen hands in a new onTotal on every redraw. Reading it through a ref keeps
+  // load() the same function, so posting the total back does not start another load (that
+  // loop kept the spinner up and asked the server for the comments over and over).
+  const totalHandler = useRef(onTotal); totalHandler.current = onTotal;
   useEffect(() => () => {alive.current = false;}, []);
 
   const load = useCallback(async (cursor = '') => {
@@ -33,11 +37,11 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
       if (!alive.current) return;
       setItems(previous => {const seen = new Set(cursor ? previous.map(item => item.id) : []); return [...(cursor ? previous : []), ...page.items.filter(item => !seen.has(item.id))];});
       setNext(page.next);
-      if (page.total !== undefined && !cursor) onTotal(page.total);
+      if (page.total !== undefined && !cursor) totalHandler.current(page.total);
     } catch (problem) {
       if (alive.current) setError(problem instanceof Error ? problem.message : 'Comments did not load. Tap to try again.');
     } finally {paging.current = false; if (alive.current) setLoading(false);}
-  }, [token, card.kind, card.id, onTotal]);
+  }, [token, card.kind, card.id]);
   useEffect(() => {void load();}, [load]);
 
   async function openReplies(root:AdvertComment, more = false) {
@@ -160,7 +164,7 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
 }
 
 const styles = StyleSheet.create({
-  sheet:{height:'70%', borderTopLeftRadius:16, borderTopRightRadius:16, overflow:'hidden'},
+  sheet:{height:'70%' /* COMMENTS_SHEET_SHARE in SponsoredViewer */, borderTopLeftRadius:16, borderTopRightRadius:16, overflow:'hidden'},
   header:{flexDirection:'row', alignItems:'center', paddingVertical:12, paddingHorizontal:16, borderBottomWidth:StyleSheet.hairlineWidth},
   close:{position:'absolute', right:12, padding:4},
   row:{flexDirection:'row', gap:10, paddingHorizontal:14, paddingVertical:10},
