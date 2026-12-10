@@ -48,7 +48,7 @@ export async function savedAdverts(token:string):Promise<SavedAdvert[]> {
 
 // Live numbers for the whole app session. A list loaded earlier can carry old numbers,
 // so whatever was last heard from the server (or tapped here) wins over the list.
-export type LiveCounts = {love?:number; save?:number; view?:number};
+export type LiveCounts = {love?:number; save?:number; view?:number; comment?:number};
 export type MyReactions = {love?:boolean; save?:boolean};
 const live = new Map<string, LiveCounts>(), changedAt = new Map<string, number>();
 let mineOwner = '', mineCache = new Map<string, MyReactions>();
@@ -79,7 +79,7 @@ export async function advertCounts(keys:string[]):Promise<Record<string, LiveCou
   for (const key of wanted) {
     const value = body.counts[key];
     if (!value) continue;
-    const next:LiveCounts = {view:Math.max(0, Number(value.views) || 0)};
+    const next:LiveCounts = {view:Math.max(0, Number(value.views) || 0), comment:Math.max(0, Number(value.comments) || 0)};
     if (!changedSince(key, started)) { next.love = Math.max(0, Number(value.loves) || 0); next.save = Math.max(0, Number(value.saves) || 0); }
     noteCounts(key, next);
     result[key] = live.get(key)!;

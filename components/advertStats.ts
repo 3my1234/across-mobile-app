@@ -1,4 +1,4 @@
-export type AdvertStats = {views?: number; asked?: number; reviews?: number; rating?: number; loves?: number; saves?: number};
+export type AdvertStats = {views?: number; asked?: number; reviews?: number; rating?: number; loves?: number; saves?: number; comments?: number};
 
 // Shown from the first view and the first person who asked.
 export const viewsShownFrom = 1, askedShownFrom = 1;

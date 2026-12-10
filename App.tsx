@@ -10,6 +10,8 @@ import {KeyboardScrollView as ScrollView} from './components/KeyboardScroll';
 import {DriverPresenceNotice,useDriverPresenceLifecycle} from './components/DriverPresenceNotice';
 import {DiscoverySections as DiscoverySectionsView} from './components/DiscoverySections';
 import {CustomerEntryAds,CustomerEntryCover} from './components/CustomerEntryAds';
+// Coming back to the app after this long shows customers the adverts feed again.
+const ENTRY_FEED_AFTER_AWAY_MS = 30 * 60 * 1000;
 import {subscribeRealtime} from './components/realtimeClient';
 import {SponsoredViewerHost,closeSponsoredViewer} from './components/sponsoredViewerHost';
 import {prepareListingPhoto} from './components/prepareListingPhoto';
@@ -329,6 +331,28 @@ function AcrossApp() {
   const profileRequest = useRef(0);
   const notificationRequest = useRef(0);
   const sessionTokenRef = useRef(token);
+  // Customers see the adverts feed first whenever they come back after a while, like
+  // TikTok, not only when the app starts. A notification or shared link they tapped to
+  // come back wins. Businesses are not interrupted (they get it when leaving My business).
+  const customerOnlyRef = useRef(false), leftAppAt = useRef(0);
+  const entryFeedState = useRef({stage, providerWorkspaceVisible, gated:false});
+  entryFeedState.current = {stage, providerWorkspaceVisible, gated:!!token && workspaceEntryToken === token};
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'background') {leftAppAt.current = Date.now(); return;}
+      if (state !== 'active' || !leftAppAt.current) return;
+      const away = Date.now() - leftAppAt.current; leftAppAt.current = 0;
+      if (away < ENTRY_FEED_AFTER_AWAY_MS) return;
+      const request = notificationNavigationRequest.current, actor = sessionTokenRef.current;
+      setTimeout(() => {
+        const now = entryFeedState.current;
+        if (!actor || actor !== sessionTokenRef.current || request !== notificationNavigationRequest.current || pendingAdvertRef.current) return;
+        if (!customerOnlyRef.current || now.stage !== 'app' || now.providerWorkspaceVisible || !now.gated) return;
+        setShowCustomerEntryAds(true);
+      }, 600);
+    });
+    return () => subscription.remove();
+  }, []);
   sessionTokenRef.current = token;
   const sessionStartup=useRef<ReturnType<typeof createSessionStartup>|null>(null);
   if(!sessionStartup.current)sessionStartup.current=createSessionStartup({
@@ -1980,7 +2004,7 @@ function AcrossApp() {
   if (stage === "booting") return <LaunchScreen />;
 	if (stage === "auth") return <AuthScreen referralCode={referralCode} onReferralCode={setReferralCode} workspaceIntent={workspaceIntent} onWorkspaceIntent={setWorkspaceIntent} mode={authMode} countryCode={catalogCountry} buyerMarkets={buyerMarkets} onCountryChange={setSelectedMarketCountry} busy={busy} googleReady={privyReady && !googleSessionClearing} googleTimedOut={googleInitTimedOut} googleBusy={oauthBusy} noticeText={countryNotice} loginNotice={loginNotice} onCancelLogin={cancelPasswordLogin} onModeChange={mode => { if (oauthBusy) return; cancelPasswordLogin(); if (!authAttempts.current.pending) setAuthMode(mode); }} onSubmit={authenticate} onResend={resendVerification} onForgotPassword={requestPasswordReset} onGoogle={authenticateWithGoogle} />;
 
-  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
+  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; customerOnlyRef.current = !provider; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
 
   const LOGO_FULL_HEIGHT = 52;
   const logoHeight = scrollY.interpolate({ inputRange: [0, LOGO_FULL_HEIGHT], outputRange: [LOGO_FULL_HEIGHT, 0], extrapolate: "clamp" });

@@ -21,6 +21,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
 import {ProfileTouch} from './ProfileViewer';
 import {AtlVideoMark} from './AtlVideoMark';
+import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {advertCounts,changedSince,reactionVersion,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
 
 export function sponsoredCards(cards:DiscoveryCard[],selected:DiscoveryCard) {
@@ -77,9 +78,9 @@ function RailShape({path,color}:{path:string;color:string}) {
  return <Svg width={RAIL_ICON} height={RAIL_ICON} viewBox="0 0 512 512"><Path d={path} fill={color} stroke="rgba(0,0,0,0.35)" strokeWidth={14} strokeLinejoin="round"/></Svg>;
 }
 const RAIL_ICON=30;
-type RailProps={stats?:DiscoveryCard['stats'];card?:DiscoveryCard;loved?:boolean;saved?:boolean;loves?:number;saves?:number;views?:number;onLove?:()=>void;onSave?:()=>void;onShare?:()=>void};
-function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveViews,onLove,onSave,onShare}:RailProps) {
- const views=Math.max(0,liveViews??(Number(stats?.views)||0)), asked=Number(stats?.asked)||0;
+type RailProps={stats?:DiscoveryCard['stats'];card?:DiscoveryCard;loved?:boolean;saved?:boolean;loves?:number;saves?:number;views?:number;comments?:number;onLove?:()=>void;onSave?:()=>void;onShare?:()=>void;onComments?:()=>void};
+function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveViews,comments:liveComments,onLove,onSave,onShare,onComments}:RailProps) {
+ const views=Math.max(0,liveViews??(Number(stats?.views)||0)), comments=Math.max(0,liveComments??(Number(stats?.comments)||0));
  const labels=advertStatLabels({...stats,views});
  // Your own heart or save is always part of the number, even before fresh counts arrive.
  const loveCount=Math.max(loved?1:0,loves??(Number(stats?.loves)||0)), saveCount=Math.max(saved?1:0,saves??(Number(stats?.saves)||0));
@@ -97,9 +98,10 @@ function AdvertRail({stats,card,loved=false,saved=false,loves,saves,views:liveVi
   <View pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={labels.views||'No views yet'} style={styles.railItem}>
    <Ionicons name="eye" size={RAIL_ICON-2} color="#FFF" style={styles.railGlyph}/><Text style={styles.railValue}>{compactCount(views)}</Text>
   </View>
-  {!!labels.asked&&<View pointerEvents="none" accessible accessibilityRole="text" accessibilityLabel={labels.asked} style={styles.railItem}>
-   <Ionicons name="chatbubble-ellipses" size={RAIL_ICON-2} color="#FFF" style={styles.railGlyph}/><Text style={styles.railValue}>{compactCount(asked)}</Text>
-  </View>}
+  {/* Comments, like TikTok: the bubble opens them (it used to show how many people messaged). */}
+  <Pressable accessibilityRole="button" accessibilityLabel={comments?`${comments} ${comments===1?'comment':'comments'}. Open comments`:'Comments. Be the first to comment'} hitSlop={8} onPress={onComments} style={styles.railItem}>
+   <Ionicons name="chatbubble-ellipses" size={RAIL_ICON-2} color="#FFF" style={styles.railGlyph}/><Text style={styles.railValue}>{comments?compactCount(comments):'Comment'}</Text>
+  </Pressable>
   <Pressable accessibilityRole="button" accessibilityState={{selected:saved}} accessibilityLabel={saved?'Saved. Tap to remove from your saved adverts':'Save this advert'} hitSlop={8} onPress={onSave} style={styles.railItem}>
    <RailShape path={BOOKMARK_PATH} color={saved?SAVED_YELLOW:'#FFF'}/><Text style={styles.railValue}>{compactCount(saveCount)}</Text>
   </Pressable>
@@ -162,7 +164,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const cursor=useRef(''),paging=useRef(false);
  const [index,setIndex]=useState(0),[size,setSize]=useState({width:0,height:0}),[settled,setSettled]=useState(true);
  const [foreground,setForeground]=useState(AppState.currentState==='active'),[sound,setSound]=useState({id:selected.id,muted:false}),[paused,setPaused]=useState(false);
- const [failed,setFailed]=useState(new Set<string>()),[chat,setChat]=useState<DiscoveryCard|null>(null),[opening,setOpening]=useState(false);
+ const [failed,setFailed]=useState(new Set<string>()),[chat,setChat]=useState<DiscoveryCard|null>(null),[opening,setOpening]=useState(false),[commentsFor,setCommentsFor]=useState<DiscoveryCard|null>(null);
  // Providers past their monthly watch allowance are tap-to-play; tapping is the viewer's choice.
  const [tapped,setTapped]=useState(new Set<string>());
  const watchTotals=useRef(new Map<string,number>());
@@ -258,7 +260,8 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   finally{reacting.current.delete(busyKey);}
  }
  const share=(item:DiscoveryCard)=>{void Share.share({message:advertShareText(item)}).catch(()=>Alert.alert('Could not share','Please try again.'));};
- const close=()=>{if(chat)setChat(null);else onClose();};
+ const close=()=>{if(commentsFor)setCommentsFor(null);else if(chat)setChat(null);else onClose();};
+ const setCommentTotal=useCallback((key:string,total:number)=>{noteCounts(key,{comment:total});if(alive.current)setCounts(previous=>({...previous,[key]:{...previous[key],comment:total}}));},[]);
  async function message() {
   if(busy.current||!settled||access.checking||access.own)return;
   if(access.error){access.retry();return;}
@@ -278,7 +281,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed,retried]} onScroll={event=>{
+   {size.height>0&&<FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed,retried]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
@@ -293,7 +296,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
         Android delivers taps on the heart even when a video is playing underneath. */}
     <View pointerEvents="box-none" style={[styles.captionArea,{bottom:inset.bottom+8}]}>
     <View pointerEvents="box-none" style={styles.railSlot}>
-     <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)}/>
+     <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} comments={counts[adKey(item)]?.comment} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)} onComments={()=>{if(row===index&&settled)setCommentsFor(item);}}/>
     </View>
     <View style={styles.caption}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
@@ -319,6 +322,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored</Text>
     {!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
    </View>
+   {commentsFor&&!chat&&<AdvertCommentsSheet key={adKey(commentsFor)} token={token} card={commentsFor} total={counts[adKey(commentsFor)]?.comment??(Number(commentsFor.stats?.comments)||0)} onTotal={total=>setCommentTotal(adKey(commentsFor),total)} onClose={()=>setCommentsFor(null)}/>}
    {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} flightService={flightsOpenNow()&&isFlightService((chat.categories||[]).join(' '),chat.title)} token={token} onClose={()=>setChat(null)}/></View>}
   </View>
  </Modal>;
