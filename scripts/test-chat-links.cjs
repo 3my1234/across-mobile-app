@@ -9,7 +9,7 @@ let alerts=[],opened=[],copied=[],shared=[];
 const react={createElement:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)})};
 const ui={exports:{},require:name=>name==='react'?react:name==='react-native'?{Alert:{alert:(...args)=>alerts.push(args)},Linking:{openURL:async url=>opened.push(url)},Share:{share:async value=>shared.push(value.message)}}:name==='expo-clipboard'?{setStringAsync:async value=>copied.push(value)}:name==='./ThemeProvider'?{ThemedText:'Text',useTheme:()=>({dark:false})}:policy.exports};
 vm.runInNewContext(compile(fs.readFileSync('components/ChatMessageText.tsx','utf8')),ui);
-(async()=>{let replied=0;const tree=ui.exports.ChatMessageText({text:message,onReply:()=>replied++});assert.equal(tree.props.selectable,true);
+(async()=>{let replied=0;const tree=ui.exports.ChatMessageText({text:message,onReply:()=>replied++});assert.notEqual(tree.props.selectable,true,'selectable text drops last words on some Android phones');assert.equal(tree.props.textBreakStrategy,'simple');
  const link=tree.children.find(node=>node?.props?.accessibilityRole==='link');await link.props.onPress();assert.equal(opened[0],link.props.accessibilityLabel);
  link.props.onLongPress();let buttons=alerts.at(-1)[2];await buttons.find(b=>b.text==='Copy link').onPress();assert.equal(copied[0],opened[0]);await buttons.find(b=>b.text==='Share link').onPress();assert.equal(shared[0],opened[0]);
  tree.props.onLongPress();buttons=alerts.at(-1)[2];buttons.find(b=>b.text==='Reply').onPress();assert.equal(replied,1);await buttons.find(b=>b.text==='Copy message').onPress();assert.equal(copied.at(-1),message);await buttons.find(b=>b.text==='Share message').onPress();assert.equal(shared.at(-1),message);

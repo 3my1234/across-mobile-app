@@ -11,5 +11,9 @@ async function open(url:string){try{await Linking.openURL(url);}catch{Alert.aler
 export function ChatMessageText({text,prefix,onReply,onMessageMenu,...props}:TextProps&{text:string;prefix?:React.ReactNode;onReply?:()=>void;onMessageMenu?:()=>void}){
  const {dark}=useTheme();
  const actions=()=>onMessageMenu?onMessageMenu():Alert.alert('Message',undefined,[...(onReply?[{text:'Reply',onPress:onReply}]:[]),{text:'Copy message',onPress:()=>void copyChatText(text)},{text:'Share message',onPress:()=>void shareChatText(text)},{text:'Cancel',style:'cancel'}]);
- return <Text {...props} selectable onLongPress={actions}>{prefix}{chatTextParts(text).map((part,index)=>part.url?<Text key={index} accessibilityRole="link" accessibilityLabel={part.url} style={{color:dark?'#8BCCFF':'#075CAA',textDecorationLine:'underline'}} onPress={()=>void open(part.url!)} onLongPress={()=>Alert.alert('Link',part.url,[{text:'Open link',onPress:()=>void open(part.url!)},{text:'Copy link',onPress:()=>void copyChatText(part.url!)},{text:'Share link',onPress:()=>void shareChatText(part.url!)},{text:'Cancel',style:'cancel'}])}>{part.text}</Text>:part.text)}</Text>;
+ // Not "selectable": on some Android phones (seen on Tecno) a selectable message is measured
+ // one line short and its last words vanish ("Can you see my chats" showed as "Can you see
+ // my"). Holding the message still offers Copy. "simple" line breaking avoids the same
+ // mis-measure with phone-maker fonts.
+ return <Text {...props} textBreakStrategy="simple" onLongPress={actions}>{prefix}{chatTextParts(text).map((part,index)=>part.url?<Text key={index} accessibilityRole="link" accessibilityLabel={part.url} style={{color:dark?'#8BCCFF':'#075CAA',textDecorationLine:'underline'}} onPress={()=>void open(part.url!)} onLongPress={()=>Alert.alert('Link',part.url,[{text:'Open link',onPress:()=>void open(part.url!)},{text:'Copy link',onPress:()=>void copyChatText(part.url!)},{text:'Share link',onPress:()=>void shareChatText(part.url!)},{text:'Cancel',style:'cancel'}])}>{part.text}</Text>:part.text)}</Text>;
 }

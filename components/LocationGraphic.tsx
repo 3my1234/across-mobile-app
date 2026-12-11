@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg,{Path,Circle} from 'react-native-svg';
 // A folded-map icon, not a geographic preview of the shared coordinates.
-export function LocationGraphic(){return <Svg width={64} height={64} viewBox="0 0 64 64" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+export function LocationGraphic({size=64}:{size?:number}={}){return <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
  <Path d="M4 20 22 14 42 20 60 14v38l-18 6-20-6-18 6Z" fill="#DDF3E9" stroke="#12805F" strokeWidth={2} strokeLinejoin="round"/>
  <Path d="M22 14v38l20 6V20" fill="#BCE4D3" stroke="#12805F" strokeWidth={2} strokeLinejoin="round"/>
  <Path d="m8 44 11-7 10 7 17-11 10 4" fill="none" stroke="#FFF" strokeWidth={4} strokeLinecap="round"/>
