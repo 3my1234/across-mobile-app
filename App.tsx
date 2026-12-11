@@ -18,6 +18,8 @@ import {prepareListingPhoto} from './components/prepareListingPhoto';
 import {noteAppDay} from './components/reviewPrompt';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
+import {AskATL,AskButton} from './components/AskATL';
+import {askDestination,type AskRole} from './components/askClient';
 import {SponsoredStrip,adProduct,mixAds,setAdDetails,setAdMarket,usePromotedCards,type GridItem} from './components/SponsoredStrip';
 import {NativeReferrals} from './components/NativeReferrals';
 import {SavedAdverts} from './components/SavedAdverts';
@@ -254,6 +256,20 @@ function AcrossApp() {
  const renderHomeProduct=useCallback(({item}:{item:GridItem})=>item.ad?<ProductCard product={item} cartQuantity={0} hideRating sponsored onPress={()=>openDiscoveryCard(item.ad!)}/>:<ProductCard product={item} cartQuantity={getCartQuantity(item.sku)} onPress={()=>setSelectedProduct(item)} onAdd={()=>addToCartLatest.current(item)}/>,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [cart]);
+ // Opens the page an Ask ATL answer points to.
+ const askGoLatest=useRef<(target:string)=>void>(()=>{});
+ askGoLatest.current=(target:string)=>{
+  const place=askDestination(target);if(!place||!token)return;
+  closeSponsoredViewer();setSelectedProduct(null);setShowNotifications(false);setShowSettings(false);
+  if(place.kind==='business'){setProviderWorkspaceRoute(`view=${place.view}&ask=${Date.now()}`);setProviderWorkspaceVisible(true);return;}
+  setProviderWorkspaceVisible(false);setShowPaymentHistory(false);setActiveTab(place.tab);
+  if(place.panel)setServicePanel({panel:place.panel,n:Date.now()});
+  if(place.chats){setCommunityMode(place.chats);setCommunityConversationId('');setCommunityHallRoomId('');setNotificationNavigationKey(value=>value+1);}
+  if(place.extra==='saved')setShowSaved(true);
+  if(place.extra==='invite')setShowReferrals(true);
+  if(place.extra==='settings')setShowSettings(true);
+  if(place.extra==='tour')replayTour('customer');
+ };
  const openDiscoveryCardLatest=useRef<(card:DiscoveryCard)=>void>(()=>{});
  const openDiscoveryCard=useCallback((card:DiscoveryCard)=>openDiscoveryCardLatest.current(card),[]);
  openDiscoveryCardLatest.current=(card:DiscoveryCard)=>{void openDiscovery(card,{country:catalogCountry,state:catalogState,city:catalogCity},setSelectedProduct,openDiscoveryService).catch(error=>Alert.alert('Not available now',error.message));};
@@ -270,6 +286,9 @@ function AcrossApp() {
   const paymentConfirmationIssue = useRef("");
   const [showPaymentHistory,setShowPaymentHistory]=useState(false);
   const [showSettings,setShowSettings]=useState(false);
+  // Ask ATL: who is asking (customer, business or driver) and which page they were on.
+  const [ask,setAsk]=useState<{role:AskRole;screen:string}|null>(null);
+  const [servicePanel,setServicePanel]=useState<{panel:'drivers'|'jobs';n:number}|undefined>(undefined);
   const [providerToolReturn, setProviderToolReturn] = useState<{token: string; route: string} | null>(null);
   function returnToProvider() {
     setShowSettings(false);
@@ -2036,6 +2055,7 @@ function AcrossApp() {
       <OfflineBar top={insets.top}/>
       {/* Notification Bell (hidden on the full-screen product page, whose header has its own share button there) */}
       {!selectedProduct && <View style={{ position: "absolute", top: insets.top + 4, right: 12, zIndex: 100,flexDirection:'row',alignItems:'center' }}>
+        {token&&<View style={{marginRight:6}}><AskButton onPress={()=>setAsk({role:'customer',screen:activeTab})}/></View>}
         <NotificationBell count={unreadCount} expanded={showNotifications} onPress={()=>setShowNotifications(value=>!value)}/>
       </View>}
       {showNotifications&&!selectedProduct&&<NotificationPopover top={insets.top+48} items={notifications.slice(0,30).map(n=>({key:String(n.id),title:n.title||'Notification',body:n.body||'',created_at:n.created_at,is_read:!!n.is_read,notification:n}))} unreadCount={unreadCount} onClose={()=>setShowNotifications(false)} onRefresh={()=>void loadNotifications(token)} onMarkAll={()=>void markAllRead()} onOpen={notification=>{void openNotification(notification);}}/>}
@@ -2109,7 +2129,7 @@ function AcrossApp() {
         </RetainedFeedTab>
 
         <RetainedFeedTab key={`services:${token || 'guest'}`} active={activeTab === "services"}>
-          <MarketplaceScreen onJobLinkHandled={clearJobsLink} initialJobId={jobsLink} key={notificationNavigationKey} token={token} active={activeTab === "services" && !providerWorkspaceVisible} bottomInset={bottomInset} initialMode={serviceInitialMode} initialListingId={discoveryServiceID} onManageListing={manageOwnListing} discoveryActive={activeTab === "services"&&!providerWorkspaceVisible&&!selectedProduct&&!showSettings&&!showNotifications&&!showReferrals} country={catalogCountry} destinationState={catalogState} destinationCity={catalogCity} onOpenProduct={setSelectedProduct} initialConversationId={serviceConversationId} onConversationVisibilityChange={setServiceChatVisible} />
+          <MarketplaceScreen panelRequest={servicePanel} onJobLinkHandled={clearJobsLink} initialJobId={jobsLink} key={notificationNavigationKey} token={token} active={activeTab === "services" && !providerWorkspaceVisible} bottomInset={bottomInset} initialMode={serviceInitialMode} initialListingId={discoveryServiceID} onManageListing={manageOwnListing} discoveryActive={activeTab === "services"&&!providerWorkspaceVisible&&!selectedProduct&&!showSettings&&!showNotifications&&!showReferrals} country={catalogCountry} destinationState={catalogState} destinationCity={catalogCity} onOpenProduct={setSelectedProduct} initialConversationId={serviceConversationId} onConversationVisibilityChange={setServiceChatVisible} />
         </RetainedFeedTab>
         {activeTab === "messages" && !providerWorkspaceVisible && token && <CommunityScreen key={`${token}:${notificationNavigationKey}`} token={token} bottomInset={0} initialMode={communityMode} initialConversationId={communityConversationId} initialHallRoomId={communityHallRoomId}/>}
 
@@ -2350,6 +2370,7 @@ function AcrossApp() {
 
       </>}
       {!providerWorkspaceVisible && selectedProduct && <ProductDetailScreen key={selectedProduct.id + (token || '')} getCartQuantity={getCartQuantity} product={selectedProduct} destination={{ country_code: catalogCountry, state: catalogState, city: catalogCity }} token={token} cartQuantity={getCartQuantity(selectedProduct.sku)} onClose={() => setSelectedProduct(null)} onAdd={addToCart} onRemove={removeFromCart} onProductChange={updateProductSnapshot} onSelectProduct={setSelectedProduct} onOpenService={openDiscoveryService} onManageListing={manageOwnListing} />}
+      {ask&&token&&<AskATL token={token} role={ask.role} screen={ask.screen} onClose={()=>setAsk(null)} onGo={target=>askGoLatest.current(target)}/>}
       <SponsoredViewerHost token={token} active={stage==='app'&&!providerWorkspaceVisible&&!showSettings}/>
       {advertOpening&&<View accessibilityLiveRegion="polite" style={{position:'absolute',top:0,left:0,right:0,bottom:0,zIndex:1000,elevation:1000,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.color('#FFFFFF','backgroundColor')}}><ActivityIndicator size="large" color="#16A34A"/><Text style={{fontWeight:'700',color:theme.color('#1F2A27')}}>Opening the advert…</Text></View>}
       <Modal visible={showSettings} animationType="slide" onRequestClose={returnToProvider}><View style={{flex:1,paddingTop:insets.top,backgroundColor:accountColors.background}}>
@@ -2368,7 +2389,7 @@ function AcrossApp() {
         </ScrollView></View></Modal>
       {token&&<ProductTour key={`tour:${token}`} kind="customer" token={token} ready={stage==='app'&&activeTab==='home'&&!providerWorkspaceVisible&&!showCustomerEntryAds&&!selectedProduct&&!keyboardVisible}/>}
       {token&&(providerWorkspaceVisible||showCustomerEntryAds)&&<CustomerEntryCover/>}
-      {providerWorkspaceVisible&&token&&<ProviderWorkspace key={token} token={token} notificationUnreadCount={unreadCount} onNotificationReadAll={()=>{void loadNotifications(token);}} route={providerWorkspaceRoute} onOpenNotification={notification=>{void openNotification(notification);}} onClose={()=>{setProviderWorkspaceVisible(false);setActiveTab('home');setShowCustomerEntryAds(true);void loadProfile(token);}} onSignedOut={()=>void logout()} onOpenSettings={()=>{setProviderToolReturn({token,route:'view=more'});setProviderWorkspaceVisible(false);setActiveTab('account');setShowSettings(true);}} onOpenSupport={ticketId=>{setProviderToolReturn({token,route:'view=more'});void openNotification({notification_type:'ticket_reply',ticket_id:ticketId});}}/>}
+      {providerWorkspaceVisible&&token&&<ProviderWorkspace key={token} onAsk={role=>setAsk({role,screen:'my business'})} token={token} notificationUnreadCount={unreadCount} onNotificationReadAll={()=>{void loadNotifications(token);}} route={providerWorkspaceRoute} onOpenNotification={notification=>{void openNotification(notification);}} onClose={()=>{setProviderWorkspaceVisible(false);setActiveTab('home');setShowCustomerEntryAds(true);void loadProfile(token);}} onSignedOut={()=>void logout()} onOpenSettings={()=>{setProviderToolReturn({token,route:'view=more'});setProviderWorkspaceVisible(false);setActiveTab('account');setShowSettings(true);}} onOpenSupport={ticketId=>{setProviderToolReturn({token,route:'view=more'});void openNotification({notification_type:'ticket_reply',ticket_id:ticketId});}}/>}
       {!providerWorkspaceVisible&&token&&showCustomerEntryAds&&<CustomerEntryAds key={token} token={token} market={{country:catalogCountry,state:catalogState,city:catalogCity}} onClose={()=>setShowCustomerEntryAds(false)} onDetails={openDiscoveryCard}/>}
       {showSaved&&token&&<SavedAdverts key={token} token={token} onClose={()=>setShowSaved(false)} onOpen={item=>{setShowSaved(false);openDiscoveryCard({kind:item.kind,id:item.id,provider_id:item.provider_id,provider_name:item.provider_name,title:item.title,categories:[],city:item.city,image_urls:item.image_urls||[],price:item.price,currency:item.currency,placement:'similar',receipt:''});}}/>}
       {showReferrals&&token&&<NativeReferrals key={token} token={token} onClose={()=>setShowReferrals(false)} onOpenXP={()=>{setShowReferrals(false);void openNotification({notification_type:"xp_earned"});}}/>}

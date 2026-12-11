@@ -38,13 +38,14 @@ import {NativeProviderOrders} from './NativeProviderOrders';
 import {NativeProviderSubscription} from './NativeProviderSubscription';
 import {NativeProviderOverviewSummary} from './NativeProviderOverviewSummary';
 import {SponsoredStrip} from './SponsoredStrip';
+import {AskButton} from './AskATL';
 import {DriverQuickSwitch} from './DriverQuickSwitch';
 import {ProviderProfileChecklist} from './ProviderProfileChecklist';
 import {KeyboardFrame} from './KeyboardFrame';
 import {ExpiryDateChooser} from './ExpiryDateChooser';
 
 type Document = {id: string; document_type: string; status: string; review_notes?: string; expires_on?: string};
-type Props = {notificationUnreadCount?:number;onNotificationReadAll?:()=>void;token: string; route?: string; onClose: () => void; onSignedOut: () => void; onOpenSupport: (ticketId?: string) => void; onOpenReferrals?: () => void; onOpenSettings?: () => void; onOpenNotification?: (notification: Record<string, unknown>) => void};
+type Props = {onAsk?:(role:'provider'|'driver')=>void;notificationUnreadCount?:number;onNotificationReadAll?:()=>void;token: string; route?: string; onClose: () => void; onSignedOut: () => void; onOpenSupport: (ticketId?: string) => void; onOpenReferrals?: () => void; onOpenSettings?: () => void; onOpenNotification?: (notification: Record<string, unknown>) => void};
 
 // Provider tools are native in every build; the web workspace is retired.
 // The last business account seen in this session, so the screen opens at once and then
@@ -55,7 +56,7 @@ let lastDocuments: {token: string; items: Document[]; driver: boolean; flight: b
 export function ProviderWorkspace(props: Props) {
   return <NativeProviderAccount {...props}/>;
 }
-export function NativeProviderAccount({token, route = '', onClose, onOpenSupport, onOpenSettings, onOpenNotification, notificationUnreadCount=0, onNotificationReadAll}: Props) {
+export function NativeProviderAccount({onAsk, token, route = '', onClose, onOpenSupport, onOpenSettings, onOpenNotification, notificationUnreadCount=0, onNotificationReadAll}: Props) {
   const c = useAccountDesign(), insets = useSafeAreaInsets();
   const [notificationsOpen,setNotificationsOpen]=useState(false);
   // While typing, the tabs give their space to the form, as on the customer side.
@@ -250,7 +251,7 @@ export function NativeProviderAccount({token, route = '', onClose, onOpenSupport
     </ScrollView></View>}
   </>;
   return <ProviderPanelBackContext.Provider value={registerPanelBack}><Modal animationType="slide" onRequestClose={() => {if(notificationsOpen){setNotificationsOpen(false);return;}const handlers = [...panelBackHandlers.current.values()]; if (handlers.length) {handlers[handlers.length - 1](); return;} if (history.length || !roots.includes(view)) back(); else tab('more');}}><KeyboardFrame bottomInset={insets.bottom} style={{flex: 1, backgroundColor: c.background, paddingTop: insets.top}}>
-    <View style={[s.header, {backgroundColor: c.surface, borderColor: c.line}]}><Image source={LOGO} resizeMode="contain" style={{width: 32, height: 32}}/><Text style={{fontSize: 10, color: c.muted}}>PROVIDER</Text><Text numberOfLines={1} style={[s.title, {flex: 1, fontSize: 16}]}>{labels[view] || 'My business'}</Text><NotificationBell count={notificationUnreadCount} label="Provider notifications" expanded={notificationsOpen} onPress={()=>setNotificationsOpen(value=>!value)}/></View>
+    <View style={[s.header, {backgroundColor: c.surface, borderColor: c.line}]}><Image source={LOGO} resizeMode="contain" style={{width: 32, height: 32}}/><Text style={{fontSize: 10, color: c.muted}}>PROVIDER</Text><Text numberOfLines={1} style={[s.title, {flex: 1, fontSize: 16}]}>{labels[view] || 'My business'}</Text>{onAsk&&<AskButton onPress={()=>onAsk(provider?.is_driver?'driver':'provider')}/>}<NotificationBell count={notificationUnreadCount} label="Provider notifications" expanded={notificationsOpen} onPress={()=>setNotificationsOpen(value=>!value)}/></View>
     {!roots.includes(view) && !['jobs', 'products', 'listings', 'merchant-orders', 'notifications', 'referrals', 'messages'].includes(view) && <View style={{paddingHorizontal: 16}}>{view==='verification'?<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:48}}><Ionicons name="arrow-back" size={24} color={c.accent}/><Text style={{fontSize:18,fontWeight:'700'}}>My documents</Text></Pressable>:button('Back', back)}</View>}
     {!!error && <View style={{padding: 12, gap: 8}}><Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>{button('Refresh', () => void load())}</View>}
     {!!notice && <Text style={{padding: 12, color: c.accent}}>{notice}</Text>}{busy && <ActivityIndicator/>}

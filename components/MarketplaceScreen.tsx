@@ -144,11 +144,13 @@ function bookingQuantityCopy(listingType: string) {
   return { label: "Number of people receiving this service", help: "Enter 1 when booking only for yourself. This is not the number of days.", unit: "person" };
 }
 
-export function MarketplaceScreen({ token, active=true, bottomInset = 0, initialMode = "explore",initialConversationId="",initialListingId="",country="NG",destinationState="",destinationCity="",discoveryActive=true,onOpenProduct,onManageListing,onConversationVisibilityChange,initialJobId="",onJobLinkHandled }: { token: string | null; active?:boolean; bottomInset?: number; initialMode?: "explore" | "requests" | "messages";initialConversationId?:string;initialListingId?:string;country?:string;destinationState?:string;destinationCity?:string;discoveryActive?:boolean;initialJobId?:string;onJobLinkHandled?:()=>void;onOpenProduct?:(product:Product)=>void;onManageListing?:(kind:'product'|'service',id:string)=>void;onConversationVisibilityChange?:(visible:boolean)=>void }) {
+export function MarketplaceScreen({ token, active=true, bottomInset = 0, initialMode = "explore",initialConversationId="",initialListingId="",country="NG",destinationState="",destinationCity="",discoveryActive=true,onOpenProduct,onManageListing,onConversationVisibilityChange,initialJobId="",onJobLinkHandled,panelRequest }: {panelRequest?:{panel:'drivers'|'jobs';n:number}; token: string | null; active?:boolean; bottomInset?: number; initialMode?: "explore" | "requests" | "messages";initialConversationId?:string;initialListingId?:string;country?:string;destinationState?:string;destinationCity?:string;discoveryActive?:boolean;initialJobId?:string;onJobLinkHandled?:()=>void;onOpenProduct?:(product:Product)=>void;onManageListing?:(kind:'product'|'service',id:string)=>void;onConversationVisibilityChange?:(visible:boolean)=>void }) {
   const theme = useTheme();
   const styles = useThemedStyles(baseStyles);
   const { width: viewportWidth } = useWindowDimensions();
   const [showDrivers,setShowDrivers]=useState(false);
+  // Ask ATL can open "Drivers nearby" or "Jobs" directly.
+  useEffect(()=>{if(!panelRequest||!token)return;if(panelRequest.panel==='drivers')setShowDrivers(true);else setShowJobs(true);},[panelRequest?.n]);
   const [openingDriver,setOpeningDriver]=useState(false);
   const [showFlights,setShowFlights]=useState(false);
   // Flights wait for the flight approval; the server switch opens them without a new build.
