@@ -212,6 +212,10 @@ function AcrossApp() {
   useEffect(()=>{setCommunityMode('chats');setCommunityConversationId('');setCommunityHallRoomId('');},[token]);
   const [notificationNavigationKey,setNotificationNavigationKey]=useState(0);
   const notificationNavigationRequest=useRef(0);
+  // True once a notification was opened in this sign-in. The sign-in is refreshed soon after
+  // a cold start (new token), which used to restart the "open My business?" check and cover
+  // the chat a notification had just opened with the business Overview.
+  const openedFromNotification=useRef(false);
   const workspaceEntryNavigation = useRef({token, request: notificationNavigationRequest.current});
   if (workspaceEntryNavigation.current.token !== token) workspaceEntryNavigation.current = {token, request: notificationNavigationRequest.current};
   const rewardsOffset=useRef(0);
@@ -865,6 +869,7 @@ function AcrossApp() {
     closeSponsoredViewer();
     if (!token || token!==sessionTokenRef.current) return;
     const actor=token,request=++notificationNavigationRequest.current;
+    openedFromNotification.current=true;
     // Product details are an absolute overlay. Changing the tab underneath it
     // leaves a notification's conversation invisible until the overlay closes.
     setSelectedProduct(null);
@@ -945,7 +950,7 @@ function AcrossApp() {
     sessionStartup.current?.cancel();
     sessionTokenRef.current=null;
     activityTokenRef.current="";
-    notificationNavigationRequest.current++;setServiceConversationId("");setNotificationNavigationKey(0);
+    notificationNavigationRequest.current++;openedFromNotification.current=false;setServiceConversationId("");setNotificationNavigationKey(0);
     const storageCleanup=Promise.all([
       sessionPersistence.current!.clear(),
       cartStorageWrites.current.catch(() => {}).then(() => AsyncStorage.removeItem(CART_KEY)),
@@ -2013,7 +2018,7 @@ function AcrossApp() {
   if (stage === "booting") return <LaunchScreen />;
 	if (stage === "auth") return <AuthScreen referralCode={referralCode} onReferralCode={setReferralCode} workspaceIntent={workspaceIntent} onWorkspaceIntent={setWorkspaceIntent} mode={authMode} countryCode={catalogCountry} buyerMarkets={buyerMarkets} onCountryChange={setSelectedMarketCountry} busy={busy} googleReady={privyReady && !googleSessionClearing} googleTimedOut={googleInitTimedOut} googleBusy={oauthBusy} noticeText={countryNotice} loginNotice={loginNotice} onCancelLogin={cancelPasswordLogin} onModeChange={mode => { if (oauthBusy) return; cancelPasswordLogin(); if (!authAttempts.current.pending) setAuthMode(mode); }} onSubmit={authenticate} onResend={resendVerification} onForgotPassword={requestPasswordReset} onGoogle={authenticateWithGoogle} />;
 
-  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; customerOnlyRef.current = !provider; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
+  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; customerOnlyRef.current = !provider; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !openedFromNotification.current && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
 
   const LOGO_FULL_HEIGHT = 52;
   const logoHeight = scrollY.interpolate({ inputRange: [0, LOGO_FULL_HEIGHT], outputRange: [LOGO_FULL_HEIGHT, 0], extrapolate: "clamp" });
