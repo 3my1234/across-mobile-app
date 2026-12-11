@@ -13,7 +13,7 @@ vm.runInNewContext(compile(fs.readFileSync('components/chatImages.ts','utf8')),i
  let hooks=[],index=0,pending=[],timers=[],tree,opened='';
  const same=(a,b)=>a&&b&&a.every((x,i)=>Object.is(x,b[i]));
  const react={__esModule:true,default:{createElement:(type,props,...children)=>({type,props:props||{},children:children.flat(9)})},useState:v=>{const i=index++;if(!(i in hooks))hooks[i]=v;return[hooks[i],n=>{hooks[i]=typeof n==='function'?n(hooks[i]):n;}];},useEffect:(fn,deps)=>{const i=index++;if(!hooks[i]||!same(hooks[i].deps,deps)){hooks[i]?.clean?.();const h=hooks[i]={deps};pending.push(()=>{h.clean=fn();});}}};
- const ctx={exports:{},setTimeout:fn=>{timers.push(fn);return fn;},clearTimeout:fn=>{timers=timers.filter(t=>t!==fn);},require:n=>n==='react'?react:n==='react-native'?{ActivityIndicator:'Spinner',Image:'Image',Pressable:'Button',View:'View'}:n==='./ThemeProvider'?{ThemedText:'Text'}:images.exports};
+ const ctx={exports:{},setTimeout:fn=>{timers.push(fn);return fn;},clearTimeout:fn=>{timers=timers.filter(t=>t!==fn);},require:n=>n==='react'?react:n==='react-native'?{ActivityIndicator:'Spinner',Pressable:'Button',View:'View'}:n==='expo-image'?{Image:'Image'}:n==='./ThemeProvider'?{ThemedText:'Text'}:images.exports};
  vm.runInNewContext(compile(fs.readFileSync('components/ChatPhoto.tsx','utf8')),ctx);
  const nodes=n=>!n||typeof n!=='object'?[]:[n,...(n.children||[]).flatMap(nodes)],find=t=>nodes(tree).find(n=>n.type===t);
  const draw=uri=>{for(let i=0;i<4;i++){index=0;pending=[];tree=ctx.exports.ChatPhoto({uri,width:1,height:1,onOpen:u=>opened=u});pending.forEach(f=>f());}};
@@ -25,6 +25,11 @@ vm.runInNewContext(compile(fs.readFileSync('components/chatImages.ts','utf8')),i
  fresh(other);for(let i=0;i<3;i++){find('Image').props.onError();draw(other);assert.equal(timers.length,1,'retries by itself');timers.shift()();draw(other);}
  find('Image').props.onError();draw(other);assert.equal(timers.length,0,'retries are bounded');assert.ok(!find('Image'));assert.match(String(find('Text').children[0]),/Tap to try again/);
  opened='';tree.props.onPress();draw(other);assert.equal(opened,'');assert.ok(find('Image'),'a tap loads it again');
+ assert.equal(ctx.exports.chatPhotoCacheKey(signed),`https://bucket.s3.test/${key}`,'a new signature reuses the photo saved on the phone');assert.equal(find('Image').props.cachePolicy,'memory-disk');
+ const screen=fs.readFileSync('components/CommunityScreen.tsx','utf8'),talk=fs.readFileSync('components/ProviderConversation.tsx','utf8');
+ assert.match(screen,/RefreshControl refreshing=\{pulling\}/,'the chat list spins only when pulled, not on every quiet refresh');
+ assert.match(screen,/privateChatStore\.get\(token,id\)[\s\S]{0,80}history\.put/,'top chats are read into memory ahead of a tap');
+ assert.match(talk,/props\.loading \? <QuietSpinner/,'an opening chat waits before showing a spinner');
  for(const file of ['ProviderConversation','TownHallMessage'])assert.match(fs.readFileSync(`components/${file}.tsx`,'utf8'),/<ChatPhoto key=/);
  console.log('Chat photo passed: sender copy, fallback, loading sign, bounded retries and tap to load again.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

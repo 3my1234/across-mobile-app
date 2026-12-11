@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View} from 'react-native';
+import {ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text} from './ThemeProvider';
@@ -9,9 +9,10 @@ import {askATL, askSuggestions, savedAskLanguage, saveAskLanguage, type AskLangu
 
 // The small "Ask" button that opens Ask ATL, for page headers.
 export function AskButton({onPress}: {onPress: () => void}) {
-  const c = useAccountDesign();
-  return <Pressable accessibilityRole="button" accessibilityLabel="Ask ATL: get help using the app" hitSlop={6} onPress={onPress} style={{flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, backgroundColor: c.soft, borderWidth: 1, borderColor: c.accent}}>
-    <Ionicons name="sparkles" size={15} color={c.accent}/><Text style={{fontSize: 12.5, fontWeight: '800', color: c.accent}}>Ask</Text>
+  const c = useAccountDesign(), narrow = useWindowDimensions().width < 340;
+  // Narrow phones show only the sparkle so the header row never crowds.
+  return <Pressable accessibilityRole="button" accessibilityLabel="Ask ATL: get help using the app" hitSlop={6} onPress={onPress} style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 36, minWidth: 36, paddingHorizontal: narrow ? 0 : 10, borderRadius: 18, backgroundColor: c.soft, borderWidth: 1, borderColor: c.accent}}>
+    <Ionicons name="sparkles" size={15} color={c.accent}/>{!narrow && <Text style={{fontSize: 12.5, fontWeight: '800', color: c.accent}}>Ask</Text>}
   </Pressable>;
 }
 

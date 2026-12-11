@@ -2051,7 +2051,6 @@ function AcrossApp() {
 
       {!providerWorkspaceVisible && <>
       {providerToolReturn?.token === token && activeTab === 'support' && <Pressable accessibilityRole="button" accessibilityLabel="Back to My business" onPress={returnToProvider} style={{padding: 14, minHeight: 44}}><Text>Back</Text></Pressable>}
-      <DriverPresenceNotice token={token}/>
       <OfflineBar top={insets.top}/>
       {/* Notification Bell (hidden on the full-screen product page, whose header has its own share button there) */}
       {!selectedProduct && <View style={{ position: "absolute", top: insets.top + 4, right: 12, zIndex: 100,flexDirection:'row',alignItems:'center' }}>
@@ -2111,6 +2110,7 @@ function AcrossApp() {
         </View>
       )}
 
+      <DriverPresenceNotice token={token}/>
       <View style={s.content}>
         <RetainedFeedTab key={`products:${token || 'guest'}`} active={activeTab === "home"}>
           <Animated.FlatList data={homeItems} keyExtractor={item => item.slot || item.id} numColumns={homeColumns} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={5}
