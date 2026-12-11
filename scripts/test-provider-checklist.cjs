@@ -1,0 +1,15 @@
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
+const compile=code=>ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
+const paid={value:false};
+const m={exports:{},require:name=>name==='./nativeProviderPolicy'?{hasPaidProviderAccess:()=>paid.value}:name==='react'?{useEffect(){},useState:v=>[v,()=>{}]}:{}};
+vm.runInNewContext(compile(fs.readFileSync('components/ProviderProfileChecklist.tsx','utf8')),m);
+const {profileSteps}=m.exports,state=steps=>Object.fromEntries(steps.map(s=>[s.key,s.state]));
+const fresh={id:'p',business_name:'Baze',verification_status:'unverified',is_active:true};
+assert.equal(JSON.stringify(state(profileSteps(fresh,0))),JSON.stringify({details:'todo',photos:'todo',documents:'todo',listing:'todo',plan:'todo'}),'a new business has everything to do');
+const full={...fresh,description:'We sell shoes',contact_phone:'0800',city:'Abuja',provider_identity:{name:'Baze',verified:true,avatar_url:'a',banner_url:'b'},verification_status:'approved'};paid.value=true;
+assert.ok(profileSteps(full,2).every(s=>s.state==='done'),'a complete business has nothing left');
+assert.equal(profileSteps({...full,verification_status:'pending'},2).find(s=>s.key==='documents').state,'waiting','sent documents wait for our check, not "to do"');
+const driver=profileSteps({...fresh,is_driver:true},0);
+assert.equal(driver.find(s=>s.key==='listing').view,'listings');assert.match(driver.find(s=>s.key==='documents').hint,/Driver licence/);assert.match(driver.find(s=>s.key==='plan').title,/go online/);
+assert.equal(profileSteps(fresh,0).find(s=>s.key==='details').view,'profile');assert.equal(profileSteps(fresh,0).find(s=>s.key==='documents').view,'verification');
+console.log('Provider checklist passed: five steps in order, waiting documents, driver wording and the exact page for each step.');
