@@ -80,7 +80,7 @@ const ProductCard = React.memo(ProductCardView, (a, b) => a.product === b.produc
 import { ResilientImage } from "./components/ResilientImage";
 import { NAV_ITEMS } from "./components/NavItems";
 import { MarketplaceScreen as MarketplaceScreenView } from "./components/MarketplaceScreen";
-import {CommunityScreen,CommunityMode} from "./components/CommunityScreen";
+import {CommunityScreen,CommunityMode,warmSavedChats} from "./components/CommunityScreen";
 import {TownHallBubble} from "./components/TownHallBubble";
 import { LaunchScreen, MissingConfigScreen, StartupErrorScreen, AuthScreen, ProductDetailScreen } from "./components/Screens";
 import { readNotificationSoundEnabled, writeNearbySnapshot, writeNotificationSoundEnabled } from "./components/nearbyCache";
@@ -193,6 +193,8 @@ function AcrossApp() {
   const [workspaceEntryToken, setWorkspaceEntryToken] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   useDriverPresenceLifecycle(token);
+  // Unlock saved chats shortly after the app opens, so Chat opens at once.
+  useEffect(()=>{if(!token)return;const timer=setTimeout(()=>{void warmSavedChats(token);},1500);return()=>clearTimeout(timer);},[token]);
   const [products, setProducts] = useState<Product[]>([]);
   const [productFeed, setProductFeed] = useState<{key: string; status: "loading" | "ready" | "error"}>({key: "", status: "loading"});
   const [savedCatalogKey, setSavedCatalogKey] = useState('');

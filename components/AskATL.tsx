@@ -10,9 +10,9 @@ import {askATL, askSuggestions, savedAskLanguage, saveAskLanguage, type AskLangu
 // The small "Ask" button that opens Ask ATL, for page headers.
 export function AskButton({onPress}: {onPress: () => void}) {
   const c = useAccountDesign(), narrow = useWindowDimensions().width < 340;
-  // Narrow phones show only the sparkle so the header row never crowds.
-  return <Pressable accessibilityRole="button" accessibilityLabel="Ask ATL: get help using the app" hitSlop={6} onPress={onPress} style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 36, minWidth: 36, paddingHorizontal: narrow ? 0 : 10, borderRadius: 18, backgroundColor: c.soft, borderWidth: 1, borderColor: c.accent}}>
-    <Ionicons name="sparkles" size={15} color={c.accent}/>{!narrow && <Text style={{fontSize: 12.5, fontWeight: '800', color: c.accent}}>Ask</Text>}
+  // An ATL badge with "Ask ATL"; narrow phones show only the badge so the header never crowds.
+  return <Pressable accessibilityRole="button" accessibilityLabel="Ask ATL: get help using the app" hitSlop={6} onPress={onPress} style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, minWidth: 36, paddingLeft: 4, paddingRight: narrow ? 4 : 11, borderRadius: 18, borderWidth: 1, borderColor: c.accent}}>
+    <View style={{minWidth: 28, height: 26, paddingHorizontal: 4, borderRadius: 7, backgroundColor: '#0E7A57', alignItems: 'center', justifyContent: 'center'}}><Text style={{fontSize: 10.5, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.2}}>ATL</Text></View>{!narrow && <Text style={{fontSize: 12.5, fontWeight: '800', color: c.accent}}>Ask ATL</Text>}
   </Pressable>;
 }
 

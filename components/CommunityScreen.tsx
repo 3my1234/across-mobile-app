@@ -50,6 +50,30 @@ type Conversation = {
 const history = createChatHistoryCache<ProviderMessage>(20, 30 * 60 * 1000);
 const snapshots = createChatHistoryCache<any>(4, 30 * 60 * 1000, 100);
 const warmed = new Set<string>();
+// Read one saved chat into memory once per app session (decrypting on a tap is slow on 1 GB phones).
+async function warmChat(token: string, id: string, stop: () => boolean = () => false) {
+    const key = token + ':' + id;
+    if (warmed.has(key) || history.get(token, id)) return;
+    warmed.add(key);
+    const saved = await privateChatStore.get(token, id);
+    if (!stop() && saved?.messages?.length && !history.get(token, id)) history.put(token, id, saved.messages, saved.cursor || '');
+}
+const warmIdsOf = (list: any[]) => list.filter(item => item && item.kind !== 'town_hall').slice(0, 6).map(item => item.id);
+// Called when the app opens: the saved chat list and the top chats are ready in memory
+// before Chat is tapped, so the first visit opens at once, like WhatsApp.
+export async function warmSavedChats(token: string | null) {
+    if (!token) return;
+    try {
+        let list: any[] | undefined = snapshots.get(token, 'inbox')?.messages;
+        if (!list) {
+            const saved = await privateChatStore.get(token, 'inbox');
+            if (!Array.isArray(saved) || !saved.length) return;
+            if (!snapshots.get(token, 'inbox')) snapshots.put(token, 'inbox', saved, '');
+            list = saved;
+        }
+        for (const id of warmIdsOf(list)) await warmChat(token, id);
+    } catch { /* The server copy still loads as normal. */ }
+}
 export function CommunityScreen({ token, bottomInset = 0, initialMode = "chats", initialConversationId = "", initialHallRoomId = "", providerWorkspace = false, onUpgrade }: {
     token: string;
     bottomInset?: number;
@@ -104,8 +128,8 @@ export function CommunityScreen({ token, bottomInset = 0, initialMode = "chats",
     useEffect(()=>{if(selected?.kind==='town_hall')setMode('town-hall');},[selected?.kind]);
     // Read the saved copies of the top chats into memory in the background, so tapping
     // one opens it at once (decrypting on a tap is slow on 1 GB phones).
-    const warmIds=inbox.filter(item=>item.kind!=='town_hall').slice(0,6).map(item=>item.id).join(',');
-    useEffect(()=>{if(!token||!warmIds)return;let stop=false;const timer=setTimeout(async()=>{for(const id of warmIds.split(',')){if(stop)return;const key=token+':'+id;if(warmed.has(key)||history.get(token,id))continue;warmed.add(key);const saved=await privateChatStore.get(token,id);if(stop)return;if(saved?.messages?.length&&!history.get(token,id))history.put(token,id,saved.messages,saved.cursor||'');}},300);return()=>{stop=true;clearTimeout(timer);};},[token,warmIds]);
+    const warmIds=warmIdsOf(inbox).join(',');
+    useEffect(()=>{if(!token||!warmIds)return;let stop=false;const timer=setTimeout(async()=>{for(const id of warmIds.split(',')){if(stop)return;await warmChat(token,id,()=>stop);}},300);return()=>{stop=true;clearTimeout(timer);};},[token,warmIds]);
     const acknowledge=useCallback((room:string,message:string)=>{if(readPending.current.has(room)||readAcknowledged.current.get(room)===message)return;readPending.current.add(room);void call('/chat/conversations/'+room+'/read',{method:'POST',body:JSON.stringify({message_id:message})}).then(()=>{if(alive.current){readAcknowledged.current.set(room,message);void load();}}).catch(()=>{}).finally(()=>readPending.current.delete(room));},[call,load]);
     const loadThread = useCallback(async (conversation: Conversation, older = "") => {
         const flight=openSequence.current+":"+conversation.id;if(readFlights.current.has(flight)){if(!older)refreshPending.current.add(flight);return;}readFlights.current.add(flight);

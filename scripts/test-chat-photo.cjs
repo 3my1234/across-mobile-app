@@ -28,8 +28,10 @@ vm.runInNewContext(compile(fs.readFileSync('components/chatImages.ts','utf8')),i
  assert.equal(ctx.exports.chatPhotoCacheKey(signed),`https://bucket.s3.test/${key}`,'a new signature reuses the photo saved on the phone');assert.equal(find('Image').props.cachePolicy,'memory-disk');
  const screen=fs.readFileSync('components/CommunityScreen.tsx','utf8'),talk=fs.readFileSync('components/ProviderConversation.tsx','utf8');
  assert.match(screen,/RefreshControl refreshing=\{pulling\}/,'the chat list spins only when pulled, not on every quiet refresh');
- assert.match(screen,/privateChatStore\.get\(token,id\)[\s\S]{0,80}history\.put/,'top chats are read into memory ahead of a tap');
+ assert.match(screen,/privateChatStore\.get\(token, id\)[\s\S]{0,120}history\.put/,'top chats are read into memory ahead of a tap');
  assert.match(talk,/props\.loading \? <QuietSpinner/,'an opening chat waits before showing a spinner');
+ assert.match(screen,/export async function warmSavedChats/,'saved chats can be unlocked when the app opens');
+ assert.match(fs.readFileSync('App.tsx','utf8'),/warmSavedChats\(token\)/,'the app unlocks saved chats shortly after it opens');
  for(const file of ['ProviderConversation','TownHallMessage'])assert.match(fs.readFileSync(`components/${file}.tsx`,'utf8'),/<ChatPhoto key=/);
  console.log('Chat photo passed: sender copy, fallback, loading sign, bounded retries and tap to load again.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
