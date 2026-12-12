@@ -22,7 +22,7 @@ const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.Com
  assert.doesNotMatch(sections,/useEffect\(\(\)=>setAd\(null\)/,'a change in the list does not close the open advert');
  assert.match(sections,/openSponsoredViewer\(\{owner,cards,selected:card,market:\{country,state,city,search\},onDetails:onOpen,onClosed:\(\)=>setAd\(false\)\}\)/);
  assert.match(app,/<SponsoredViewerHost token=\{token\} active=\{stage==='app'&&!providerWorkspaceVisible&&!showSettings\}\/>/);
- assert.match(app,/async function openNotification\(notification: any\) \{\n    setShowSettings\(false\);\n    closeSponsoredViewer\(\);/,'a tapped notification closes the advert');
+ assert.match(app,/async function openNotification\(notification: any\) \{[\s\S]{0,200}?pendingNotification\.current = null;\n    setShowSettings\(false\);\n    closeSponsoredViewer\(\);/,'a tapped notification closes the advert');
  // Host behaviour: open, replace, close, and close on account switch.
  const host={exports:{}};let effects=[];const slots=[];let i=0;
  const react={useState:v=>{const k=i++;if(!(k in slots))slots[k]=v;return[slots[k],n=>{slots[k]=n;}];},useEffect:fn=>effects.push(fn),createElement:(type,props)=>({type,props})};

@@ -19,6 +19,7 @@ import {noteAppDay} from './components/reviewPrompt';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {AskATL,AskButton} from './components/AskATL';
+import {notificationResponseData} from './components/notificationResponseData';
 import {askDestination,type AskRole} from './components/askClient';
 import {SponsoredStrip,adProduct,mixAds,setAdDetails,setAdMarket,usePromotedCards,type GridItem} from './components/SponsoredStrip';
 import {NativeReferrals} from './components/NativeReferrals';
@@ -338,6 +339,11 @@ function AcrossApp() {
   const logoutInProgress = useRef(false);
   const buyerCoordinatesRef = useRef<{ latitude: number; longitude: number } | null>(null);
   const lastNotificationResponseId = useRef("");
+  // A tapped notification waits here until the session is ready. Opening the app from
+  // fully closed refreshes the sign-in a moment after start; a tap handled with the old
+  // sign-in used to be dropped, so the app opened on its home page instead of the chat.
+  const pendingNotification = useRef<any>(null);
+  const openNotificationLatest = useRef<(notification: any) => Promise<void>>(async () => {});
   const locationBootstrapTokenRef = useRef("");
   const freshLoginTokenRef = useRef("");
   const [cartStorageReady, setCartStorageReady] = useState(false);
@@ -699,6 +705,7 @@ function AcrossApp() {
 
   useEffect(() => {
     if (stage !== "app" || !token) return;
+    if (pendingNotification.current) void openNotification(pendingNotification.current);
     void claimDailyXP(token, false);
     void noteAppDay();
     void loadXPBalance(token);
@@ -720,14 +727,14 @@ function AcrossApp() {
     const responded = Notifications.addNotificationResponseReceivedListener(response => {
       if(lastNotificationResponseId.current===response.notification.request.identifier)return;
       lastNotificationResponseId.current=response.notification.request.identifier;
-      void openNotification(response.notification.request.content.data || {});
+      void openNotificationLatest.current(notificationResponseData(response));
     });
     void Notifications.getLastNotificationResponseAsync().then(response => {
       if (!response) return;
       const responseId = response.notification.request.identifier;
       if (responseId === lastNotificationResponseId.current) return;
       lastNotificationResponseId.current = responseId;
-      void openNotification(response.notification.request.content.data || {});
+      void openNotificationLatest.current(notificationResponseData(response));
     }).catch(() => {});
     return () => {
       clearInterval(interval);
@@ -885,10 +892,13 @@ function AcrossApp() {
     if (token) await registerPushNotifications(token, next);
   }
 
+  openNotificationLatest.current = openNotification;
   async function openNotification(notification: any) {
+    pendingNotification.current = notification;
+    if (!token || token!==sessionTokenRef.current) return;
+    pendingNotification.current = null;
     setShowSettings(false);
     closeSponsoredViewer();
-    if (!token || token!==sessionTokenRef.current) return;
     const actor=token,request=++notificationNavigationRequest.current;
     openedFromNotification.current=true;
     // Product details are an absolute overlay. Changing the tab underneath it
@@ -971,7 +981,7 @@ function AcrossApp() {
     sessionStartup.current?.cancel();
     sessionTokenRef.current=null;
     activityTokenRef.current="";
-    notificationNavigationRequest.current++;openedFromNotification.current=false;setServiceConversationId("");setNotificationNavigationKey(0);
+    notificationNavigationRequest.current++;openedFromNotification.current=false;pendingNotification.current=null;setServiceConversationId("");setNotificationNavigationKey(0);
     const storageCleanup=Promise.all([
       sessionPersistence.current!.clear(),
       cartStorageWrites.current.catch(() => {}).then(() => AsyncStorage.removeItem(CART_KEY)),

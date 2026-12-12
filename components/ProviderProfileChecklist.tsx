@@ -27,18 +27,22 @@ export function profileSteps(provider: ProviderAccount, listings: number | null)
   ];
 }
 
+// The last listing count per business, kept while the app is open, so coming back
+// to Overview shows the right answer at once instead of flashing the checklist.
+const knownListings = new Map<string, number>();
 export function ProviderProfileChecklist({token, provider, onGo}: {token: string; provider: ProviderAccount; onGo: (view: string) => void}) {
   const c = useAccountDesign();
-  const [listings, setListings] = useState<number | null>(null);
+  const [listings, setListings] = useState<number | null>(() => knownListings.get(provider.id) ?? null);
   useEffect(() => {
     let alive = true;
     const paths = [...(provider.can_sell_products !== false && !provider.is_driver ? ['products'] : []), ...(provider.can_offer_services !== false || provider.is_driver ? ['listings'] : [])];
     void Promise.all(paths.map(path => providerRequest(token, `/providers/me/${path}?limit=1`).then(data => Array.isArray(data.items) ? data.items.length : 0).catch(() => 0)))
-      .then(counts => {if (alive) setListings(counts.reduce((sum, value) => sum + value, 0));});
+      .then(counts => {const total = counts.reduce((sum, value) => sum + value, 0); knownListings.set(provider.id, total); if (alive) setListings(total);});
     return () => {alive = false;};
   }, [token, provider.id, provider.can_sell_products, provider.can_offer_services, provider.is_driver]);
   const steps = profileSteps(provider, listings), done = steps.filter(step => step.state !== 'todo').length;
-  if (listings !== null && done === steps.length) return null;
+  // Show nothing until the count is known, so a finished profile never flashes the list.
+  if (listings === null || done === steps.length) return null;
   const next = steps.find(step => step.state === 'todo');
   return <View style={{borderRadius: 16, borderWidth: 1, borderColor: c.accent, backgroundColor: c.surface, padding: 14, gap: 10}}>
     <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
