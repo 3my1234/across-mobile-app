@@ -4,7 +4,7 @@ export type ProviderAccount = {
   can_sell_products?: boolean; can_offer_services?: boolean;
   description?: string; website_url?: string; address_line?: string; city?: string; state?: string; country_code?: string;
   provider_identity?: {id?:string; name:string; avatar_url?:string; banner_url?:string; verified:boolean; paid_active?:boolean; tier?:''|'bronze'|'silver'|'gold'|'diamond'; label?:string};
-  subscription?: {status: string; current_period_end?: string; billing_mode?: string; billing_provider?: 'flutterwave' | 'google_play' | 'free_month'};
+  subscription?: {status: string; current_period_end?: string; billing_mode?: string; billing_provider?: 'flutterwave' | 'google_play' | 'free_month' | 'free_launch'; launch_access_active?: boolean; launch_ends_at?: string | null};
 };
 export const verificationKinds = [
   ['government_id', 'Government ID'], ['business_registration', 'Business registration'],
@@ -68,9 +68,19 @@ export function hasPaidProviderAccess(provider: ProviderAccount, now = Date.now(
 export function isFreeMonth(provider: ProviderAccount, now = Date.now()) {
   return provider.subscription?.billing_provider === 'free_month' && hasPaidProviderAccess(provider, now);
 }
-// A plan the provider actually paid for (the free month does not count).
+// The free launch: every approved business lists free until the owner opens paid plans.
+export function isFreeLaunch(provider: ProviderAccount, now = Date.now()) {
+  return provider.subscription?.billing_provider === 'free_launch' && hasPaidProviderAccess(provider, now);
+}
+// Nothing is sold during the free launch, except in its last week so a business can choose its next plan.
+export function plansPaused(provider: ProviderAccount, now = Date.now()) {
+  if (!provider.subscription?.launch_access_active) return false;
+  const end = Date.parse(provider.subscription.launch_ends_at || '');
+  return !Number.isFinite(end) || end - now > 7 * 86400000;
+}
+// A plan the provider actually paid for (the free month and the free launch do not count).
 export function hasBoughtPlan(provider: ProviderAccount, now = Date.now()) {
-  return hasPaidProviderAccess(provider, now) && !isFreeMonth(provider, now);
+  return hasPaidProviderAccess(provider, now) && !isFreeMonth(provider, now) && !isFreeLaunch(provider, now);
 }
 export function planDaysLeft(provider: ProviderAccount, now = Date.now()) {
   const end = Date.parse(provider.subscription?.current_period_end || '');

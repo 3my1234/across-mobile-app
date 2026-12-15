@@ -10,7 +10,7 @@ const product={platform:'android',id:'atl_basic',subscriptionOfferDetailsAndroid
 const iap={connected:true,subscriptions:[product],availablePurchases:[],fetchProducts:async()=>{},getAvailablePurchases:async()=>{},finishTransaction:async()=>finished++,requestPurchase:async request=>{calls.push({path:'native-checkout',request});}};
 let result={active:true,pending:false,needs_acknowledgement:false,expires_at:new Date(Date.now()+86400000).toISOString()};
 const request=async(token,path,config={})=>{calls.push({path,token,...config});if(path.endsWith('/prepare'))return{account_id:catalog.account_id};if(path.endsWith('/verify')){if(held)await held;return result;}return catalog;};
-const context={exports:{},Set,Date,Promise,Error,setTimeout:fn=>{const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),require:name=>{
+let launch=false;const context={exports:{},Set,Date,Promise,Error,setTimeout:fn=>{const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),require:name=>{
  if(name==='./ProviderTierDetails')return{ProviderTierDetails:'TierDetails',ProviderTierUsage:'TierUsage'};
  if(name==='./providerTierBenefits')return{tierExplanation:'Verified provider plan benefits',tierBenefitLines:()=>['Up to 3 products and services']};
  if(name==='./ProviderPlanStatus')return{ProviderPlanStatus:'PlanStatus'};
@@ -21,7 +21,7 @@ const context={exports:{},Set,Date,Promise,Error,setTimeout:fn=>{const id=++next
  if(name==='./ThemeProvider')return{ThemedText:'Text'};
  if(name==='./AccountDesign')return{useAccountDesign:()=>({})};
  if(name==='./nativeProviderApi')return{providerRequest:request};
- if(name==='./nativeProviderPolicy')return{hasBoughtPlan:()=>false,isFreeMonth:()=>false};
+ if(name==='./nativeProviderPolicy')return{hasBoughtPlan:()=>false,isFreeMonth:()=>false,plansPaused:()=>launch};
  if(name==='./playSubscriptionPolicy')return policy;
  if(name==='./PlanComparison')return{PlanComparison:'Compare'};
  throw Error('Unexpected import '+name);
@@ -40,6 +40,7 @@ const button=label=>{const found=nodes(tree).find(n=>n.type==='Button'&&text(n)=
  assert.equal(calls.filter(c=>c.path.endsWith('/prepare')).length,1);assert.equal(calls.filter(c=>c.path==='native-checkout').length,1);
  const native=calls.find(c=>c.path==='native-checkout').request;assert.equal(native.request.google.obfuscatedAccountIdAndroid,catalog.account_id);assert.equal(native.request.google.subscriptionOffers[0].offerToken,'safe-offer');
  assert.equal(changed,0,'native checkout resolution cannot grant access');assert.equal(finished,0);
+ launch=true;dirty=true;await settle();assert.ok(!text(tree).includes('Pay monthly')&&!text(tree).includes('Choose a plan'),'nothing is sold during the free launch');assert.ok(text(tree).includes('Check my payment'),'old payments can still be checked');launch=false;dirty=true;await settle();
  for(const fn of [...timers.values()])fn();await settle();assert.ok(text(tree).includes('taking long to reply'));assert.equal(calls.filter(c=>c.path==='native-checkout').length,1,'timeout must not replay checkout');
  const purchase={platform:'android',store:'google',productId:'atl_basic',currentPlanId:'monthly',purchaseToken:'sensitive-purchase-token',purchaseState:'purchased'};
  held=new Promise(resolve=>resolveHeld=resolve);options.onPurchaseSuccess(purchase);options.onPurchaseSuccess(purchase);await settle();assert.equal(calls.filter(c=>c.path.endsWith('/verify')).length,1);assert.ok(nodes(tree).some(node=>node.props.accessibilityLabel==='Checking your payment'),'verification must not look frozen');resolveHeld();held=null;await settle();assert.equal(changed,1);assert.equal(finished,1);assert.ok(text(tree).includes('Payment received'));

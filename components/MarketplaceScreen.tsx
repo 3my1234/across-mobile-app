@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import {JobsScreen} from './JobsScreen';
 import {KeyboardScrollView as ScrollView,KeyboardFlatList as FlatList} from './KeyboardScroll';
 import {useBusinessContact} from './useBusinessContact';
@@ -587,7 +588,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
       try{if(conversationRef.current?.id)await threadLoader.current(conversationRef.current,"",true);else if(mode==="messages")await loadConversations(true);else if(mode==="requests")await loadRequests(true);}
       finally{busy=false;}
     };
-    const timer=setInterval(()=>void refresh(),selectedConversation?.id&&!realtimeReady?5000:30000);
+    const timer=setInterval(paced(()=>void refresh()),selectedConversation?.id&&!realtimeReady?5000:30000);
     const foreground=AppState.addEventListener("change",state=>{if(state==="active")void refresh();});
     const push=Notifications.addNotificationReceivedListener(notification=>{const data=notification.request.content.data;if(AppState.currentState==='active'&&conversationRef.current?.id&&data?.conversation_id===conversationRef.current.id)void refresh();});
     const realtime=subscribeRealtime(token||'',notice=>{if(notice==='disconnected'){setRealtimeReady(false);return;}setRealtimeReady(true);void refresh();});

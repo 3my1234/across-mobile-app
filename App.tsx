@@ -1,3 +1,5 @@
+import { loadFeatures } from './components/features';
+import { paced } from './components/serverPace';
 import {advertLinkTarget,type AdvertTarget} from './components/shareLinks';
 import {ProviderBadge} from './components/ProviderIdentity';
 import {providerRequest} from './components/nativeProviderApi';
@@ -714,7 +716,9 @@ function AcrossApp() {
     void loadProfile(token);
     void registerPushNotifications(token);
     void pollBuyerActivity(token);
-    const interval = setInterval(() => { if (AppState.currentState === "active") { void pollBuyerActivity(token); void registerPushNotifications(token); } }, 60000);
+    void loadFeatures();
+    const quietCheck = paced(() => { void pollBuyerActivity(token); void registerPushNotifications(token); });
+    const interval = setInterval(() => { if (AppState.currentState === "active") { void loadFeatures(); quietCheck(); } }, 60000);
     let realtimeTimer:ReturnType<typeof setTimeout>|null=null;
     const realtime=subscribeRealtime(token,notice=>{if(notice==='disconnected'||realtimeTimer)return;realtimeTimer=setTimeout(()=>{realtimeTimer=null;void pollBuyerActivity(token);},1000);});
     const pushForeground = AppState.addEventListener("change", next => { if (next === "active") void registerPushNotifications(token, undefined, true); });
@@ -1201,7 +1205,7 @@ function AcrossApp() {
     };
     void refreshPage();
     // Support stays responsive; static account/order pages need no 12s heartbeat.
-    const timer = setInterval(() => { void refreshPage(); }, activeTab === "support" ? 12000 : 60000);
+    const timer = setInterval(paced(() => { void refreshPage(); }), activeTab === "support" ? 12000 : 60000);
     const foreground = AppState.addEventListener("change", state => { if (state === "active") void refreshPage(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { clearInterval(timer); foreground.remove(); supportTicketRequest.current++; supportMessageRequest.current++; };

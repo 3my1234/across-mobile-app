@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import React,{useEffect,useRef,useState} from 'react';
 import {View,Pressable,FlatList,AppState,ActivityIndicator,Modal,ScrollView,StyleSheet,Alert} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -50,7 +51,7 @@ export function NearbyDrivers({token,onClose,onOpen,active=true}:{token:string;a
    try{const query=new URLSearchParams({latitude:String(pin.latitude),longitude:String(pin.longitude),radius_km:String(radius),kind});const{response,body}=await fetchJSONWithTimeout(`${API_URL}/api/v1/marketplace/drivers/nearby?${query}`,{cache:'no-store',headers:{Authorization:`Bearer ${token}`}},8000);if(!response.ok)throw Object.assign(Error(body.message||'The drivers did not load.'),{status:response.status});if(alive&&screenActive.current&&AppState.currentState==='active'){const received=Date.now(),searchTTL=Number.isFinite(body.expires_in)?Math.max(0,Math.min(30,body.expires_in)):30;setItems((body.items||[]).map((item:Driver)=>({...item,received,freshUntil:nearbyFreshUntil(Math.min(item.fresh_for_seconds,searchTTL),started,received)})));setChecked(true);}}
    catch(e){if(alive){if(e&&typeof e==='object'&&'status' in e&&[401,403].includes(Number(e.status)))setItems([]);setError(e instanceof Error?e.message:'Please try again.');}}
    finally{flight=false;if(alive)setBusy(false);}}
-  void load();const timer=setInterval(()=>void load(),5000);return()=>{alive=false;clearInterval(timer);};
+  void load();const timer=setInterval(paced(()=>void load(),2),5000);return()=>{alive=false;clearInterval(timer);};
  },[token,active,foreground,pickup?.latitude,pickup?.longitude,kind,radius,reload]);
  // Coming back to the app keeps the pickup spot and the drivers, and checks again at once, so drivers do not vanish while GPS is found again.
  useEffect(()=>{if(!active)return;const listener=AppState.addEventListener('change',state=>{if(!screenActive.current)return;setSafetyDriver(null);setMap(false);setFilters(false);setForeground(state==='active');setBusy(false);if(state!=='active'){gpsSequence.current++;gps.current='';return;}if(pickupMode.current==='gps'&&!pickupRef.current){void locate();return;}setReload(n=>n+1);if(pickupMode.current==='gps')void refreshPickup();});return()=>listener.remove();},[token,active]);

@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, AppState, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { TownHallIcon } from "./TownHallIcon";
@@ -20,7 +21,7 @@ export function TownHallBubble({ token, bottomInset, onOpen }: {
         if (active)
             setCount(data.count || 0);
     }
-    catch { } }; void load(); const timer = setInterval(() => void load(), 60000); return () => { active = false; clearInterval(timer); }; }, [token]);
+    catch { } }; void load(); const timer = setInterval(paced(() => void load()), 60000); return () => { active = false; clearInterval(timer); }; }, [token]);
     return <Animated.View {...responder.panHandlers} style={[styles.floating, { transform: position.getTranslateTransform() }]}><Pressable accessibilityLabel={count ? `Town Hall, ${count} new activities` : "Open Town Hall"} onPress={() => { if (!dragged.current)
         onOpen(); }} style={styles.button}><TownHallIcon size={34}/><Text style={styles.label}>Hall</Text></Pressable>{count > 0 && <View style={styles.badge}><Text style={styles.count}>{count > 99 ? "99+" : count}</Text></View>}</Animated.View>;
 }

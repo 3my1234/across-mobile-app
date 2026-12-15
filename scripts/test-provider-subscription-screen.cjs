@@ -34,7 +34,7 @@ const context={exports:{},Error,process:{env:{EXPO_PUBLIC_DISTRIBUTION_CHANNEL:'
  if(name==='./ThemeProvider')return {ThemedText:'Text'};
  if(name==='./AccountDesign')return {useAccountDesign:()=>({})};
  if(name==='./nativeProviderApi')return {providerRequest:request};
- if(name==='./nativeProviderPolicy')return {hasBoughtPlan:p=>p.subscription?.status==='active'&&p.subscription?.billing_provider!=='free_month',isFreeMonth:p=>p.subscription?.billing_provider==='free_month'};
+ if(name==='./nativeProviderPolicy')return {hasBoughtPlan:p=>p.subscription?.status==='active'&&p.subscription?.billing_provider!=='free_month',isFreeMonth:p=>p.subscription?.billing_provider==='free_month',plansPaused:p=>!!p.subscription?.launch_access_active};
  if(name==='./ProviderPlanStatus')return {ProviderPlanStatus:'PlanStatus'};
  if(name==='./utils')return {money:value=>'NGN '+value};
  if(name==='./providerSubscriptionPolicy')return policy;

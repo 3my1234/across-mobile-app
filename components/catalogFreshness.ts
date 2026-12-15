@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { API_URL } from "./config";
@@ -57,7 +58,7 @@ export function useCatalogFreshness(refresh: () => void | Promise<unknown>, enab
     listeners.add(listener);
     if (!timer) {
       void poll();
-      timer = setInterval(() => { void poll(); }, 15000 + Math.floor(Math.random() * 3000));
+      timer = setInterval(paced(() => { void poll(); }), 15000 + Math.floor(Math.random() * 3000));
       subscription = AppState.addEventListener("change", state => {
         if (state === "active") { notify(); void poll(true); }
       });

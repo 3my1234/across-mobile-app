@@ -336,7 +336,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
       </>}
     </ScrollView>
     {draft&&<View style={{padding:12,borderTopWidth:1,borderColor:c.line,backgroundColor:c.surface}}>{Object.keys(fieldErrors).length>0&&<Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{color:c.danger,marginBottom:8}}>{Object.values(fieldErrors).join('\n')}</Text>}{primary(step===3?'Send for approval':step===2?`Next: check your ${noun}`:step===0?(kind==='products'?'Next: place and delivery':'Next: where you work'):'Next: photos and video',step===3?()=>save(true):next)}</View>}
-    {!!videoPreview&&<ListingVideoPreview uri={videoPreview} onClose={()=>setVideoPreview('')}/>}{mapOpen&&draft&&<NativeProviderLocationPicker initial={latitude==null||longitude==null?undefined:{latitude,longitude}} onClose={()=>setMapOpen(false)} onChoose={point=>{chooseAddress(point);if(kind==='listings')setDraft(old=>old?{...old,attributes:{...old.attributes,location_source:'map'}}:old);setMapOpen(false);}}/>}
+    {!!videoPreview&&<ListingVideoPreview own uri={videoPreview} onClose={()=>setVideoPreview('')}/>}{mapOpen&&draft&&<NativeProviderLocationPicker initial={latitude==null||longitude==null?undefined:{latitude,longitude}} onClose={()=>setMapOpen(false)} onChoose={point=>{chooseAddress(point);if(kind==='listings')setDraft(old=>old?{...old,attributes:{...old.attributes,location_source:'map'}}:old);setMapOpen(false);}}/>}
   </KeyboardFrame></ProviderPanel>;
 
 }

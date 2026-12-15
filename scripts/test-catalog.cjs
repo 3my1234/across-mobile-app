@@ -8,7 +8,7 @@ const ts = require("typescript");
 function load(name, mocks, globals = {}) {
   const source = fs.readFileSync(path.join(__dirname, "..", "components", name), "utf8");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const context = vm.createContext({ exports: {}, require: name => {
+  const context = vm.createContext({ exports: {}, require: name => { if (name === './serverPace') return { paced: f => f };
     if (!(name in mocks)) throw new Error(`Unexpected dependency: ${name}`);
     return mocks[name];
   }, ...globals });

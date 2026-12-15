@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import React,{useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,ActivityIndicator,AppState,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
@@ -128,7 +129,7 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
   let tries=0,again:ReturnType<typeof setTimeout>|undefined;
   // Retry a brief failure quietly before asking the person to tap.
   const load=(force=false)=>{if(AppState.currentState!=='active')return;if(again)clearTimeout(again);void discoveryFeed(context,force).then(next=>{if(alive&&version===sequence.current){tries=0;setData(next);setError('');}}).catch(()=>{if(!alive||version!==sequence.current)return;if(tries<2){tries++;again=setTimeout(()=>load(force),1500*tries);}else{tries=0;setError('This did not load. Tap to try again.');}});};
-  const delay=setTimeout(()=>load(retry>0),sourceID?0:300),timer=setInterval(()=>load(),60000);
+  const delay=setTimeout(()=>load(retry>0),sourceID?0:300),timer=setInterval(paced(()=>load()),60000);
   const foreground=AppState.addEventListener('change',state=>{if(state==='active')load();});
   return()=>{alive=false;clearTimeout(delay);if(again)clearTimeout(again);clearInterval(timer);foreground.remove();};
  },[owner,country,state,city,search,kind,sourceKind,sourceID,active,retry]);

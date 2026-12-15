@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import type {ChatLocation} from './chatLocation';
 import {providerChatHistory} from "./chatHistoryCache";
 import React,{useEffect,useRef,useState} from "react";
@@ -63,7 +64,7 @@ export function ProductSellerChat({product,token,onClose,service=false,flightSer
  // Product/token changes remount this component and discard the private state.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- useEffect(()=>{const timer=setInterval(()=>{if(AppState.currentState==='active')void load('',true);},realtimeReady?30000:5000);return()=>clearInterval(timer);},[realtimeReady]);
+ useEffect(()=>{const timer=setInterval(paced(()=>{if(AppState.currentState==='active')void load('',true);}),realtimeReady?30000:5000);return()=>clearInterval(timer);},[realtimeReady]);
  async function send(text:string,mediaKeys:string[]=[],clientID?:string,location?:ChatLocation) {
   if(sending.current)return;
   sending.current=true;setBusy(true);setError("");

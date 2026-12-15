@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import {useEffect,useRef,useState} from 'react';
 import {AppState,DeviceEventEmitter} from 'react-native';
 import {communityRequest} from './communityApi';
@@ -31,7 +32,7 @@ export function useInboxDeliveryReceipts(token:string,items:ReceiptInboxItem[]){
     if(batch.length){await communityRequest(token,'/messaging/deliveries',{method:'POST',body:JSON.stringify({messages:batch.map(item=>({channel:item.source==='legacy'?'business':'shared',conversation_id:item.id,message_id:item.last_message_id}))})});if(alive)batch.forEach(item=>done.add(item.last_message_id!));}
    }catch{/* Retry metadata sync later; inbox and sending remain usable. */}finally{busy=false;}
   };
-  wake.current=()=>void sync();void sync();const timer=setInterval(()=>void sync(),15000),foreground=AppState.addEventListener('change',state=>{if(state==='active')void sync();});
+  wake.current=()=>void sync();void sync();const timer=setInterval(paced(()=>void sync()),15000),foreground=AppState.addEventListener('change',state=>{if(state==='active')void sync();});
   return()=>{alive=false;wake.current=()=>{};clearInterval(timer);foreground.remove();};
  },[token]);
  useEffect(()=>{wake.current();},[fingerprint]);
@@ -69,7 +70,7 @@ export function useMessageReceipts(token:string,context:ReceiptContext|undefined
    finally{busy=false;if(pending&&alive){pending=false;void sync();}}
   };
   wake.current=()=>void sync();void sync();
-  const timer=setInterval(()=>void sync(),5000),foreground=AppState.addEventListener('change',state=>{if(state==='active')void sync();});
+  const timer=setInterval(paced(()=>void sync()),5000),foreground=AppState.addEventListener('change',state=>{if(state==='active')void sync();});
   const preference=DeviceEventEmitter.addListener('message-receipts-preference',()=>{privacyVersion++;receiptMemory.clear();setReceipts({});read.clear();void sync();});
   const realtime=subscribeRealtime(token,notice=>{if(notice!=='disconnected')void sync();});
   return()=>{alive=false;wake.current=()=>{};clearInterval(timer);foreground.remove();preference.remove();realtime();};

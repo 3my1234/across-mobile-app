@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),assert=require('node:assert/strict');
 const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
-function load(file,deps,globals={},suffix=''){const ctx={exports:{},require:name=>{assert.ok(name in deps,'Unexpected import '+name);return deps[name];},...globals};vm.runInNewContext(compile(fs.readFileSync(file,'utf8')+suffix),ctx);return ctx.exports;}
+function load(file,deps,globals={},suffix=''){const ctx={exports:{},require:name=>{if(name==='./features')return {useVideoMode:()=>'auto'};assert.ok(name in deps,'Unexpected import '+name);return deps[name];},...globals};vm.runInNewContext(compile(fs.readFileSync(file,'utf8')+suffix),ctx);return ctx.exports;}
 (async()=>{
  const storage=new Map();let failed=false;
  const drafts=load('components/providerDraftStorage.ts',{'@react-native-async-storage/async-storage':{setItem:async(k,v)=>{if(failed){failed=false;throw Error('disk');}storage.set(k,v);},getItem:async k=>storage.get(k)||null,removeItem:async k=>storage.delete(k)}});

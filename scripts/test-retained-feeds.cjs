@@ -47,7 +47,7 @@ const loading=callbacks.find(n=>n.getText(marketplace).includes('const timer = s
 const polling=callbacks.find(n=>n.getText(marketplace).includes('let stopped=false, busy=false'));
 assert.ok(loading);assert.ok(polling);
 let calls=0,subscriptions=0,next=0;const timers=new Map();
-const context={listingsLoadedAt:{current:{key:'',at:0}},listingQueryRef:{current:'q'},Date,active:false,token:'buyer',mode:'explore',selectedConversation:null,chatBusy:{current:false},threadInFlight:{current:false},conversationRef:{current:null},threadLoader:{current:async()=>{}},
+const context={paced:f=>f,listingsLoadedAt:{current:{key:'',at:0}},listingQueryRef:{current:'q'},Date,active:false,token:'buyer',mode:'explore',selectedConversation:null,chatBusy:{current:false},threadInFlight:{current:false},conversationRef:{current:null},threadLoader:{current:async()=>{}},
  loadListings:()=>calls++,loadRequests:()=>calls++,loadConversations:()=>calls++,
  setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id),setInterval:fn=>{timers.set(++next,fn);return next;},clearInterval:id=>timers.delete(id),
  AppState:{currentState:'active',addEventListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}},Notifications:{addNotificationReceivedListener:()=>{subscriptions++;return{remove(){subscriptions--;}};}},subscribeRealtime:()=>()=>{}};

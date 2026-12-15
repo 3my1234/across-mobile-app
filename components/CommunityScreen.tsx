@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {SponsoredStrip} from './SponsoredStrip';
 import {TownHallRoomTools} from './TownHallRoomTools';
@@ -225,11 +226,11 @@ export function CommunityScreen({ token, bottomInset = 0, initialMode = "chats",
         }).catch(err => { if (stillWanted() && !openedLocally) setError(err.message); });
     }, [initialConversationId, call, open, token]);
     useEffect(() => {
-        const timer = setInterval(() => { if (AppState.currentState !== "active")
+        const timer = setInterval(paced(() => { if (AppState.currentState !== "active")
             return; if (current.current)
             void loadThread(current.current);
         else
-            void load(); }, selected?.id && !realtimeReady ? 5000 : 30000);
+            void load(); }), selected?.id && !realtimeReady ? 5000 : 30000);
         const listener = AppState.addEventListener("change", state => { if (state === "active") {
             if (current.current)
                 void loadThread(current.current);

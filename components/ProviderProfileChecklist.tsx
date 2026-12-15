@@ -11,7 +11,7 @@ export type ChecklistStep = {key: string; title: string; hint: string; state: 'd
 // What a business still has to do before customers trust and find it, in order. Each step
 // says why in plain words and opens the exact page to do it.
 export function profileSteps(provider: ProviderAccount, listings: number | null): ChecklistStep[] {
-  const identity = provider.provider_identity, driver = !!provider.is_driver;
+  const identity = provider.provider_identity, driver = !!provider.is_driver, launch = !!provider.subscription?.launch_access_active;
   const docs = provider.verification_status === 'approved' ? 'done' : ['pending', 'submitted', 'in_review', 'reviewing'].includes(provider.verification_status) ? 'waiting' : 'todo';
   return [
     {key: 'details', view: 'profile', title: 'Add your business details', hint: 'A short description, phone number and city, so customers know who you are.',
@@ -22,8 +22,9 @@ export function profileSteps(provider: ProviderAccount, listings: number | null)
       state: docs},
     {key: 'listing', view: driver ? 'listings' : provider.can_sell_products === false ? 'listings' : provider.can_offer_services === false ? 'products' : 'catalog', title: driver ? 'Add your driving service' : 'Add what you sell or do', hint: driver ? 'Customers find drivers through this service. It needs our approval once.' : 'Add a product or service with clear photos and a price.',
       state: listings === null ? 'todo' : listings > 0 ? 'done' : 'todo'},
-    {key: 'plan', view: 'subscription', title: driver ? 'Choose a plan to go online' : 'Choose a plan to show more', hint: driver ? 'Drivers need an active plan to appear to customers nearby.' : 'The free plan shows 1 item with 1 photo. A plan lets you add more and advertise.',
-      state: hasPaidProviderAccess(provider) ? 'done' : 'todo'},
+    // During the free launch there is no plan to choose, so the step is already done.
+    {key: 'plan', view: 'subscription', title: launch ? 'Free during our launch' : driver ? 'Choose a plan to go online' : 'Choose a plan to show more', hint: launch ? 'Nothing to pay. Your approved business can list free.' : driver ? 'Drivers need an active plan to appear to customers nearby.' : 'The free plan shows 1 item with 1 photo. A plan lets you add more and advertise.',
+      state: launch || hasPaidProviderAccess(provider) ? 'done' : 'todo'},
   ];
 }
 

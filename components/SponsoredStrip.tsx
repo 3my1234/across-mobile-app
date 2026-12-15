@@ -1,3 +1,4 @@
+import {paced} from './serverPace';
 import React,{useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,AppState,Pressable,StyleSheet,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
@@ -31,7 +32,7 @@ export function usePromotedCards(owner:string|null,kind:'product'|'service'|unde
   if(!active)return;
   let alive=true;const ready=cachedDiscoveryFeed(context)||recentDiscoveryFeed(context);if(ready)setCards(ready.promoted);
   const load=()=>{void discoveryFeed(context).then(feed=>{if(alive)setCards(feed.promoted.filter(card=>card.placement==='promoted'));}).catch(()=>{/* keep what is shown */});};
-  load();const timer=setInterval(load,120000);
+  load();const timer=setInterval(paced(load),120000);
   return()=>{alive=false;clearInterval(timer);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,active]);
