@@ -15,7 +15,7 @@ import {subscribeRealtime} from './realtimeClient';
 import {ProfileTouch} from './ProfileViewer';
 import {captureListingMedia,chooseLibraryMedia} from './mediaLibraryPicker';
 import {prepareProviderVideo} from './prepareProviderVideo';
-import {uploadVideoToStream} from './providerStreamUpload';
+import {uploadReservedVideo,videoUploadMethods} from './providerReservedUpload';
 import {waitForProviderVideo} from './providerVideoProcessing';
 import {ListingVideoPreview} from './CachedListingVideo';
 
@@ -58,10 +58,10 @@ export function CommunityTownHall({token,bottomInset,initialRoomId='',openChat,a
    setVideo({phase:'preparing',percent:0});
    const prepared=await prepareProviderVideo(result.assets[0],{max_video_seconds:60,max_video_bytes:200*1024*1024},controller.signal,percent=>{if(live())setVideo({phase:'preparing',percent});},'stream');
    cleanup=prepared.cleanup;
-   const {data:reserved}=await call('/chat/town-hall/videos/stream-upload',{method:'POST',body:JSON.stringify({upload_length:prepared.fileSize})});
+   const {data:reserved}=await call('/chat/town-hall/videos/stream-upload',{method:'POST',body:JSON.stringify({upload_length:prepared.fileSize,upload_methods:videoUploadMethods})});
    if(!live())throw Error('Video stopped.');
    setVideo({phase:'uploading',percent:0});
-   await uploadVideoToStream(reserved.upload_url,{uri:prepared.uri,name:prepared.fileName,type:prepared.mimeType},prepared.fileSize,controller.signal,percent=>{if(live())setVideo({phase:'uploading',percent});});
+   await uploadReservedVideo(reserved,{uri:prepared.uri,name:prepared.fileName,type:prepared.mimeType},prepared.fileSize,controller.signal,percent=>{if(live())setVideo({phase:'uploading',percent});});
    cleanup();cleanup=()=>{};
    setVideo({phase:'processing',percent:0,key:reserved.key});
    const ready:any=await waitForProviderVideo({status:'processing',key:reserved.key},reserved.key,async()=>(await call(`/chat/town-hall/videos/status?key=${encodeURIComponent(reserved.key)}`)).data,live,undefined,90);

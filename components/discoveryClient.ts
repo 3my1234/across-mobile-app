@@ -4,7 +4,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout, mapProduct} from './utils';
 import type {Product} from './types';
 import type {ProviderIdentityData} from './ProviderIdentity';
-export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted';label?:string;receipt:string;video_autoplay?:boolean;stats?:import('./advertStats').AdvertStats};
+export type DiscoveryCard = {kind:'product'|'service';id:string;provider_id:string;provider_name?:string;provider_identity?:ProviderIdentityData;title:string;categories:string[];city:string;image_urls:string[];video_urls?:string[];/** Cover pictures in the same order as video_urls. */video_posters?:string[];price:number|null;price_mode?:string;compare_at_price?:number;currency:string;placement:'similar'|'recommended'|'promoted';label?:string;receipt:string;video_autoplay?:boolean;stats?:import('./advertStats').AdvertStats};
 type Context = {owner:string|null;country:string;state?:string;city?:string;search?:string;kind?:'product'|'service';sourceKind?:'product'|'service';sourceID?:string};
 type Feed = {similar:DiscoveryCard[];recommended:DiscoveryCard[];promoted:DiscoveryCard[]};
 const feeds=new Map<string,{at:number;value:Feed}>(), flights=new Map<string,Promise<Feed>>();

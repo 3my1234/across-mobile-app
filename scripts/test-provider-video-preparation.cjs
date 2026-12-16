@@ -37,7 +37,7 @@ const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
   captureListingMedia:async()=>({canceled:true}),chooseLibraryMedia:async options=>{pickerOptions.push(options);return options.mediaTypes[0]==='videos'?{assets:[original]}:{assets:photoAssets};},
   prepareListingPhoto:async asset=>({...asset,mimeType:'image/jpeg',fileName:'p.jpg',fileSize:1000,cleanup(){}}),
   prepareProviderVideo:async(_asset,_limits,_signal,progress,mode)=>{prepareModes.push(mode);if(compressFail)throw Error('cancelled');progress(40);return{...prepared,cleanup:()=>cleanupCount++};},
-  streamPolicyRequest:{headers:{'X-Video-Upload-Mode':'stream'}},uploadVideoToStream:async(...args)=>{tusUploads.push(args);args[4](100);},
+  streamPolicyRequest:{headers:{'X-Video-Upload-Mode':'stream'}},videoUploadMethods:['resumable','put'],uploadReservedVideo:async(...args)=>{tusUploads.push(args);args[4](100);},
   providerRequest:async(_token,path,options)=>{requests.push({path,options});if(path.endsWith('post-policy'))return{...limits,max_videos:1,max_images:maxImages,video_upload_mode:streamMode?'stream':'storage'};if(path.endsWith('stream-upload'))return{key:'stream/p/abc',upload_url:'https://upload.videodelivery.net/tus/abc'};if(path.endsWith('presign'))return{upload_url:'https://synthetic.test/put',key:'pending',view_url:'https://synthetic.test/view'};return{status:'queued'};},
   putProviderPhoto:async(...args)=>{puts.push(args);if(args[1]===photoAssets[failPhoto]?.uri)throw Error('Storage failed');return{url:'https://cdn.test/'+args[1].split('/').pop()};},
   uploadProviderVideoFile:async(...args)=>{streamed.push(args);args[4](100);},
@@ -55,7 +55,7 @@ const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
  await ui.exports.addVideo();
  assert.equal(prepareModes.at(-1),'stream');assert.ok(requests.some(r=>r.path==='/providers/me/videos/stream-upload'));assert.ok(!requests.some(r=>r.path.endsWith('presign')),'stream uploads skip S3 presign');
  assert.equal(JSON.parse(requests.find(r=>r.path.endsWith('stream-upload')).options.body).upload_length,outputSize);
- assert.equal(tusUploads[0][0],'https://upload.videodelivery.net/tus/abc');assert.equal(tusUploads[0][1].uri,encoded);assert.equal(streamed.length,0);
+ assert.equal(tusUploads[0][0].upload_url,'https://upload.videodelivery.net/tus/abc');assert.equal(tusUploads[0][1].uri,encoded);assert.equal(streamed.length,0);
  assert.equal(waitArgs.at(-1).key,'stream/p/abc');assert.equal(waitArgs.at(-1).attempts,180);assert.deepEqual([...draftState.video_urls],['https://synthetic.test/verified.mp4']);
  assert.deepEqual(requests.find(r=>r.path.endsWith('post-policy')).options,{headers:{'X-Video-Upload-Mode':'stream'}},'policy requests announce Stream support');
  streamMode=false;

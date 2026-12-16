@@ -37,7 +37,14 @@ export function sponsoredVideo(card:DiscoveryCard) {
  // The API's public-media policy is authoritative, including preserved paid media.
  return card.video_urls?.find(url=>typeof url==='string'&&/^https:\/\//i.test(url))||'';
 }
-// A Stream video's own opening frame. It has the video's shape, so playback starts in place.
+// The video's own opening frame. It has the video's shape, so playback starts in place.
+// The server's cover picture is used first, wherever the video is kept. Older replies have
+// none, so a Stream link still gives its own.
+export function cardPoster(card:DiscoveryCard) {
+ const video=sponsoredVideo(card);if(!video)return '';
+ const given=card.video_posters?.[card.video_urls!.indexOf(video)];
+ return typeof given==='string'&&/^https:\/\//i.test(given)?given:videoPoster(video);
+}
 export function videoPoster(uri:string) {
  const match=/^(https:\/\/[^/]+\.cloudflarestream\.com\/[a-f0-9]{32})\/manifest\/video\.m3u8/i.exec(uri);
  return match?match[1]+'/thumbnails/thumbnail.jpg?time=0s&height=480':'';
@@ -45,7 +52,7 @@ export function videoPoster(uri:string) {
 // The product photo is never placed behind a video that is about to play: it is only for
 // adverts without video, videos that failed, and videos waiting for a tap.
 function AdBackdrop({card,waitingForTap,failed,box}:{card:DiscoveryCard;waitingForTap:boolean;failed:boolean;box:{width:number;height:number}}) {
- const video=sponsoredVideo(card),poster=videoPoster(video);
+ const video=sponsoredVideo(card),poster=cardPoster(card);
  const [posterSize,setPosterSize]=useState<{width:number;height:number}|null>(null);
  if(video&&!failed){
   if(poster)return <Image source={{uri:poster}} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]} contentFit={tiktokFit(posterSize,box)} onLoad={event=>{if(event.source.width>0&&event.source.height>0)setPosterSize({width:event.source.width,height:event.source.height});}} cachePolicy="memory-disk" transition={0}/>;

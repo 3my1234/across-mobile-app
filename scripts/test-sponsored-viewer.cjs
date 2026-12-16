@@ -66,6 +66,12 @@ function reset(){effects.forEach(e=>e?.cleanup?.());cells=[];effects=[];timers.c
  // The product photo is never behind a video that will play.
  const stream='https://customer-x.cloudflarestream.com/'+'a'.repeat(32)+'/manifest/video.m3u8',back=(item,o={})=>api.AdBackdrop({card:item,failed:false,waitingForTap:false,...o});
  assert.equal(back(a),null,'S3 video: no photo behind');assert.equal(back({...a,video_urls:[stream]}).type,'Poster');assert.match(back({...a,video_urls:[stream]}).props.source.uri,/thumbnails\/thumbnail\.jpg\?time=0s/);assert.equal(back(a,{failed:true}).type,'Image');assert.equal(back({...a,video_urls:[stream]},{failed:true}).type,'Image');assert.equal(back(a,{waitingForTap:true}).type,'Image');assert.equal(back(card('p','product',false)).type,'Image');assert.equal(api.videoPoster('https://evil.test/manifest/video.m3u8'),'');
+ // The server's cover picture works wherever the video is kept, and wins over the Stream link.
+ const ours='https://videos.test/v/1/master.m3u8',cover='https://videos.test/v/1/cover.jpg';
+ assert.equal(back({...a,video_urls:[ours],video_posters:[cover]}).props.source.uri,cover);assert.equal(back({...a,video_urls:[stream],video_posters:[cover]}).props.source.uri,cover);
+ assert.equal(api.cardPoster({...a,video_urls:['http://old.test/a.mp4',ours],video_posters:['https://videos.test/wrong.jpg',cover]}),cover,'the picture belongs to the video that plays');
+ for(const bad of [undefined,[],[''],[null],['http://videos.test/c.jpg']])assert.match(api.cardPoster({...a,video_urls:[stream],video_posters:bad}),/thumbnails/,'no usable picture: the Stream one');
+ assert.equal(api.cardPoster({...a,video_urls:[]}),'');
 
  // Hearts and views stay right when the viewer opens again from a list loaded earlier.
  const show=async()=>{draw();await settle();nodes(tree).find(n=>n.props.onLayout).props.onLayout({nativeEvent:{layout:{width:400,height:800}}});draw();await settle();draw();};

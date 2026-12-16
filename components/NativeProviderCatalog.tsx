@@ -6,7 +6,7 @@ import {saveListingDraft,readListingDraft,clearListingDraft,type SavedListingDra
 import {prepareProviderVideo} from './prepareProviderVideo';
 import {waitForProviderVideo} from './providerVideoProcessing';
 import {uploadProviderVideoFile} from './providerVideoUpload';
-import {uploadVideoToStream} from './providerStreamUpload';
+import {uploadReservedVideo,videoUploadMethods} from './providerReservedUpload';
 import {captureListingMedia,chooseLibraryMedia} from './mediaLibraryPicker';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {NativeServiceCategory} from './NativeServiceCategory';
@@ -184,8 +184,8 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
       stage('uploading');
       let verified: {url?: string};
       if (stream) {
-        const reserved = await providerRequest(token, '/providers/me/videos/stream-upload', {method: 'POST', body: JSON.stringify({upload_length: prepared.fileSize, filename: prepared.fileName})});
-        await uploadVideoToStream(reserved.upload_url, {uri: prepared.uri, name: prepared.fileName, type: prepared.mimeType}, prepared.fileSize, controller.signal, percent => stage('uploading', percent));
+        const reserved = await providerRequest(token, '/providers/me/videos/stream-upload', {method: 'POST', body: JSON.stringify({upload_length: prepared.fileSize, filename: prepared.fileName, upload_methods: videoUploadMethods})});
+        await uploadReservedVideo(reserved, {uri: prepared.uri, name: prepared.fileName, type: prepared.mimeType}, prepared.fileSize, controller.signal, percent => stage('uploading', percent));
         cleanup(); cleanup = () => {};
         stage('processing');
         // Stream encodes on Cloudflare; a 10-minute video can take a few minutes.

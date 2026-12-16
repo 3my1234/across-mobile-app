@@ -16,7 +16,7 @@ const modules = {
   './prepareProviderVideo': {prepareProviderVideo: async()=>{throw Error('not selected');}},
   './providerVideoProcessing': {waitForProviderVideo: async value => value},
   './providerVideoUpload': {uploadProviderVideoFile: async () => {}},
-  './providerStreamUpload': {uploadVideoToStream: async () => {}},
+  './providerReservedUpload': {uploadReservedVideo: async () => {}, videoUploadMethods: ['resumable','put']},
   './mediaLibraryPicker': {chooseLibraryMedia: async()=>({canceled:true,assets:null})},
   './ProviderPanel': {ProviderPanel: 'Modal'}, './NativeServiceCategory': {NativeServiceCategory: 'Category'},
   react,
