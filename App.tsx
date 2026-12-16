@@ -502,6 +502,8 @@ function AcrossApp() {
   const homeItems = useMemo<GridItem[]>(() => mixAds<GridItem>(visibleProducts, homeAds.filter(card => card.kind === 'product'), homeColumns * 3, adProduct), [visibleProducts, homeAds, homeColumns]);
   const [homeStrip, setHomeStrip] = useState(false);
   const homeStripRef = useRef(false);
+  const [homeCompact, setHomeCompact] = useState(false);
+  const homeCompactRef = useRef(false);
   useEffect(() => {setAdMarket({country: catalogCountry, state: catalogState, city: catalogCity});}, [catalogCountry, catalogState, catalogCity]);
   useEffect(() => {setAdDetails(card => {setProviderWorkspaceVisible(false); openDiscoveryCard(card);});}, [openDiscoveryCard]);
 
@@ -2056,9 +2058,9 @@ function AcrossApp() {
   if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; customerOnlyRef.current = !provider; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !openedFromNotification.current && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
 
   const LOGO_FULL_HEIGHT = 52;
+  const HOME_ACTIONS_WIDTH = 110; // the small Ask badge, the bell and their margins
   const logoHeight = scrollY.interpolate({ inputRange: [0, LOGO_FULL_HEIGHT], outputRange: [LOGO_FULL_HEIGHT, 0], extrapolate: "clamp" });
   const logoOpacity = scrollY.interpolate({ inputRange: [0, LOGO_FULL_HEIGHT], outputRange: [1, 0], extrapolate: "clamp" });
-  const searchTranslate = scrollY.interpolate({ inputRange: [0, LOGO_FULL_HEIGHT], outputRange: [0, -40], extrapolate: "clamp" });
 
   return (
     <ProfileViewerProvider token={token} onOpenPost={openProfilePost}>
@@ -2070,7 +2072,7 @@ function AcrossApp() {
       <OfflineBar top={insets.top}/>
       {/* Notification Bell (hidden on the full-screen product page, whose header has its own share button there) */}
       {!selectedProduct && <View style={{ position: "absolute", top: insets.top + 4, right: 12, zIndex: 100,flexDirection:'row',alignItems:'center' }}>
-        {token&&<View style={{marginRight:6}}><AskButton onPress={()=>setAsk({role:'customer',screen:activeTab})}/></View>}
+        {token&&<View style={{marginRight:6}}><AskButton compact={activeTab==='home'&&homeCompact} onPress={()=>setAsk({role:'customer',screen:activeTab})}/></View>}
         <NotificationBell count={unreadCount} expanded={showNotifications} onPress={()=>setShowNotifications(value=>!value)}/>
       </View>}
       {showNotifications&&!selectedProduct&&<NotificationPopover top={insets.top+48} items={notifications.slice(0,30).map(n=>({key:String(n.id),title:n.title||'Notification',body:n.body||'',created_at:n.created_at,is_read:!!n.is_read,notification:n}))} unreadCount={unreadCount} onClose={()=>setShowNotifications(false)} onRefresh={()=>void loadNotifications(token)} onMarkAll={()=>void markAllRead()} onOpen={notification=>{void openNotification(notification);}}/>}
@@ -2096,8 +2098,9 @@ function AcrossApp() {
               </View>
             </View>
           </Animated.View>
-          <Animated.View style={{ transform: [{ translateY: searchTranslate }], backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
-            <View style={{ paddingHorizontal: 14, paddingVertical: 6 }}>
+          <View style={{ backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
+            {/* The shrinking logo row already lifts the search bar to the top, beside Ask and the bell: leave them room. */}
+            <View style={{ paddingLeft: 14, paddingRight: homeCompact ? HOME_ACTIONS_WIDTH : 14, paddingVertical: 6 }}>
               <View ref={tourTarget('customer','home-search')} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: theme.color("#E8E8E8", "borderColor"), borderRadius: 999, paddingHorizontal: 14, height: 38, backgroundColor: theme.color("#F5F5F5", "backgroundColor") }}>
                 <Ionicons name="search" size={18} color={theme.color("#8C8C8C")} />
                 <TextInput style={{ flex: 1, color: theme.color("#191919", "color"), fontWeight: "600" }} placeholder="Search products, categories..." placeholderTextColor={theme.color("#8C8C8C")} value={searchQuery} onChangeText={setSearchQuery} />
@@ -2122,7 +2125,7 @@ function AcrossApp() {
                 ))}
               </ScrollView>
             </View>
-          </Animated.View>
+          </View>
         </View>
       )}
 
@@ -2131,7 +2134,7 @@ function AcrossApp() {
         <RetainedFeedTab key={`products:${token || 'guest'}`} active={activeTab === "home"}>
           <Animated.FlatList data={homeItems} keyExtractor={item => item.slot || item.id} numColumns={homeColumns} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={5}
             contentContainerStyle={[s.productList, { paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} columnWrapperStyle={s.productRow}
-            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: (event: any) => {const past = event.nativeEvent.contentOffset.y > 220; if (past !== homeStripRef.current) {homeStripRef.current = past; setHomeStrip(past);}} })} scrollEventThrottle={16}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: (event: any) => {const y = event.nativeEvent.contentOffset.y, compact = y > 8, past = y > 220; if (compact !== homeCompactRef.current) {homeCompactRef.current = compact; setHomeCompact(compact);} if (past !== homeStripRef.current) {homeStripRef.current = past; setHomeStrip(past);}} })} scrollEventThrottle={16}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}
             ListHeaderComponent={<>{stockView !== 'international' && savedCatalogKey === `${catalogCountry}|${catalogState}|${catalogCity}` && <Text accessibilityLiveRegion="polite" style={{paddingHorizontal:14,paddingVertical:8,color:theme.color('#66736F')}}>You are seeing saved items. Connect to the internet to see the latest prices.</Text>}<DiscoverySections kind="product" owner={token} country={catalogCountry} state={catalogState} city={catalogCity} search={searchQuery || (selectedCategory === 'All' ? '' : selectedCategory)} active={activeTab === "home"&&!selectedProduct&&!providerWorkspaceVisible&&!showSettings&&!showNotifications&&!showReferrals} onOpen={openDiscoveryCard}/><View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

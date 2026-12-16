@@ -8,9 +8,9 @@ import {KeyboardFrame} from './KeyboardFrame';
 import {askATL, askSuggestions, savedAskLanguage, saveAskLanguage, type AskLanguage, type AskRole, type AskTurn} from './askClient';
 
 // The small "Ask" button that opens Ask ATL, for page headers.
-export function AskButton({onPress}: {onPress: () => void}) {
-  const c = useAccountDesign(), narrow = useWindowDimensions().width < 340;
-  // An ATL badge with "Ask ATL"; narrow phones show only the badge so the header never crowds.
+export function AskButton({onPress, compact = false}: {onPress: () => void; compact?: boolean}) {
+  const c = useAccountDesign(), narrow = useWindowDimensions().width < 340 || compact;
+  // An ATL badge with "Ask ATL"; narrow phones and compact headers show only the badge so the header never crowds.
   return <Pressable accessibilityRole="button" accessibilityLabel="Ask ATL: get help using the app" hitSlop={6} onPress={onPress} style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, minWidth: 36, paddingLeft: 4, paddingRight: narrow ? 4 : 11, borderRadius: 18, borderWidth: 1, borderColor: c.accent}}>
     <View style={{minWidth: 28, height: 26, paddingHorizontal: 4, borderRadius: 7, backgroundColor: '#0E7A57', alignItems: 'center', justifyContent: 'center'}}><Text style={{fontSize: 10.5, fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.2}}>ATL</Text></View>{!narrow && <Text style={{fontSize: 12.5, fontWeight: '800', color: c.accent}}>Ask ATL</Text>}
   </Pressable>;

@@ -21,6 +21,6 @@ assert.equal(askDestination('town_hall').chats,'town-hall');
  assert.equal(r.actions.length,1,'unknown pages are dropped');
  reply={status:429,body:{}};await assert.rejects(askATL('tok','x','pidgin','customer','home',[]),/Wait small/);
  for(const role of ['customer','provider','driver'])for(const lang of ['english','pidgin'])assert.equal(askSuggestions(role,lang).length,4);
- const app=fs.readFileSync('App.tsx','utf8');assert.match(app,/askGoLatest\.current=\(target:string\)=>/);assert.match(app,/<AskButton onPress=\{\(\)=>setAsk\(\{role:'customer'/);const askFile=fs.readFileSync('components/AskATL.tsx','utf8');assert.match(askFile,/>ATL<\/Text>/,'the Ask button shows the ATL badge');assert.match(askFile,/!narrow && <Text[^>]*>Ask ATL</,'wider phones read Ask ATL');
+ const app=fs.readFileSync('App.tsx','utf8');assert.match(app,/askGoLatest\.current=\(target:string\)=>/);assert.match(app,/<AskButton [^>]*onPress=\{\(\)=>setAsk\(\{role:'customer'/);const askFile=fs.readFileSync('components/AskATL.tsx','utf8');assert.match(askFile,/>ATL<\/Text>/,'the Ask button shows the ATL badge');assert.match(askFile,/!narrow && <Text[^>]*>Ask ATL</,'wider phones read Ask ATL');
  console.log('Ask ATL passed: every server page opens a real screen, last 6 turns only, language remembered, rate-limit message, suggestions for each role.');
 })();
