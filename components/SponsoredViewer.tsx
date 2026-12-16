@@ -21,6 +21,7 @@ import {API_URL} from './config';
 import {fetchJSONWithTimeout} from './utils';
 import {ProfileTouch} from './ProfileViewer';
 import {AtlVideoMark} from './AtlVideoMark';
+import {AdSlides,SlideDots,photosBeside} from './AdSlides';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {advertCounts,changedSince,reactionVersion,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
 
@@ -191,6 +192,8 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  const [startedID,setStartedID]=useState(''),[preloadFailed,setPreloadFailed]=useState(new Set<string>());
  // Open a video that failed once more before showing its photo instead.
  const [retried,setRetried]=useState(new Set<string>());
+ // Which side of each advert is open: 0 is the video (or first photo), then its other photos.
+ const [sides,setSides]=useState<Record<string,number>>({});
  const alive=useRef(true),busy=useRef(false),scrollTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const inset=useSafeAreaInsets(),card=feed[index]||selected;
  // Hearts and saves: what this person did (asked once per advert) and live counts.
@@ -299,23 +302,26 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor]} onScroll={event=>{
+   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[sides,playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
+    <AdSlides photos={photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id))} width={size.width} height={size.height} current={row===index} enabled={!opening&&!chat&&!commentsFor} onSide={side=>setSides(previous=>(previous[adKey(item)]||0)===side?previous:{...previous,[adKey(item)]:side})}>
     <AdBackdrop card={item} box={size} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
     {/* A swipe pauses the video instead of closing it: a half swipe resumes at once, and the
         prepared next video is the same one that plays when the swipe lands. */}
-    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
+    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing&&!sides[adKey(item)]} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {!commentsFor&&!!sponsoredVideo(item)&&!failed.has(item.id)&&<AtlVideoMark style={{top:inset.top+62,left:16}}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
+    </AdSlides>
     {/* The rail sits inside the same box as the caption (not hanging outside it), so
         Android delivers taps on the heart even when a video is playing underneath. */}
     {!commentsFor&&<View pointerEvents="box-none" style={[styles.captionArea,{bottom:inset.bottom+8}]}>
     <View pointerEvents="box-none" style={styles.railSlot}>
      <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} comments={counts[adKey(item)]?.comment} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)} onComments={()=>{if(row===index&&settled)setCommentsFor(item);}}/>
     </View>
+    <SlideDots count={1+photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id)).length} at={sides[adKey(item)]||0}/>
     <View style={styles.caption}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
      return <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityHint={long?(open?'Shows less':'Shows the full name and title'):undefined} disabled={!long} onPress={()=>setExpanded(open?'':adKey(item))} style={{flex:1,gap:4}}>
@@ -338,7 +344,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
    {!commentsFor&&<View style={[styles.header,{top:inset.top+8}]}>
     <Pressable accessibilityRole="button" accessibilityLabel={entry?'Go to Home':'Back'} onPress={close} style={styles.icon}><Ionicons name={entry?'home-outline':'chevron-back'} size={entry?22:28} color="#FFF"/>{entry&&<Text style={{color:'#FFF',fontSize:10}}>Home</Text>}</Pressable>
     <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored</Text>
-    {!!sponsoredVideo(card)&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
+    {!!sponsoredVideo(card)&&!sides[adKey(card)]&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
    </View>}
    {commentsFor&&!chat&&<AdvertCommentsSheet key={adKey(commentsFor)} token={token} card={commentsFor} total={counts[adKey(commentsFor)]?.comment??(Number(commentsFor.stats?.comments)||0)} onTotal={total=>setCommentTotal(adKey(commentsFor),total)} onClose={()=>setCommentsFor(null)}/>}
    {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} flightService={flightsOpenNow()&&isFlightService((chat.categories||[]).join(' '),chat.title)} token={token} onClose={()=>setChat(null)}/></View>}

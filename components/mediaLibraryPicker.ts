@@ -17,7 +17,7 @@ export async function chooseLibraryMedia(options: ImagePicker.ImagePickerOptions
       const videosOnly = Array.isArray(options.mediaTypes) && options.mediaTypes.length > 0 && options.mediaTypes.every(type => type === 'videos');
       const source = await new Promise<'photos' | 'other' | null>(resolve => {
         Alert.alert(photosOnly ? 'Where is the photo?' : videosOnly ? 'Where is the video?' : 'Where is the photo or video?',
-          'If you do not see anything, go back and try the other choice. We only see what you choose.', [
+          (options.allowsMultipleSelection ? 'To choose more than one, press and hold the first photo, then tap the others. ' : '') + 'If you do not see anything, go back and try the other choice. We only see what you choose.', [
             {text: 'Cancel', style: 'cancel', onPress: () => resolve(null)},
             {text: 'Gallery or Files', onPress: () => resolve('other')},
             {text: photosOnly ? 'Photos' : videosOnly ? 'Videos' : 'Photos / videos', onPress: () => resolve('photos')},
