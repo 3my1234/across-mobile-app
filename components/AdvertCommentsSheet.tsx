@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, TextInput, View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -8,10 +8,12 @@ import {KeyboardFrame} from './KeyboardFrame';
 import {ProfileTouch, type ProfileTarget} from './ProfileViewer';
 import {compactCount} from './advertStats';
 import type {DiscoveryCard} from './discoveryClient';
-import {COMMENT_MAX, advertComments, blockCommenter, commentAge, commentReplies, postAdvertComment, removeAdvertComment, reportAdvertComment, type AdvertComment} from './advertComments';
+import {COMMENT_MAX, advertComments, blockCommenter, commentAge, commentReplies, postAdvertComment, removeAdvertComment, reportAdvertComment, voteComment, type AdvertComment, type CommentKind} from './advertComments';
 
 type Thread = {items:AdvertComment[];next:string;open:boolean;loading:boolean;error:string};
-type Props = {token:string|null;card:DiscoveryCard;total:number;onTotal:(total:number)=>void;onClose:()=>void};
+// What the comments are on: an advert (a discovery card) or an event.
+export type CommentSubject = {kind:CommentKind;id:string;provider_identity?:DiscoveryCard['provider_identity']};
+type Props = {token:string|null;card:CommentSubject;total:number;onTotal:(total:number)=>void;onClose:()=>void};
 
 // Comments slide up over the advert, like TikTok: newest comments first, replies under
 // each comment, a box at the bottom to write. Holding a comment gives reply, report,
@@ -76,6 +78,30 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
     } finally {if (alive.current) setSending(false);}
   }
 
+  // Update one comment wherever it is shown (top list or a reply thread).
+  const patch = (id:string, change:(item:AdvertComment) => AdvertComment) => {
+    setItems(previous => previous.map(item => item.id === id ? change(item) : item));
+    setThreads(previous => Object.fromEntries(Object.entries(previous).map(([key, thread]) => [key, {...thread, items:thread.items.map(item => item.id === id ? change(item) : item)}])));
+  };
+  const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
+  // Heart or thumbs-down; tapping the same one again takes it back. Shown at once, put
+  // back if the server says no.
+  async function vote(comment:AdvertComment, choice:-1|1) {
+    if (!token) {Alert.alert('Please sign in', 'Sign in to like comments.'); return;}
+    if (comment.mine) return;
+    const next = (comment.my_vote === choice ? 0 : choice) as -1|0|1;
+    const likes = comment.likes - (comment.my_vote === 1 ? 1 : 0) + (next === 1 ? 1 : 0);
+    patch(comment.id, item => ({...item, my_vote:next, likes:Math.max(0, likes)}));
+    try {
+      const fresh = await voteComment(token, comment.id, next);
+      if (alive.current) patch(comment.id, item => ({...item, likes:fresh}));
+    } catch (problem) {
+      if (!alive.current) return;
+      patch(comment.id, item => ({...item, my_vote:comment.my_vote, likes:comment.likes}));
+      Alert.alert('Not saved', problem instanceof Error ? problem.message : 'Please try again.');
+    }
+  }
+
   const reply = (comment:AdvertComment, root:string) => {
     if (!token) {Alert.alert('Please sign in', 'Sign in to reply to comments.'); return;}
     setReplyTo({id:comment.id, root, name:comment.name});
@@ -110,7 +136,9 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
   }
 
   const target = (comment:AdvertComment):ProfileTarget => comment.is_creator && card.provider_identity?.id ? {kind:'provider', id:card.provider_identity.id, identity:card.provider_identity} : {kind:'customer', id:comment.user_id, name:comment.name, avatar_url:comment.avatar_url || undefined};
-  const row = (comment:AdvertComment, root:string|null) => <Pressable key={comment.id} accessibilityRole="button" accessibilityLabel={`${comment.name}${comment.is_creator ? ', creator' : ''}: ${comment.body}. ${commentAge(comment.created_at)}. Hold for more options`} onLongPress={() => menu(comment, root)} delayLongPress={350} style={[styles.row, root ? {paddingLeft:52} : null]}>
+  const row = (comment:AdvertComment, root:string|null) => comment.low_rated && !unfolded[comment.id] && !comment.mine ? <Pressable key={comment.id} accessibilityRole="button" accessibilityLabel="A comment many people disliked. Tap to show it" onPress={() => setUnfolded(previous => ({...previous, [comment.id]:true}))} style={[styles.row, root ? {paddingLeft:52} : null]}>
+    <Ionicons name="eye-off-outline" size={16} color={c.muted}/><Text style={{fontSize:12, color:c.muted}}>Many people disliked this comment. Tap to show it.</Text>
+  </Pressable> : <Pressable key={comment.id} accessibilityRole="button" accessibilityLabel={`${comment.name}${comment.is_creator ? ', creator' : ''}: ${comment.body}. ${commentAge(comment.created_at)}. Hold for more options`} onLongPress={() => menu(comment, root)} delayLongPress={350} style={[styles.row, root ? {paddingLeft:52} : null]}>
     <ProfileTouch target={target(comment)} image={comment.avatar_url || undefined}>
       <View style={[styles.avatar, root ? styles.smallAvatar : null, {backgroundColor:c.soft}]}>{comment.avatar_url ? <Image source={{uri:comment.avatar_url}} style={StyleSheet.absoluteFill}/> : <Text style={{color:c.accent, fontWeight:'800'}}>{comment.name.trim().charAt(0).toUpperCase() || 'A'}</Text>}</View>
     </ProfileTouch>
@@ -124,6 +152,16 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
         <Text style={{fontSize:12, color:c.muted}}>{commentAge(comment.created_at)}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${comment.name}`} hitSlop={10} onPress={() => reply(comment, root || comment.id)}><Text style={{fontSize:12, color:c.muted, fontWeight:'700'}}>Reply</Text></Pressable>
       </View>
+    </View>
+    {/* Heart with its count, and a thumbs-down whose count is never shown (like TikTok). */}
+    <View style={styles.votes}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${comment.my_vote === 1 ? 'Remove heart' : 'Heart this comment'}. ${comment.likes} ${comment.likes === 1 ? 'heart' : 'hearts'}`} accessibilityState={{selected:comment.my_vote === 1, disabled:comment.mine}} hitSlop={8} disabled={comment.mine} onPress={() => void vote(comment, 1)} style={styles.vote}>
+        <Ionicons name={comment.my_vote === 1 ? 'heart' : 'heart-outline'} size={18} color={comment.my_vote === 1 ? '#FE2C55' : c.muted}/>
+        <Text style={{fontSize:11, color:c.muted}}>{comment.likes ? compactCount(comment.likes) : ''}</Text>
+      </Pressable>
+      {!comment.mine && <Pressable accessibilityRole="button" accessibilityLabel={comment.my_vote === -1 ? 'Remove thumbs-down' : 'Thumbs-down this comment'} accessibilityState={{selected:comment.my_vote === -1}} hitSlop={8} onPress={() => void vote(comment, -1)} style={styles.vote}>
+        <Ionicons name={comment.my_vote === -1 ? 'thumbs-down' : 'thumbs-down-outline'} size={16} color={comment.my_vote === -1 ? c.text : c.muted}/>
+      </Pressable>}
     </View>
   </Pressable>;
 
@@ -140,6 +178,7 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
     </View>;
   };
 
+  const listVersion = useMemo(() => ({threads, unfolded}), [threads, unfolded]);
   const count = Math.max(total, items.length);
   return <View style={StyleSheet.absoluteFill}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close comments" onPress={onClose} style={{flex:1}}/>
@@ -148,7 +187,7 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
         <Text accessibilityRole="header" style={{flex:1, textAlign:'center', fontWeight:'700', fontSize:15, color:c.text}}>{count ? `${compactCount(count)} ${count === 1 ? 'comment' : 'comments'}` : 'Comments'}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close comments" hitSlop={10} onPress={onClose} style={styles.close}><Ionicons name="close" size={22} color={c.text}/></Pressable>
       </View>
-      <FlatList data={items} keyExtractor={item => item.id} renderItem={renderTop} extraData={threads} keyboardShouldPersistTaps="handled"
+      <FlatList data={items} keyExtractor={item => item.id} renderItem={renderTop} extraData={listVersion} keyboardShouldPersistTaps="handled"
         onEndReached={() => {if (next && !loading && !error) void load(next);}} onEndReachedThreshold={0.4} initialNumToRender={10} windowSize={7}
         ListEmptyComponent={loading ? null : error ? null : <Text style={{textAlign:'center', color:c.muted, padding:32}}>No comments yet. Be the first to ask or say something.</Text>}
         ListFooterComponent={loading ? <ActivityIndicator style={{padding:16}} color={c.accent}/> : error ? <Pressable accessibilityRole="button" onPress={() => void load(items.length ? next : '')}><Text style={{textAlign:'center', color:c.danger, padding:16}}>{error}</Text></Pressable> : null}/>
@@ -177,4 +216,6 @@ const styles = StyleSheet.create({
   replying:{flexDirection:'row', alignItems:'center', gap:8},
   input:{flex:1, minHeight:40, maxHeight:110, borderRadius:20, paddingHorizontal:14, paddingTop:10, paddingBottom:10, fontSize:14},
   send:{width:40, height:40, borderRadius:20, alignItems:'center', justifyContent:'center'},
+  votes:{alignItems:'center', gap:8, paddingTop:2, minWidth:28},
+  vote:{alignItems:'center', minHeight:28, justifyContent:'center'},
 });

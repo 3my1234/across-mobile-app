@@ -1,5 +1,6 @@
 export type NotificationDestination =
   | {tab:"provider";route:string}
+  | {tab:"event";eventId:string}
   | { tab: "messages"; mode: "chats" | "town-hall"; chatRoomId?:string; townHallRoomId?:string }
   | { tab: "services"; mode: "messages" | "requests" | "explore"; conversationId?: string }
   | { tab: "support"; ticketId?: string }
@@ -14,6 +15,8 @@ export function notificationDestination(notification: any): NotificationDestinat
   const type = String(data.notification_type || data.type || "").toLowerCase();
   const id = (key: string) => typeof data[key] === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(data[key]) ? data[key] : undefined;
   const conversationId = id("conversation_id"), ticketId = id("ticket_id"), orderId = id("order_id");
+  // Event reminders and cancellations open that event.
+  if(id('event_id'))return {tab:'event',eventId:id('event_id')!};
   if(id('provider_event_id')){
     const views=['overview','profile','verification','subscription','products','listings','messages','support','driver','requests','merchant-orders'];
     const view=views.includes(data.provider_view)?data.provider_view:'overview';

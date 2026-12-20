@@ -1,6 +1,6 @@
 import { loadFeatures } from './components/features';
 import { paced } from './components/serverPace';
-import {advertLinkTarget,type AdvertTarget} from './components/shareLinks';
+import {advertLinkTarget,type AdvertTarget,eventLinkTarget} from './components/shareLinks';
 import {ProviderBadge} from './components/ProviderIdentity';
 import {providerRequest} from './components/nativeProviderApi';
 import type {ProviderAccount} from './components/nativeProviderPolicy';
@@ -21,6 +21,7 @@ import {noteAppDay} from './components/reviewPrompt';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {AskATL,AskButton} from './components/AskATL';
+import {EventsViewer} from './components/EventsViewer';
 import {onNotificationTap, startNotificationTaps} from './components/notificationTaps';
 import {askDestination,type AskRole} from './components/askClient';
 import {SponsoredStrip,adProduct,mixAds,setAdDetails,setAdMarket,usePromotedCards,type GridItem} from './components/SponsoredStrip';
@@ -313,6 +314,9 @@ function AcrossApp() {
   const [pendingProviderRoute,setPendingProviderRoute]=useState<string|null>(null);
   // A shared advert link (atlxpres.com/a/...) opens that product or service.
   const [pendingAdvert,setPendingAdvert]=useState<AdvertTarget|null>(null);
+  // Events open full screen over everything: from Home, a shared link (/a/e/<id>) or a reminder.
+  const [eventsView,setEventsView]=useState<{open:boolean;id?:string}>({open:false});
+  const [pendingEvent,setPendingEvent]=useState('');
   // Covers the app from the moment a shared advert link arrives until the advert is on screen,
   // so the tab the person was last on (often Account) never flashes first.
   const [advertOpening,setAdvertOpening]=useState(false);
@@ -321,10 +325,11 @@ function AcrossApp() {
   // Wait until the person is signed in and the start-up check has finished; otherwise the business
   // workspace or the opening adverts screen covers the advert the link asked for.
   const advertLinkReady=stage==='app'&&!!token&&workspaceEntryToken===token;
+  useEffect(()=>{if(!pendingEvent||!advertLinkReady)return;setPendingEvent('');setEventsView({open:true,id:pendingEvent});},[pendingEvent,advertLinkReady]);
   useEffect(()=>{if(!pendingAdvert||!advertLinkReady)return;setPendingAdvert(null);setAdvertOpening(true);if(pendingAdvert.kind==='product')setActiveTab('home');void openProfilePostLatest.current(pendingAdvert.kind,pendingAdvert.id).finally(()=>setAdvertOpening(false));},[pendingAdvert,advertLinkReady]);
   useEffect(()=>{
     let mounted=true;
-    const receive=(url:string|null)=>{if(!mounted||!url)return;const advert=advertLinkTarget(url);if(advert){closeSponsoredViewer();setAdvertOpening(true);setPendingAdvert(advert);return;}const job=jobLinkID(url);if(job){setJobsLink(job);setSelectedProduct(null);setProviderWorkspaceVisible(false);setActiveTab('services');setNotificationNavigationKey(n=>n+1);return;}const route=isProviderSubscriptionReturn(url)?'view=subscription':providerAppRoute(url);if(route!==null)setPendingProviderRoute(route);};
+    const receive=(url:string|null)=>{if(!mounted||!url)return;const eventId=eventLinkTarget(url);if(eventId){closeSponsoredViewer();setPendingEvent(eventId);return;}const advert=advertLinkTarget(url);if(advert){closeSponsoredViewer();setAdvertOpening(true);setPendingAdvert(advert);return;}const job=jobLinkID(url);if(job){setJobsLink(job);setSelectedProduct(null);setProviderWorkspaceVisible(false);setActiveTab('services');setNotificationNavigationKey(n=>n+1);return;}const route=isProviderSubscriptionReturn(url)?'view=subscription':providerAppRoute(url);if(route!==null)setPendingProviderRoute(route);};
     void Linking.getInitialURL().then(receive).catch(()=>{});
     const listener=Linking.addEventListener('url',event=>receive(event.url));
     return ()=>{mounted=false;listener.remove();};
@@ -907,6 +912,7 @@ function AcrossApp() {
     const notificationId = String(notification?.id || notification?.notification_id || "");
     const destination=notificationDestination(notification);
     setShowNotifications(false);
+    if(destination.tab==='event'){if(notificationId)void markNotificationRead(notificationId);setEventsView({open:true,id:destination.eventId});return;}
     if(destination.tab==='provider'){if(notificationId)void markNotificationRead(notificationId);setProviderWorkspaceRoute(`${destination.route}&tap=${request}`);setProviderWorkspaceVisible(true);return;}
     setActiveTab(destination.tab);
     // Navigate immediately. A slow read acknowledgement must never block a tap.
@@ -2101,6 +2107,10 @@ function AcrossApp() {
             </View>
             <View style={{ paddingBottom: 6, borderBottomWidth: 1, borderColor: theme.color("#EDEDED", "borderColor") }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Events: parties, campus events and shows" onPress={() => setEventsView({ open: true })} style={{ height: 32, paddingHorizontal: 14, borderRadius: 999, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#FE2C55" }}>
+                  <Ionicons name="calendar" size={14} color="#FFFFFF" />
+                  <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 12 }}>Events</Text>
+                </Pressable>
                 {categories.map(cat => (
                   <Pressable key={cat} style={[{ height: 32, paddingHorizontal: 14, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.color("#E8E8E8", "borderColor"), backgroundColor: theme.color("#FFFFFF", "backgroundColor") }, selectedCategory === cat && { borderColor: theme.color("#FF4747", "borderColor"), backgroundColor: theme.color("#FFF1F1", "backgroundColor") }]} onPress={() => setSelectedCategory(cat)}>
                     <Text style={[{ color: theme.color("#595959", "color"), fontWeight: "800", fontSize: 12 }, selectedCategory === cat && { color: theme.color("#FF4747", "color") }]}>{cat}</Text>
@@ -2400,6 +2410,7 @@ function AcrossApp() {
         </ScrollView></View></Modal>
       {token&&<ProductTour key={`tour:${token}`} kind="customer" token={token} ready={stage==='app'&&activeTab==='home'&&!providerWorkspaceVisible&&!showCustomerEntryAds&&!selectedProduct&&!keyboardVisible}/>}
       {token&&(providerWorkspaceVisible||showCustomerEntryAds)&&<CustomerEntryCover/>}
+      {eventsView.open&&<EventsViewer key={eventsView.id||'all'} token={token} visible initialEventId={eventsView.id} onClose={()=>setEventsView({open:false})}/>}
       {providerWorkspaceVisible&&token&&<ProviderWorkspace key={token} onAsk={role=>setAsk({role,screen:'my business'})} token={token} notificationUnreadCount={unreadCount} onNotificationReadAll={()=>{void loadNotifications(token);}} route={providerWorkspaceRoute} onOpenNotification={notification=>{void openNotification(notification);}} onClose={()=>{setProviderWorkspaceVisible(false);setActiveTab('home');setShowCustomerEntryAds(true);void loadProfile(token);}} onSignedOut={()=>void logout()} onOpenSettings={()=>{setProviderToolReturn({token,route:'view=more'});setProviderWorkspaceVisible(false);setActiveTab('account');setShowSettings(true);}} onOpenSupport={ticketId=>{setProviderToolReturn({token,route:'view=more'});void openNotification({notification_type:'ticket_reply',ticket_id:ticketId});}}/>}
       {!providerWorkspaceVisible&&token&&showCustomerEntryAds&&<CustomerEntryAds key={token} token={token} market={{country:catalogCountry,state:catalogState,city:catalogCity}} onClose={()=>setShowCustomerEntryAds(false)} onDetails={openDiscoveryCard}/>}
       {showSaved&&token&&<SavedAdverts key={token} token={token} onClose={()=>setShowSaved(false)} onOpen={item=>{setShowSaved(false);openDiscoveryCard({kind:item.kind,id:item.id,provider_id:item.provider_id,provider_name:item.provider_name,title:item.title,categories:[],city:item.city,image_urls:item.image_urls||[],price:item.price,currency:item.currency,placement:'similar',receipt:''});}}/>}
