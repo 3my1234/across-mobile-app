@@ -71,7 +71,7 @@ async function main() {
   assert.equal(await context.registerPushNotifications('buyer',true,true),false);
   assert.equal(posts.length,count,'stale sessions must not register tokens');
   let foregroundHandler;
-  const handlerContext=vm.createContext({notificationSoundEnabled:true,Notifications:{setNotificationHandler:handler=>foregroundHandler=handler}});
+  const handlerContext=vm.createContext({notificationSoundEnabled:true,startNotificationTaps:()=>{},Notifications:{setNotificationHandler:handler=>foregroundHandler=handler}});
   vm.runInContext(transpile(app.slice(app.indexOf('Notifications.setNotificationHandler('),app.indexOf('const PRIVY_APP_ID'))),handlerContext);
   let presentation=await foregroundHandler.handleNotification({request:{content:{data:{sound_enabled:true}}}});
   assert.equal(presentation.shouldPlaySound,true);assert.equal(presentation.shouldShowBanner,true);assert.equal(presentation.shouldShowList,true);

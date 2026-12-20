@@ -21,7 +21,7 @@ import {noteAppDay} from './components/reviewPrompt';
 import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {AskATL,AskButton} from './components/AskATL';
-import {notificationResponseData} from './components/notificationResponseData';
+import {onNotificationTap, startNotificationTaps} from './components/notificationTaps';
 import {askDestination,type AskRole} from './components/askClient';
 import {SponsoredStrip,adProduct,mixAds,setAdDetails,setAdMarket,usePromotedCards,type GridItem} from './components/SponsoredStrip';
 import {NativeReferrals} from './components/NativeReferrals';
@@ -104,6 +104,8 @@ Notifications.setNotificationHandler({
     shouldShowList: true
   })
 });
+// Listen for taps before anything else loads, so a tap that opens the app is never lost.
+startNotificationTaps();
 const PRIVY_APP_ID = process.env.EXPO_PUBLIC_PRIVY_APP_ID ?? "";
 const PRIVY_CLIENT_ID = process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID ?? "";
 const SESSION_TIMEOUT = 8000;
@@ -340,7 +342,6 @@ function AcrossApp() {
   const soundPreferenceVersion = useRef(0);
   const logoutInProgress = useRef(false);
   const buyerCoordinatesRef = useRef<{ latitude: number; longitude: number } | null>(null);
-  const lastNotificationResponseId = useRef("");
   // A tapped notification waits here until the session is ready. Opening the app from
   // fully closed refreshes the sign-in a moment after start; a tap handled with the old
   // sign-in used to be dropped, so the app opened on its home page instead of the chat.
@@ -698,6 +699,10 @@ function AcrossApp() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, token]);
 
+  // Taps are handled from the first moment. Before login finishes, openNotification
+  // keeps the tap waiting and opens it as soon as the account is ready.
+  useEffect(() => onNotificationTap(tap => { void openNotificationLatest.current(tap.data); }), []);
+
   useEffect(() => {
     const version = soundPreferenceVersion.current;
     void readNotificationSoundEnabled().then(enabled => {
@@ -730,25 +735,12 @@ function AcrossApp() {
       void acknowledgeNotificationDelivery(token,notification.request.content.data || {});
       void Promise.all([loadNotifications(token), loadOrders(token)]);
     });
-    const responded = Notifications.addNotificationResponseReceivedListener(response => {
-      if(lastNotificationResponseId.current===response.notification.request.identifier)return;
-      lastNotificationResponseId.current=response.notification.request.identifier;
-      void openNotificationLatest.current(notificationResponseData(response));
-    });
-    void Notifications.getLastNotificationResponseAsync().then(response => {
-      if (!response) return;
-      const responseId = response.notification.request.identifier;
-      if (responseId === lastNotificationResponseId.current) return;
-      lastNotificationResponseId.current = responseId;
-      void openNotificationLatest.current(notificationResponseData(response));
-    }).catch(() => {});
     return () => {
       clearInterval(interval);
       if(realtimeTimer)clearTimeout(realtimeTimer);
       realtime();
       pushForeground.remove();
       received.remove();
-      responded.remove();
     };
   }, [stage, token]);
 
@@ -915,7 +907,7 @@ function AcrossApp() {
     const notificationId = String(notification?.id || notification?.notification_id || "");
     const destination=notificationDestination(notification);
     setShowNotifications(false);
-    if(destination.tab==='provider'){if(notificationId)void markNotificationRead(notificationId);setProviderWorkspaceRoute(destination.route);setProviderWorkspaceVisible(true);return;}
+    if(destination.tab==='provider'){if(notificationId)void markNotificationRead(notificationId);setProviderWorkspaceRoute(`${destination.route}&tap=${request}`);setProviderWorkspaceVisible(true);return;}
     setActiveTab(destination.tab);
     // Navigate immediately. A slow read acknowledgement must never block a tap.
     if (notificationId) void markNotificationRead(notificationId);
@@ -2055,7 +2047,7 @@ function AcrossApp() {
   if (stage === "booting") return <LaunchScreen />;
 	if (stage === "auth") return <AuthScreen referralCode={referralCode} onReferralCode={setReferralCode} workspaceIntent={workspaceIntent} onWorkspaceIntent={setWorkspaceIntent} mode={authMode} countryCode={catalogCountry} buyerMarkets={buyerMarkets} onCountryChange={setSelectedMarketCountry} busy={busy} googleReady={privyReady && !googleSessionClearing} googleTimedOut={googleInitTimedOut} googleBusy={oauthBusy} noticeText={countryNotice} loginNotice={loginNotice} onCancelLogin={cancelPasswordLogin} onModeChange={mode => { if (oauthBusy) return; cancelPasswordLogin(); if (!authAttempts.current.pending) setAuthMode(mode); }} onSubmit={authenticate} onResend={resendVerification} onForgotPassword={requestPasswordReset} onGoogle={authenticateWithGoogle} />;
 
-  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; customerOnlyRef.current = !provider; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !openedFromNotification.current && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
+  if (stage === 'app' && token && workspaceEntryToken !== token) return <ProviderEntryGate key={token} token={token} intent={workspaceIntent} onResolved={provider => {if (sessionTokenRef.current !== token) return; customerOnlyRef.current = !provider; setWorkspaceEntryToken(token); if (notificationNavigationRequest.current === workspaceEntryNavigation.current.request && !openedFromNotification.current && !pendingNotification.current && !pendingAdvertRef.current) {if(provider)setProviderWorkspaceVisible(true);else setShowCustomerEntryAds(true);}}}/>;
 
   const LOGO_FULL_HEIGHT = 52;
   const HOME_ACTIONS_WIDTH = 110; // the small Ask badge, the bell and their margins
