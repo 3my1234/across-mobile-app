@@ -32,7 +32,7 @@ const modules = {
     return {items: [{id: 'synthetic-post', title: 'Existing business post', image_urls: photos, media_urls: photos.slice(0, 2), moderation_status: 'approved', status: 'approved'}]};
   }},
   './providerPublishingPolicy': {postStatusLabels: {}}, './providerAddressSearch': {}, './nativeProviderPolicy': {}, './foregroundLocation': {},
-  './NativeProviderLocationPicker': {}, './NativeProviderAvailability': {}, './NativeProviderProductOptions': {}, './NativeProviderDeliveryOffer': {}, './ListingDetailsFields': {ProductDetailsFields: 'ProductDetails', ServiceDetailsFields: 'ServiceDetails'},
+  './NativeProviderLocationPicker': {}, './NativeProviderAvailability': {}, './NativeProviderProductOptions': {}, './NativeProviderDeliveryOffer': {}, './providerTierBenefits': {videoLength: (s) => `${s} seconds`}, './ListingDetailsFields': {ProductDetailsFields: 'ProductDetails', ServiceDetailsFields: 'ServiceDetails'},
   './ResilientImage': {ResilientImage: 'Photo'}, './mediaFit': {FitImage:'Photo',tiktokFit:()=>'contain',useVideoSize:()=>null,useBoxSize:()=>[null,()=>{}]}, './KeyboardFrame': {KeyboardFrame: 'Frame'},
   './ProviderPostImages': {ProviderPostImages: 'Gallery'},'./ProviderPostGrid':{ProviderPostGrid:'Grid'},'./providerListingSteps':{},
 };
@@ -74,5 +74,10 @@ async function settle() {for (let i = 0; i < 6; i++) {await new Promise(resolve 
   nodes(tree).find(n=>n.props.accessibilityLabel==='Retry Existing business post image').props.onPress();tree=draw(photos);assert.ok(!text(tree).includes('Image unavailable'),'explicit image retry clears failure and remounts image');
   modal.props.onRequestClose(); tree = draw(photos); assert.ok(!nodes(tree).some(n => n.type === 'Modal'), 'Android back closes the enlarged image');
   reset(); assert.match(text(draw(undefined)), /No photos yet/);
+  const form=fs.readFileSync(require('path').join(__dirname,'..','components','NativeProviderCatalog.tsx'),'utf8');
+  assert.match(form,/Best videos are 20–45 seconds: show the item, the price, and how to reach you\./,'businesses see the best-length tip');
+  assert.match(form,/policy\?\.max_videos\?<Text[^]*?VIDEO_LENGTH_TIP/,'the tip shows only when the plan allows videos');
+  assert.match(form,/Each video can be up to \$\{videoLength\(policy\.max_video_seconds\)\}/,'90 seconds is shown as 90 seconds, not rounded down to 1 minute');
+  assert.equal(require('typescript').transpileModule(fs.readFileSync(require('path').join(__dirname,'..','components','providerTierBenefits.ts'),'utf8'),{compilerOptions:{module:1}}).outputText.includes('seconds % 60 === 0'),true);
   console.log('Provider catalogue screen passed: owner product/service reads, existing photo mapping, eight-image gallery, enlargement, Android back and honest empty state.');
 })().catch(error => {console.error(error); process.exitCode = 1;});
