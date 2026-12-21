@@ -7,7 +7,7 @@ export type AtlEvent = {
   id:string; provider_id:string; business_name:string; business_logo:string; verified:boolean;
   title:string; description:string; category:EventCategory; starts_at:string; ends_at:string;
   venue:string; city:string; region:string; campus:string; latitude:number|null; longitude:number|null;
-  price_ngn:number|null; free:boolean; ticket_note:string; poster_url:string; video_url:string; video_thumbnail_url:string;
+  price_ngn:number|null; free:boolean; ticket_note:string; poster_url:string; video_url:string; video_thumbnail_url:string; link_url?:string;
   going:number; loves:number; comments:number; status:'live'|'cancelled'|'removed'|'hidden';
   i_am_going:boolean; loved:boolean; can_edit:boolean; distance_km?:number;
 };
@@ -20,7 +20,7 @@ export type EventFilter = {when?:'today'|'weekend'; city?:string; campus?:string
 export type EventDraft = {
   title:string; description:string; category:EventCategory; starts_at:string; ends_at:string;
   venue:string; city:string; region:string; campus:string; latitude:number|null; longitude:number|null;
-  price_ngn:number|null; ticket_note:string; poster_url:string; video_url:string; video_thumbnail_url:string;
+  price_ngn:number|null; ticket_note:string; poster_url:string; video_url:string; video_thumbnail_url:string; link_url:string;
 };
 export const EVENT_VIDEO_SECONDS = 120;
 
@@ -93,11 +93,21 @@ export function eventPrice(event:Pick<AtlEvent, 'price_ngn'|'free'>) {
 }
 export function emptyEventDraft():EventDraft {
   const start = new Date(Date.now() + 2 * 86400000); start.setHours(20, 0, 0, 0);
-  return {title:'', description:'', category:'party', starts_at:start.toISOString(), ends_at:new Date(start.getTime() + 5 * 3600000).toISOString(), venue:'', city:'', region:'', campus:'', latitude:null, longitude:null, price_ngn:null, ticket_note:'', poster_url:'', video_url:'', video_thumbnail_url:''};
+  return {title:'', description:'', category:'party', starts_at:start.toISOString(), ends_at:new Date(start.getTime() + 5 * 3600000).toISOString(), venue:'', city:'', region:'', campus:'', latitude:null, longitude:null, price_ngn:null, ticket_note:'', poster_url:'', video_url:'', video_thumbnail_url:'', link_url:''};
 }
 export function draftFromEvent(event:AtlEvent):EventDraft {
   const {title, description, category, starts_at, ends_at, venue, city, region, campus, latitude, longitude, price_ngn, ticket_note, poster_url, video_url, video_thumbnail_url} = event;
-  return {title, description, category, starts_at, ends_at, venue, city, region, campus, latitude, longitude, price_ngn, ticket_note, poster_url, video_url, video_thumbnail_url};
+  return {title, description, category, starts_at, ends_at, venue, city, region, campus, latitude, longitude, price_ngn, ticket_note, poster_url, video_url, video_thumbnail_url, link_url:event.link_url || ''};
+}
+// Directions: the pin when the organiser added one, otherwise the venue's name and town.
+export function eventMapUrl(event:Pick<AtlEvent,'latitude'|'longitude'|'venue'|'campus'|'city'|'region'>) {
+  const query = event.latitude !== null && event.longitude !== null ? `${event.latitude},${event.longitude}` : [event.venue, event.campus, event.city, event.region].filter(Boolean).join(', ');
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+}
+// The organiser link's site name, e.g. "https://www.shop.ng/x" -> "shop.ng". Empty if not https.
+export function linkSite(url?:string) {
+  const host = /^https:\/\/([^/?#:@\s]+)(?::\d+)?(?:[/?#]|$)/i.exec(url || '')?.[1] || '';
+  return host.toLowerCase().replace(/^www\./, '');
 }
 // Mistakes the form can show before sending, in the order of the form.
 export function eventDraftError(draft:EventDraft, now = Date.now()):string {

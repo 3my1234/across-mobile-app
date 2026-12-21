@@ -19,6 +19,12 @@ assert.equal(api.eventQuery({when:'weekend',lat:6.51234,lng:3.3,campus:' LASU '}
 assert.equal(api.eventQuery({}),'');
 assert.equal(api.eventPrice({free:true,price_ngn:null}),'Free');
 assert.match(api.eventPrice({free:false,price_ngn:5000}),/₦5,000/);
+assert.equal(api.linkSite('https://www.Shop.ng/tickets?x=1'),'shop.ng','link shows the site name');
+assert.equal(api.linkSite('http://shop.ng'),'','only secure links show');
+assert.equal(api.linkSite('https://user@evil.com'),'','no hidden logins');
+assert.equal(api.eventMapUrl({latitude:6.43,longitude:3.47,venue:'Nautica',campus:'',city:'Lekki',region:'Lagos'}),'https://www.google.com/maps/search/?api=1&query=6.43%2C3.47','directions use the pin');
+assert.equal(api.eventMapUrl({latitude:null,longitude:null,venue:'Nautica Beach Resort',campus:'',city:'Lekki',region:'Lagos'}),'https://www.google.com/maps/search/?api=1&query=Nautica%20Beach%20Resort%2C%20Lekki%2C%20Lagos','or the venue name');
+assert.equal(api.draftFromEvent({link_url:'https://shop.ng'}).link_url,'https://shop.ng','editing keeps the link');
 const now=Date.parse('2026-12-23T10:00:00Z');
 assert.equal(api.eventWhen({starts_at:'2026-12-23T09:00:00Z',ends_at:'2026-12-23T12:00:00Z'},now),'Happening now');
 assert.match(api.eventWhen({starts_at:'2026-12-24T19:00:00Z',ends_at:'2026-12-25T01:00:00Z'},now),/^Tomorrow · /);
@@ -44,4 +50,8 @@ assert.match(viewer,/accessibilityLabel="Saved\. View all saved adverts" onPress
 assert.match(viewer,/if\(reaction==='save'\)\{if\(savedTimer\.current\)clearTimeout\(savedTimer\.current\);setSavedBar\(false\);\}Alert/,'a failed save hides the Saved bar');
 assert.match(app,/onOpenSaved=\{\(\)=>setShowSaved\(true\)\}/,'the viewer host opens the saved list');
 assert.match(app,/accessibilityLabel="Saved adverts" onPress=\{\(\) => setShowSaved\(true\)\}/,'Home has a Saved button for signed-in people');
+{const viewer=read('components/EventsViewer.tsx'),form=read('components/NativeProviderEvents.tsx');
+assert.match(viewer,/accessibilityLabel=\{`\$\{place\}\. Get directions`\} onPress=\{\(\) => void Linking\.openURL\(eventMapUrl\(event\)\)/,'tapping the venue opens directions');
+assert.match(viewer,/This site is run by the organiser, not ATL Xpres/,'the organiser link warns before leaving the app');
+assert.match(form,/field\('Link \(optional\)', draft\.link_url/,'the form has a link field');}
 console.log('Events passed: share links, reminder routing, filters, dates, prices, form checks, Home button, business screen, comment votes, Saved bar and Saved button.');

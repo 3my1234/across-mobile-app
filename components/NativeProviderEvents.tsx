@@ -195,6 +195,7 @@ function EventForm({token, existing, onSaved, onClose}:{token:string;existing:At
     <Text style={styles.label}>Entry</Text>
     <View style={styles.wrap}>{chip(!paid, 'Free', () => setPaid(false))}{chip(paid, 'Paid', () => setPaid(true))}</View>
     {paid && field('Ticket price (₦)', priceText, text => setPriceText(text.replace(/[^0-9]/g, '')), 'e.g. 3000', {keyboardType:'number-pad', maxLength:8})}
+    {field('Link (optional)', draft.link_url, link_url => set({link_url}), 'e.g. yoursite.com or your tickets page', {maxLength:300, autoCapitalize:'none', autoCorrect:false, keyboardType:'url'})}
     {field('How to get in (optional)', draft.ticket_note, ticket_note => set({ticket_note}), paid ? 'e.g. Buy at the gate, or message us' : 'e.g. Bring your student ID', {maxLength:200})}
     {field('About the event (optional)', draft.description, description => set({description}), 'Who is performing, dress code, what to expect…', {multiline:true, maxLength:1500, style:[styles.input, {minHeight:96, borderColor:c.line, backgroundColor:c.surface}]})}
     <Text style={{color:c.muted, fontSize:12}}>Only post real events you are organising. Events reported by several people are hidden until our team checks them.</Text>

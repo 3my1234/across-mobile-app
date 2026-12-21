@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, FlatList, Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions, type ViewToken} from 'react-native';
+import {ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions, type ViewToken} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
@@ -12,7 +12,7 @@ import {compactCount} from './advertStats';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {currentForegroundLocation} from './foregroundLocation';
 import {eventLink} from './shareLinks';
-import {eventPrice, eventWhen, getEvent, listEvents, loveEvent, myGoingEvents, removeEvent, reportEvent, setGoing, type AtlEvent, type EventFilter} from './eventsApi';
+import {eventMapUrl, eventPrice, eventWhen, getEvent, linkSite, listEvents, loveEvent, myGoingEvents, removeEvent, reportEvent, setGoing, type AtlEvent, type EventFilter} from './eventsApi';
 
 type Tab = 'all' | 'weekend' | 'today' | 'near' | 'going';
 const TABS:{key:Tab;label:string}[] = [{key:'all', label:'All'}, {key:'weekend', label:'This weekend'}, {key:'today', label:'Today'}, {key:'near', label:'Near me'}, {key:'going', label:"I'm going"}];
@@ -53,8 +53,13 @@ function EventPage({event, active, height, width, bottomInset, busy, onGoing, on
       </View>
       <Text numberOfLines={2} style={styles.title}>{event.title}</Text>
       <Text style={styles.line}><Ionicons name="calendar-outline" size={13} color="#FFF"/> {when}</Text>
-      <Text numberOfLines={1} style={styles.line}><Ionicons name="location-outline" size={13} color="#FFF"/> {place}{event.distance_km !== undefined ? ` · ${event.distance_km < 1 ? 'under 1' : Math.round(event.distance_km)} km away` : ''}</Text>
+      <Pressable accessibilityRole="link" accessibilityLabel={`${place}. Get directions`} onPress={() => void Linking.openURL(eventMapUrl(event)).catch(() => Alert.alert('Maps did not open', 'Please try again.'))}>
+        <Text numberOfLines={1} style={styles.line}><Ionicons name="location-outline" size={13} color="#FFF"/> {place}{event.distance_km !== undefined ? ` · ${event.distance_km < 1 ? 'under 1' : Math.round(event.distance_km)} km away` : ''} · <Text style={styles.linkText}>Directions</Text></Text>
+      </Pressable>
       <Text style={styles.line}><Ionicons name="ticket-outline" size={13} color="#FFF"/> {eventPrice(event)}{event.ticket_note ? ` · ${event.ticket_note}` : ''}</Text>
+      {!!linkSite(event.link_url) && <Pressable accessibilityRole="link" accessibilityLabel={`Visit ${linkSite(event.link_url)}`} onPress={() => openOrganiserLink(event.link_url || '')}>
+        <Text numberOfLines={1} style={styles.line}><Ionicons name="link-outline" size={13} color="#FFF"/> <Text style={styles.linkText}>Visit {linkSite(event.link_url)}</Text></Text>
+      </Pressable>}
       {!!event.description && <Text numberOfLines={tall ? 2 : 4} style={[styles.line, {opacity:0.85}]}>{event.description}</Text>}
       {event.status === 'live' && <Pressable accessibilityRole="button" accessibilityState={{selected:event.i_am_going, busy}} accessibilityLabel={event.i_am_going ? "You're going. Tap to change" : "I'm going"} disabled={busy} onPress={onGoing} style={[styles.going, event.i_am_going && styles.goingOn]}>
         {busy ? <ActivityIndicator size="small" color="#FFF"/> : <Ionicons name={event.i_am_going ? 'checkmark-circle' : 'add-circle-outline'} size={18} color="#FFF"/>}
@@ -79,6 +84,15 @@ function EventPage({event, active, height, width, bottomInset, busy, onGoing, on
 }
 
 // Events, full screen like TikTok: swipe up for the next event. Filters at the top.
+// The organiser's own site: say where it goes before leaving the app.
+function openOrganiserLink(url:string) {
+  const site = linkSite(url);
+  if (!site) return;
+  Alert.alert(`Open ${site}?`, 'This site is run by the organiser, not ATL Xpres. Never pay or share passwords there unless you trust it.', [
+    {text:'Cancel', style:'cancel'},
+    {text:'Open', onPress:() => void Linking.openURL(url).catch(() => Alert.alert('The link did not open', 'Please try again.'))},
+  ]);
+}
 export function EventsViewer({token, visible, initialEventId, onClose}:{token:string|null;visible:boolean;initialEventId?:string;onClose:() => void}) {
   const window = useWindowDimensions(), insets = useSafeAreaInsets();
   // Each page is exactly the viewer's own size, so a swipe always lands on one event.
@@ -200,6 +214,7 @@ const styles = StyleSheet.create({
   host:{color:'#FFF', fontWeight:'800', fontSize:15, flexShrink:1, ...shadow},
   title:{color:'#FFF', fontWeight:'900', fontSize:21, lineHeight:26, ...shadow},
   line:{color:'#FFF', fontSize:14, lineHeight:20, ...shadow},
+  linkText:{color:'#FFF', fontWeight:'800', textDecorationLine:'underline'},
   cancelled:{alignSelf:'flex-start', backgroundColor:'#D92D20', color:'#FFF', fontWeight:'800', paddingHorizontal:8, paddingVertical:3, borderRadius:6, overflow:'hidden', marginBottom:4},
   going:{marginTop:8, flexDirection:'row', alignItems:'center', justifyContent:'center', gap:8, height:44, borderRadius:12, backgroundColor:'#FE2C55'},
   goingOn:{backgroundColor:'rgba(255,255,255,0.18)', borderWidth:1, borderColor:'rgba(255,255,255,0.6)'},
