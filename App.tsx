@@ -22,6 +22,7 @@ import {AccountDeletionRequest} from './components/AccountDeletionRequest';
 import {openDiscovery,DiscoveryCard} from './components/discoveryClient';
 import {AskATL,AskButton} from './components/AskATL';
 import {EventsViewer} from './components/EventsViewer';
+import {phoneId} from './components/phoneId';
 import {onNotificationTap, startNotificationTaps} from './components/notificationTaps';
 import {askDestination,type AskRole} from './components/askClient';
 import {SponsoredStrip,adProduct,mixAds,setAdDetails,setAdMarket,usePromotedCards,type GridItem} from './components/SponsoredStrip';
@@ -837,7 +838,7 @@ function AcrossApp() {
         if (authToken !== sessionTokenRef.current || version !== soundPreferenceVersion.current) return false;
         const {response,body} = await fetchJSONWithTimeout(`${API_URL}/api/v1/notifications/push-token`, {
           method:"POST",headers:{Authorization:`Bearer ${authToken}`,"Content-Type":"application/json"},
-          body:JSON.stringify({token:pushToken,platform:Platform.OS,sound_enabled:effectiveSound,expo_project_id:projectId,notification_channel:Platform.OS === "android" ? ALERT_CHANNEL_ID : undefined})
+          body:JSON.stringify({token:pushToken,platform:Platform.OS,sound_enabled:effectiveSound,expo_project_id:projectId,device_id:await phoneId(),notification_channel:Platform.OS === "android" ? ALERT_CHANNEL_ID : undefined})
         });
         if (!response.ok) throw new Error(body?.message || "Push registration failed");
         if (authToken !== sessionTokenRef.current || version !== soundPreferenceVersion.current) return false;

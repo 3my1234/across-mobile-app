@@ -44,7 +44,7 @@ async function main() {
       getExpoPushTokenAsync:async()=>({data:'expo-token'}),getNotificationChannelAsync:async()=>({sound:muted?null:'default',importance:5})},
     Constants:{expoConfig:{extra:{eas:{projectId:'project'}}}},API_URL:'https://example.test',setNotificationStatus:value=>{status=value;},
     fetchJSONWithTimeout:async(_,init)=>{posts.push(JSON.parse(init.body));concurrent++;maximum=Math.max(maximum,concurrent);await new Promise(resolve=>setTimeout(resolve,5));concurrent--;return {response:{ok:!fail},body:{}};},
-    Date,Promise
+    phoneId:async()=>'hashed-phone-id',Date,Promise
   };
   const context=vm.createContext(state);
   vm.runInContext(transpile(app.slice(app.indexOf('  async function registerPushNotifications('), app.indexOf('  async function markNotificationRead('))),context);
@@ -58,6 +58,7 @@ async function main() {
   assert.equal(posts.at(-1).expo_project_id,'project');
   muted=true;
   assert.equal(await context.registerPushNotifications('buyer',undefined,true),true);
+  assert.equal(posts.at(-1).device_id,'hashed-phone-id','one phone = one entry: the hashed phone ID is sent');
   assert.match(status,/turned off the notification sound/,'report an OS-muted channel without claiming it is fixed');
   const first=context.registerPushNotifications('buyer',true,true);
   await new Promise(resolve=>setTimeout(resolve,1));

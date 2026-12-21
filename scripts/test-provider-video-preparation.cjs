@@ -49,7 +49,7 @@ const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
  assert.equal(flightBusy,false,'video upload never holds the editor lock');
  requests=[];draftState={...draftState,video_urls:[]};compressFail=true;await ui.exports.addVideo();assert.ok(!requests.some(r=>r.options?.method==='POST'),'cancelled preparation does not reserve/upload a file');assert.match(fieldErrors.videos,/cancelled/);compressFail=false;
  // Cancelling while the server checks the video releases the editor immediately.
- let releaseWait;waitHold=new Promise(r=>releaseWait=r);fieldErrors={};const pendingVideo=ui.exports.addVideo();await settle();await settle();assert.equal(tasks.filter(Boolean).at(-1).phase,'processing');ui.exports.cancelVideo();assert.equal(tasks.at(-1),null);assert.equal(ui.videoPreparation.current,null,'a new video can be chosen at once');releaseWait();await pendingVideo;waitHold=null;assert.match(notice,/See my uploaded videos/);assert.deepEqual([...draftState.video_urls],[]);
+ let releaseWait;waitHold=new Promise(r=>releaseWait=r);fieldErrors={};const pendingVideo=ui.exports.addVideo();await settle();await settle();assert.equal(tasks.filter(Boolean).at(-1).phase,'processing');ui.exports.cancelVideo();assert.equal(tasks.at(-1),null);assert.equal(ui.videoPreparation.current,null,'a new video can be chosen at once');releaseWait();await pendingVideo;waitHold=null;assert.match(notice,/Use a video I uploaded before/);assert.deepEqual([...draftState.video_urls],[]);
  // Stream mode: original goes to Cloudflare through tus, never to S3 presign; longer server wait.
  streamMode=true;requests=[];streamed=[];draftState={id:'owned',image_urls:[],video_urls:[]};fieldErrors={};
  await ui.exports.addVideo();
