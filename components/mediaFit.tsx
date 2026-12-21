@@ -12,7 +12,7 @@ type Size = {width: number; height: number};
 export function tiktokFit(media?: Size | null, box?: Size | null): 'cover' | 'contain' {
   if (!media || !box || !(media.width > 0 && media.height > 0 && box.width > 0 && box.height > 0)) return 'contain';
   const ratio = (media.width / media.height) / (box.width / box.height);
-  return ratio >= 0.82 && ratio <= 1.22 ? 'cover' : 'contain';
+  return ratio >= 0.82 && ratio <= 1.4 ? 'cover' : 'contain';
 }
 
 // The size of the video being played, once the player knows it.
@@ -37,15 +37,28 @@ export function useBoxSize(initial?: Size | null) {
 // darkened copy of the same photo instead of plain bars. Full-screen viewers
 // pass backdrop="none" to keep the classic black.
 // Feed rule (owner, Dec 2026): a tall photo or video fills the screen; a square or wide
-// one is shown whole at the TOP on a plain dark fill, and the details sit below it.
-export function topBox(media: Size | null | undefined, box: Size | null | undefined, top: number) {
+// one is shown whole on a plain dark fill. When the height of the details card is known
+// (bottom > 0) the picture is centred between the top bar and the card, as TikTok does, so a
+// 3:4 photo sits right above the details and a wide one gets two small bands, not one big gap.
+export function topBox(media: Size | null | undefined, box: Size | null | undefined, top: number, bottom = 0) {
   if (!media || !box || tiktokFit(media, box) === 'cover') return null;
-  const height = Math.min(box.width * media.height / media.width, Math.max(160, box.height * 0.6 - top));
-  return {position: 'absolute' as const, left: 0, right: 0, top, height};
+  const natural = box.width * media.height / media.width;
+  if (bottom <= 0) return {position: 'absolute' as const, left: 0, right: 0, top, height: Math.min(natural, Math.max(160, box.height * 0.6 - top))};
+  // Picture frame = top of the screen down to the details card. A shape within 25% of the
+  // frame's (25% short, 35% wide, so a 3:4 phone photo fills even a tall 20:9 phone) fills it
+  // with a small trim; anything else, like 4:5, square or wide, is centred whole.
+  if (frameFit(media, box, bottom) === 'cover') return {position: 'absolute' as const, left: 0, right: 0, top: 0, height: box.height - bottom};
+  const room = Math.max(160, box.height - top - bottom), height = Math.min(natural, room);
+  return {position: 'absolute' as const, left: 0, right: 0, top: top + Math.max(0, (room - height) / 2), height};
+}
+export function frameFit(media: Size | null | undefined, box: Size | null | undefined, bottom: number): 'cover' | 'contain' {
+  if (!media || !box || bottom <= 0 || !(media.width > 0 && media.height > 0 && box.width > 0 && box.height - bottom > 160)) return 'contain';
+  const ratio = (media.width / media.height) / (box.width / (box.height - bottom));
+  return ratio >= 0.75 && ratio <= 1.35 ? 'cover' : 'contain';
 }
 
-export function FitImage({backdrop = 'blur', top = 0, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop?: 'blur' | 'none' | 'top'; top?: number}) {
-  return backdrop === 'top' ? <TopImage top={top} {...props}/> : <ClassicImage backdrop={backdrop} {...props}/>;
+export function FitImage({backdrop = 'blur', top = 0, bottom = 0, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop?: 'blur' | 'none' | 'top'; top?: number; bottom?: number}) {
+  return backdrop === 'top' ? <TopImage top={top} bottom={bottom} {...props}/> : <ClassicImage backdrop={backdrop} {...props}/>;
 }
 function ClassicImage({backdrop, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop: 'blur' | 'none'}) {
   const [media, setMedia] = useState<Size | null>(null);
@@ -63,11 +76,11 @@ function ClassicImage({backdrop, ...props}: React.ComponentProps<typeof Resilien
 }
 
 // Shown whole at the top of a plain dark page when its shape is not close to the screen's.
-function TopImage({top, ...props}: React.ComponentProps<typeof ResilientImage> & {top: number}) {
+function TopImage({top, bottom, ...props}: React.ComponentProps<typeof ResilientImage> & {top: number; bottom: number}) {
   const [media, setMedia] = useState<Size | null>(null);
   const [box, onLayout] = useBoxSize();
-  const placed = topBox(media, box, top);
+  const placed = topBox(media, box, top, bottom);
   return <View style={[props.style, {overflow: 'hidden', backgroundColor: '#050A08'}]} onLayout={event => {onLayout(event); props.onLayout?.(event);}}>
-    <ResilientImage {...props} style={[placed || StyleSheet.absoluteFill, {backgroundColor: 'transparent'}]} resizeMode={placed ? 'contain' : tiktokFit(media, box)} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>
+    <ResilientImage {...props} style={[placed || StyleSheet.absoluteFill, {backgroundColor: 'transparent'}]} resizeMode={placed ? frameFit(media, box, bottom) : tiktokFit(media, box)} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>
   </View>;
 }

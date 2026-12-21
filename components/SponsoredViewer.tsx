@@ -9,7 +9,7 @@ const STAR_PATH = 'M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.51l-5.88 
 import {useVideoPlayer,VideoView} from 'expo-video';
 import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
-import {FitImage,tiktokFit,topBox,useVideoSize} from './mediaFit';
+import {FitImage,frameFit,tiktokFit,topBox,useVideoSize} from './mediaFit';
 import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage} from './discoveryClient';
 import {advertStatLabels,compactCount,watchedEnough} from './advertStats';
 import {ProductSellerChat} from './ProductSellerChat';
@@ -52,14 +52,14 @@ export function videoPoster(uri:string) {
 }
 // The product photo is never placed behind a video that is about to play: it is only for
 // adverts without video, videos that failed, and videos waiting for a tap.
-function AdBackdrop({card,waitingForTap,failed,box,top}:{card:DiscoveryCard;waitingForTap:boolean;failed:boolean;box:{width:number;height:number};top:number}) {
+function AdBackdrop({card,waitingForTap,failed,box,top,bottom}:{card:DiscoveryCard;waitingForTap:boolean;failed:boolean;box:{width:number;height:number};top:number;bottom:number}) {
  const video=sponsoredVideo(card),poster=cardPoster(card);
  const [posterSize,setPosterSize]=useState<{width:number;height:number}|null>(null);
  if(video&&!failed){
-  if(poster){const placed=topBox(posterSize,box,top);return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}><Image source={{uri:poster}} style={placed||StyleSheet.absoluteFill} contentFit={placed?'contain':tiktokFit(posterSize,box)} onLoad={event=>{if(event.source.width>0&&event.source.height>0)setPosterSize({width:event.source.width,height:event.source.height});}} cachePolicy="memory-disk" transition={0}/></View>;}
+  if(poster){const placed=topBox(posterSize,box,top,bottom);return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}><Image source={{uri:poster}} style={placed||StyleSheet.absoluteFill} contentFit={placed?frameFit(posterSize,box,bottom):tiktokFit(posterSize,box)} onLoad={event=>{if(event.source.width>0&&event.source.height>0)setPosterSize({width:event.source.width,height:event.source.height});}} cachePolicy="memory-disk" transition={0}/></View>;}
   if(!waitingForTap)return null;
  }
- return <FitImage backdrop="top" top={top} uri={card.image_urls[0]||''} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}/>;
+ return <FitImage backdrop="top" top={top} bottom={bottom} uri={card.image_urls[0]||''} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}/>;
 }
 // Review stars stay in a row under the title, as on every other card.
 function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
@@ -129,7 +129,7 @@ export function commentShrink(height:number,top:number) {
 export function advertShareText(card:DiscoveryCard) {
  return advertShareMessage(card.kind,card.id,card.title,priceLabel(card.price,card.currency,card.price_mode));
 }
-function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false,box,top=0}:{top?:number;box:{width:number;height:number};uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
+function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false,box,top=0,bottom=0}:{top?:number;bottom?:number;box:{width:number;height:number};uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);
  const player=useVideoPlayer(listingVideoSource(uri,cached),player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
@@ -168,7 +168,7 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  // textureView keeps the video inside its own page while pages slide past each other.
  // A waiting ad only downloads; without a VideoView it uses no video decoder or surface.
  if(preload)return null;
- return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={topBox(videoSize,box,top)||StyleSheet.absoluteFill} contentFit={topBox(videoSize,box,top)?'contain':tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
+ return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={topBox(videoSize,box,top,bottom)||StyleSheet.absoluteFill} contentFit={topBox(videoSize,box,top,bottom)?frameFit(videoSize,box,bottom):tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
 export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onOpenSaved?:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
@@ -266,7 +266,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[feed,index,foreground]);
  useEffect(()=>{if(!foreground){askedMine.current.clear();countsAt.current.clear();}},[foreground]);
- const [savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [captionH,setCaptionH]=useState(0),[savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const flashSaved=()=>{if(savedTimer.current)clearTimeout(savedTimer.current);setSavedBar(true);savedTimer.current=setTimeout(()=>{if(alive.current)setSavedBar(false);},4000);};
  useEffect(()=>()=>{if(savedTimer.current)clearTimeout(savedTimer.current);},[]);
  async function react(item:DiscoveryCard,reaction:AdvertReaction) {
@@ -282,7 +282,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
   // "Saved · View all": a saved advert is easy to find again.
   if(reaction==='save'&&!was&&onOpenSaved)flashSaved();
   try{const total=await setAdvertReaction(token,item.kind,item.id,reaction,!was);noteReactionChange(key);show(!was,total);}
-  catch(error){noteReactionChange(key);show(was,base);if(!alive.current)return;Alert.alert(reaction==='love'?'Your heart did not save':'The advert was not saved',error instanceof Error?error.message:'Please try again.');}
+  catch(error){noteReactionChange(key);show(was,base);if(!alive.current)return;if(reaction==='save'){if(savedTimer.current)clearTimeout(savedTimer.current);setSavedBar(false);}Alert.alert(reaction==='love'?'Your heart did not save':'The advert was not saved',error instanceof Error?error.message:'Please try again.');}
   finally{reacting.current.delete(busyKey);}
  }
  const share=(item:DiscoveryCard)=>{void Share.share({message:advertShareText(item)}).catch(()=>Alert.alert('Could not share','Please try again.'));};
@@ -304,6 +304,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
   }catch(error){if(alive.current)Alert.alert('The chat did not open',error instanceof Error?error.message:'Please try again.');}
   finally{busy.current=false;if(alive.current)setOpening(false);}
  }
+ const mediaBottom=captionH?inset.bottom+8+captionH+14:0;
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
@@ -312,11 +313,11 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
-    <AdSlides photos={photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id))} width={size.width} height={size.height} top={inset.top+56} current={row===index} enabled={!opening&&!chat&&!commentsFor} onSide={side=>setSides(previous=>(previous[adKey(item)]||0)===side?previous:{...previous,[adKey(item)]:side})}>
-    <AdBackdrop card={item} box={size} top={inset.top+56} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
+    <AdSlides photos={photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id))} width={size.width} height={size.height} top={inset.top+56} bottom={mediaBottom} current={row===index} enabled={!opening&&!chat&&!commentsFor} onSide={side=>setSides(previous=>(previous[adKey(item)]||0)===side?previous:{...previous,[adKey(item)]:side})}>
+    <AdBackdrop card={item} box={size} top={inset.top+56} bottom={mediaBottom} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
     {/* A swipe pauses the video instead of closing it: a half swipe resumes at once, and the
         prepared next video is the same one that plays when the swipe lands. */}
-    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} top={inset.top+56} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing&&!sides[adKey(item)]} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
+    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} top={inset.top+56} bottom={mediaBottom} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing&&!sides[adKey(item)]} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {!commentsFor&&!!sponsoredVideo(item)&&!failed.has(item.id)&&<AtlVideoMark style={{top:inset.top+62,left:16}}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     </AdSlides>
@@ -327,7 +328,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
      <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} comments={counts[adKey(item)]?.comment} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)} onComments={()=>{if(row===index&&settled)setCommentsFor(item);}}/>
     </View>
     <SlideDots count={1+photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id)).length} at={sides[adKey(item)]||0}/>
-    <View style={styles.caption}>
+    <View style={styles.caption} onLayout={event=>{const h=Math.round(event.nativeEvent.layout.height);setCaptionH(previous=>Math.abs(previous-h)>4?h:previous);}}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
      return <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityHint={long?(open?'Shows less':'Shows the full name and title'):undefined} disabled={!long} onPress={()=>setExpanded(open?'':adKey(item))} style={{flex:1,gap:4}}>
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>

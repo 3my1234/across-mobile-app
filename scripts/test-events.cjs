@@ -41,6 +41,7 @@ assert.match(sheet,/thumbs-down/);assert.doesNotMatch(sheet,/dislikes/,'the thum
 const viewer=read('components/SponsoredViewer.tsx');
 assert.match(viewer,/if\(reaction==='save'&&!was&&onOpenSaved\)flashSaved\(\)/,'saving an advert shows the Saved bar');
 assert.match(viewer,/accessibilityLabel="Saved\. View all saved adverts" onPress=\{\(\)=>\{setSavedBar\(false\);onClose\(\);onOpenSaved\?\.\(\);\}\}/,'View all closes the viewer and opens saved adverts');
+assert.match(viewer,/if\(reaction==='save'\)\{if\(savedTimer\.current\)clearTimeout\(savedTimer\.current\);setSavedBar\(false\);\}Alert/,'a failed save hides the Saved bar');
 assert.match(app,/onOpenSaved=\{\(\)=>setShowSaved\(true\)\}/,'the viewer host opens the saved list');
 assert.match(app,/accessibilityLabel="Saved adverts" onPress=\{\(\) => setShowSaved\(true\)\}/,'Home has a Saved button for signed-in people');
 console.log('Events passed: share links, reminder routing, filters, dates, prices, form checks, Home button, business screen, comment votes, Saved bar and Saved button.');

@@ -9,6 +9,9 @@ assert.equal(fit.tiktokFit({width:1000,height:1000},phone),'contain','square pho
 assert.equal(fit.tiktokFit({width:3000,height:4000},phone),'contain','3:4 camera photo is shown whole');
 assert.equal(fit.tiktokFit(null,phone),'contain','unknown size: show it whole');
 assert.equal(fit.tiktokFit({width:1080,height:1920},{width:0,height:0}),'contain');
+assert.equal(fit.tiktokFit({width:1080,height:1920},{width:412,height:915}),'cover','9:16 still fills a tall (9:20) phone, as on TikTok');
+assert.equal(fit.tiktokFit({width:3000,height:4000},{width:412,height:915}),'contain','3:4 stays whole on a tall phone');
+assert.equal(fit.tiktokFit({width:1080,height:1350},{width:400,height:860}),'contain','4:5 Instagram shape stays whole');
 const ui=['View','Pressable','ScrollView','Modal','ActivityIndicator'].reduce((o,k)=>({...o,[k]:k}),{useWindowDimensions:()=>({width:400,height:800})});
 const viewer=load('components/ProfileViewer.tsx',{react,'react-native':ui,'@expo/vector-icons':{Ionicons:'Icon'},'./ReviewStars':{ReviewStars:'Stars'},'./advertStats':{compactCount:n=>String(n)},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,bottom:0})},'./ThemeProvider':{ThemedText:'Text'},'./AccountDesign':{useAccountDesign:()=>({})},'./ResilientImage':{ResilientImage:'Photo'},'./mediaFit':{FitImage:'Photo'},'./ProviderIdentity':{ProviderBadge:'Badge'},'./config':{API_URL:'https://api.test'},'./utils':{fetchJSONWithTimeout:async()=>({})}});
 assert.match(viewer.joinedText('2026-11-03T10:00:00Z'),/^On ATL Xpres since November 2026$/);

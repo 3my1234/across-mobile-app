@@ -11,7 +11,7 @@ export function photosBeside(card:DiscoveryCard,showsVideo:boolean) {
 }
 // The next photo is fetched one step ahead, and only for the advert on screen, so people
 // who never swipe sideways spend no data on photos they do not see.
-export function AdSlides({photos,width,height,top=0,current,enabled,onSide,children}:{photos:string[];width:number;height:number;top?:number;current:boolean;enabled:boolean;onSide:(side:number)=>void;children:React.ReactNode}) {
+export function AdSlides({photos,width,height,top=0,bottom=0,current,enabled,onSide,children}:{photos:string[];width:number;height:number;top?:number;bottom?:number;current:boolean;enabled:boolean;onSide:(side:number)=>void;children:React.ReactNode}) {
  const [reach,setReach]=useState(0),side=useRef(0),report=useRef(onSide);report.current=onSide;
  // A page that was closed and opened again starts from its first side.
  useEffect(()=>{report.current(0);},[]);
@@ -23,7 +23,7 @@ export function AdSlides({photos,width,height,top=0,current,enabled,onSide,child
   side.current=next;setReach(previous=>Math.max(previous,next));report.current(next);
  }}>
   {first}
-  {photos.map((uri,i)=><View key={i+':'+uri} accessible accessibilityRole="image" accessibilityLabel={`Photo ${i+1} of ${photos.length}`} style={{width,height,backgroundColor:'#050A08'}}>{current&&i<=reach||i<reach?<FitImage backdrop="top" top={top} uri={uri} style={{width,height}}/>:null}</View>)}
+  {photos.map((uri,i)=><View key={i+':'+uri} accessible accessibilityRole="image" accessibilityLabel={`Photo ${i+1} of ${photos.length}`} style={{width,height,backgroundColor:'#050A08'}}>{current&&i<=reach||i<reach?<FitImage backdrop="top" top={top} bottom={bottom} uri={uri} style={{width,height}}/>:null}</View>)}
  </ScrollView>;
 }
 export function SlideDots({count,at}:{count:number;at:number}) {
