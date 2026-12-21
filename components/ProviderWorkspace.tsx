@@ -54,6 +54,11 @@ type Props = {onAsk?:(role:'provider'|'driver')=>void;notificationUnreadCount?:n
 let lastAccount: {token: string; provider: ProviderAccount | null} | null = null;
 // Last documents answer for this sign-in, so reopening "My documents" shows the real status at once instead of a moment of "not uploaded".
 let lastDocuments: {token: string; items: Document[]; driver: boolean; flight: boolean; legacy: boolean} | null = null;
+// Fake or AI-made ID pictures are easy to save to a gallery. ID cards, licences and the driver's
+// face must be photographed now, with the camera, so a reviewer sees a real card in a real hand.
+export const cameraOnlyKinds = ['government_id', 'drivers_license', 'driver_face'];
+export const CAMERA_ONLY_NOTE = 'For everyone\'s safety, take this photo now with your camera. Photos from the gallery or files are not accepted for IDs.';
+
 export function ProviderWorkspace(props: Props) {
   return <NativeProviderAccount {...props}/>;
 }
@@ -148,6 +153,7 @@ export function NativeProviderAccount({onAsk, token, route = '', onClose, onOpen
   // and ask for the date instead of refusing the tap.
   const uploadDocument = (source: 'camera' | 'library' | 'file') => void run(async () => {
     const documentKind = kind;
+    if (source !== 'camera' && cameraOnlyKinds.includes(documentKind)) throw new Error(CAMERA_ONLY_NOTE);
     let file: {uri: string; mime: string; bytes: number; name: string};
     if (source === 'file') {
       const driverPhoto = driverPhotoKinds.includes(documentKind);
@@ -237,8 +243,9 @@ export function NativeProviderAccount({onAsk, token, route = '', onClose, onOpen
    <Pressable accessibilityRole="button" accessibilityLabel="Send document" disabled={busy||provider.is_active===false} onPress={sendPicked} style={{backgroundColor:c.accent,borderRadius:12,padding:15,alignItems:'center',opacity:busy||verificationExpiryError(kind,expiresOn.trim(),Date.now(),documentLegacy)?.6:1}}><Text style={{color:c.dark?'#08261D':'#FFFFFF',fontWeight:'700'}}>{busy?'Sending…':'Send document'}</Text></Pressable>
   </> : <>
    {button('Take a photo',()=>uploadDocument('camera'),provider.is_active===false||loading)}
+   {cameraOnlyKinds.includes(kind)?<Text style={{color:c.muted}}>{CAMERA_ONLY_NOTE}</Text>:<>
    {button('Choose from Gallery / Photos',()=>uploadDocument('library'),provider.is_active===false||loading)}
-   {button('Choose a file (PDF or photo)',()=>uploadDocument('file'),provider.is_active===false||loading)}
+   {button('Choose a file (PDF or photo)',()=>uploadDocument('file'),provider.is_active===false||loading)}</>}
   </>}
   {!!error && <Text accessibilityRole="alert" style={{color:c.danger}}>{error}</Text>}
   <Text style={{fontSize:12,color:c.muted}}>Drivers and riders must send photos. Other people can send a photo or a PDF. The file must be 10 MB or less. If you do not see your file, go back and choose the other one (Gallery or Files).</Text>
