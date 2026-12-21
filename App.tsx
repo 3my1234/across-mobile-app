@@ -2112,6 +2112,10 @@ function AcrossApp() {
                   <Ionicons name="calendar" size={14} color="#FFFFFF" />
                   <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 12 }}>Events</Text>
                 </Pressable>
+                {!!token && <Pressable accessibilityRole="button" accessibilityLabel="Saved adverts" onPress={() => setShowSaved(true)} style={{ height: 32, paddingHorizontal: 14, borderRadius: 999, flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderColor: theme.color("#E8E8E8", "borderColor"), backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
+                  <Ionicons name="bookmark" size={13} color={theme.color("#C99A00", "color")} />
+                  <Text style={{ color: theme.color("#595959", "color"), fontWeight: "800", fontSize: 12 }}>Saved</Text>
+                </Pressable>}
                 {categories.map(cat => (
                   <Pressable key={cat} style={[{ height: 32, paddingHorizontal: 14, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.color("#E8E8E8", "borderColor"), backgroundColor: theme.color("#FFFFFF", "backgroundColor") }, selectedCategory === cat && { borderColor: theme.color("#FF4747", "borderColor"), backgroundColor: theme.color("#FFF1F1", "backgroundColor") }]} onPress={() => setSelectedCategory(cat)}>
                     <Text style={[{ color: theme.color("#595959", "color"), fontWeight: "800", fontSize: 12 }, selectedCategory === cat && { color: theme.color("#FF4747", "color") }]}>{cat}</Text>
@@ -2393,7 +2397,7 @@ function AcrossApp() {
       </>}
       {!providerWorkspaceVisible && selectedProduct && <ProductDetailScreen key={selectedProduct.id + (token || '')} getCartQuantity={getCartQuantity} product={selectedProduct} destination={{ country_code: catalogCountry, state: catalogState, city: catalogCity }} token={token} cartQuantity={getCartQuantity(selectedProduct.sku)} onClose={() => setSelectedProduct(null)} onAdd={addToCart} onRemove={removeFromCart} onProductChange={updateProductSnapshot} onSelectProduct={setSelectedProduct} onOpenService={openDiscoveryService} onManageListing={manageOwnListing} />}
       {ask&&token&&<AskATL token={token} role={ask.role} screen={ask.screen} onClose={()=>setAsk(null)} onGo={target=>askGoLatest.current(target)}/>}
-      <SponsoredViewerHost token={token} active={stage==='app'&&!providerWorkspaceVisible&&!showSettings}/>
+      <SponsoredViewerHost token={token} active={stage==='app'&&!providerWorkspaceVisible&&!showSettings} onOpenSaved={()=>setShowSaved(true)}/>
       {advertOpening&&<View accessibilityLiveRegion="polite" style={{position:'absolute',top:0,left:0,right:0,bottom:0,zIndex:1000,elevation:1000,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.color('#FFFFFF','backgroundColor')}}><ActivityIndicator size="large" color="#16A34A"/><Text style={{fontWeight:'700',color:theme.color('#1F2A27')}}>Opening the advert…</Text></View>}
       <Modal visible={showSettings} animationType="slide" onRequestClose={returnToProvider}><View style={{flex:1,paddingTop:insets.top,backgroundColor:accountColors.background}}>
         <View style={{flexDirection:'row',alignItems:'center',padding:12,gap:12}}><Pressable onPress={returnToProvider} accessibilityLabel="Close settings" style={{padding:10}}><Ionicons name="arrow-back" size={24} color={accountColors.text}/></Pressable><Ionicons name="settings-outline" size={24} color={accountColors.accent}/><Text preserveTypography style={{fontSize:22,fontWeight:'700'}}>Settings</Text></View>

@@ -170,7 +170,7 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  if(preload)return null;
  return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
-export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
+export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onOpenSaved?:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
  const [feed,setFeed]=useState(()=>sponsoredCards(cards,selected));
  const [cacheReady,setCacheReady]=useState<boolean|null>(null);
@@ -266,6 +266,9 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[feed,index,foreground]);
  useEffect(()=>{if(!foreground){askedMine.current.clear();countsAt.current.clear();}},[foreground]);
+ const [savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const flashSaved=()=>{if(savedTimer.current)clearTimeout(savedTimer.current);setSavedBar(true);savedTimer.current=setTimeout(()=>{if(alive.current)setSavedBar(false);},4000);};
+ useEffect(()=>()=>{if(savedTimer.current)clearTimeout(savedTimer.current);},[]);
  async function react(item:DiscoveryCard,reaction:AdvertReaction) {
   if(!token){Alert.alert('Please sign in',reaction==='love'?'Sign in to love adverts.':'Sign in to save adverts.');return;}
   const key=adKey(item),busyKey=key+':'+reaction;
@@ -276,6 +279,8 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
   // Change at once, like TikTok; put it back if the server says no.
   noteReactionChange(key);
   show(!was,Math.max(0,base+(was?-1:1)));
+  // "Saved · View all": a saved advert is easy to find again.
+  if(reaction==='save'&&!was&&onOpenSaved)flashSaved();
   try{const total=await setAdvertReaction(token,item.kind,item.id,reaction,!was);noteReactionChange(key);show(!was,total);}
   catch(error){noteReactionChange(key);show(was,base);if(!alive.current)return;Alert.alert(reaction==='love'?'Your heart did not save':'The advert was not saved',error instanceof Error?error.message:'Please try again.');}
   finally{reacting.current.delete(busyKey);}
@@ -346,6 +351,9 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
     <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored</Text>
     {!!sponsoredVideo(card)&&!sides[adKey(card)]&&<><Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} onPress={()=>setPaused(value=>!value)} style={styles.icon}><Ionicons name={paused?'play':'pause'} size={22} color="#FFF"/></Pressable><Pressable accessibilityRole="button" accessibilityLabel={muted?'Turn sound on':'Turn sound off'} onPress={()=>setSound({id:card.id,muted:!muted})} style={styles.icon}><Ionicons name={muted?'volume-mute':'volume-high'} size={22} color="#FFF"/></Pressable></>}
    </View>}
+   {savedBar&&!commentsFor&&!chat&&<Pressable accessibilityRole="button" accessibilityLabel="Saved. View all saved adverts" onPress={()=>{setSavedBar(false);onClose();onOpenSaved?.();}} style={[styles.savedBar,{bottom:inset.bottom+24}]}>
+    <Ionicons name="bookmark" size={18} color="#FFD84D"/><Text style={styles.savedText}>Saved</Text><Text style={styles.savedDot}>·</Text><Text style={styles.savedLink}>View all</Text>
+   </Pressable>}
    {commentsFor&&!chat&&<AdvertCommentsSheet key={adKey(commentsFor)} token={token} card={commentsFor} total={counts[adKey(commentsFor)]?.comment??(Number(commentsFor.stats?.comments)||0)} onTotal={total=>setCommentTotal(adKey(commentsFor),total)} onClose={()=>setCommentsFor(null)}/>}
    {chat&&token&&<View style={[StyleSheet.absoluteFill,{paddingTop:inset.top,backgroundColor:'#061C16'}]}><ProductSellerChat key={`${token}:${chat.kind}:${chat.id}`} product={{id:chat.id,title:chat.title,provider_name:chat.provider_name,provider_identity:chat.provider_identity}} service={chat.kind==='service'} flightService={flightsOpenNow()&&isFlightService((chat.categories||[]).join(' '),chat.title)} token={token} onClose={()=>setChat(null)}/></View>}
   </View>
@@ -353,6 +361,8 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onDetails,m
 }
 const shadow={textShadowColor:'#000000B0',textShadowRadius:4,textShadowOffset:{width:0,height:1}};
 const styles=StyleSheet.create({
+ savedBar:{position:'absolute',alignSelf:'center',flexDirection:'row',alignItems:'center',gap:8,minHeight:44,paddingHorizontal:18,borderRadius:22,backgroundColor:'rgba(0,0,0,.82)'},
+ savedText:{color:'#FFF',fontSize:15,fontWeight:'700'},savedDot:{color:'#FFF',fontSize:15},savedLink:{color:'#FFD84D',fontSize:15,fontWeight:'800'},
  header:{position:'absolute',left:12,right:12,flexDirection:'row',alignItems:'center',gap:8},
  icon:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:24,backgroundColor:'#000000A0'},
  // See-through glass: a light dark tint and a thin edge, so the video stays visible behind it.

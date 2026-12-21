@@ -16,12 +16,12 @@ export function openSponsoredViewer(request:SponsoredViewerRequest){const previo
 export function closeSponsoredViewer(){const previous=current;if(!previous)return;current=null;previous.onClosed?.();emit();}
 export const sponsoredViewerOpen=()=>!!current;
 
-export function SponsoredViewerHost({token,active}:{token:string|null;active:boolean}){
+export function SponsoredViewerHost({token,active,onOpenSaved}:{token:string|null;active:boolean;onOpenSaved?:()=>void}){
  const [state,setState]=useState({request:current,opened});
  useEffect(()=>{const listener=()=>setState({request:current,opened});listeners.add(listener);listener();return()=>{listeners.delete(listener);};},[]);
  const request=state.request;
  // Signing out or switching account closes an advert opened by the earlier account.
  useEffect(()=>{if(request&&request.owner!==token)closeSponsoredViewer();},[request,token]);
  if(!request||request.owner!==token)return null;
- return <SponsoredViewer key={state.opened} market={request.market} cards={request.cards} selected={request.selected} token={request.owner} active={active} onClose={closeSponsoredViewer} onDetails={request.onDetails}/>;
+ return <SponsoredViewer key={state.opened} market={request.market} cards={request.cards} selected={request.selected} token={request.owner} active={active} onClose={closeSponsoredViewer} onOpenSaved={onOpenSaved} onDetails={request.onDetails}/>;
 }
