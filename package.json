@@ -25,7 +25,8 @@
     "check:provider-staging": "node scripts/check-provider-staging.cjs",
     "eas-build-pre-install": "node scripts/check-release-distribution.cjs",
     "test:media-promotions": "node scripts/test-media-library-picker.cjs && node scripts/test-promoted-carousel.cjs && node scripts/test-sponsored-viewer.cjs",
-    "test:google-auth": "node scripts/test-google-session-request.cjs && node scripts/test-login-screen-integration.cjs && node scripts/test-auth-workspace.cjs"
+    "test:google-auth": "node scripts/test-google-session-request.cjs && node scripts/test-login-screen-integration.cjs && node scripts/test-auth-workspace.cjs",
+    "test:feed-layout": "node scripts/test-feed-layout.cjs"
   },
   "dependencies": {
     "@ethersproject/shims": "^5.8.0",

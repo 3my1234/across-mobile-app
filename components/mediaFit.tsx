@@ -36,7 +36,18 @@ export function useBoxSize(initial?: Size | null) {
 // When it is shown whole (contain), the empty space is filled with a blurred,
 // darkened copy of the same photo instead of plain bars. Full-screen viewers
 // pass backdrop="none" to keep the classic black.
-export function FitImage({backdrop = 'blur', ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop?: 'blur' | 'none'}) {
+// Feed rule (owner, Dec 2026): a tall photo or video fills the screen; a square or wide
+// one is shown whole at the TOP on a plain dark fill, and the details sit below it.
+export function topBox(media: Size | null | undefined, box: Size | null | undefined, top: number) {
+  if (!media || !box || tiktokFit(media, box) === 'cover') return null;
+  const height = Math.min(box.width * media.height / media.width, Math.max(160, box.height * 0.6 - top));
+  return {position: 'absolute' as const, left: 0, right: 0, top, height};
+}
+
+export function FitImage({backdrop = 'blur', top = 0, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop?: 'blur' | 'none' | 'top'; top?: number}) {
+  return backdrop === 'top' ? <TopImage top={top} {...props}/> : <ClassicImage backdrop={backdrop} {...props}/>;
+}
+function ClassicImage({backdrop, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop: 'blur' | 'none'}) {
   const [media, setMedia] = useState<Size | null>(null);
   const [box, onLayout] = useBoxSize();
   const fit = tiktokFit(media, box);
@@ -48,5 +59,15 @@ export function FitImage({backdrop = 'blur', ...props}: React.ComponentProps<typ
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.28)'}]}/>
     </>}
     {main}
+  </View>;
+}
+
+// Shown whole at the top of a plain dark page when its shape is not close to the screen's.
+function TopImage({top, ...props}: React.ComponentProps<typeof ResilientImage> & {top: number}) {
+  const [media, setMedia] = useState<Size | null>(null);
+  const [box, onLayout] = useBoxSize();
+  const placed = topBox(media, box, top);
+  return <View style={[props.style, {overflow: 'hidden', backgroundColor: '#050A08'}]} onLayout={event => {onLayout(event); props.onLayout?.(event);}}>
+    <ResilientImage {...props} style={[placed || StyleSheet.absoluteFill, {backgroundColor: 'transparent'}]} resizeMode={placed ? 'contain' : tiktokFit(media, box)} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>
   </View>;
 }
