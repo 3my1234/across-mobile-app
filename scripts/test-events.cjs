@@ -35,6 +35,7 @@ assert.match(app,/if\(destination\.tab==='event'\)\{[^}]*setEventsView\(\{open:t
 assert.match(app,/const eventId=eventLinkTarget\(url\);if\(eventId\)\{closeSponsoredViewer\(\);setPendingEvent\(eventId\);return;\}/,'a shared event link opens the event');
 const work=read('components/ProviderWorkspace.tsx');
 assert.match(work,/view === 'events' \? <NativeProviderEvents embedded/,'businesses manage events from My business');
+assert.match(read('components/NativeProviderEvents.tsx'),/stream-upload'[^\n]*purpose:'event'/,'event videos ask the server for the 2 minute event limit');
 const sheet=read('components/AdvertCommentsSheet.tsx');
 assert.match(sheet,/thumbs-down/);assert.doesNotMatch(sheet,/dislikes/,'the thumbs-down count is never shown');
 console.log('Events passed: share links, reminder routing, filters, dates, prices, form checks, Home button, business screen, comment votes.');

@@ -91,7 +91,7 @@ function EventForm({token, existing, onSaved, onClose}:{token:string;existing:At
       setVideo({phase:'Uploading', percent:0});
       let verified:{url?:string;thumbnail_url?:string};
       if (stream) {
-        const reserved = await providerRequest(token, '/providers/me/videos/stream-upload', {method:'POST', body:JSON.stringify({upload_length:prepared.fileSize, filename:prepared.fileName, upload_methods:videoUploadMethods})});
+        const reserved = await providerRequest(token, '/providers/me/videos/stream-upload', {method:'POST', body:JSON.stringify({upload_length:prepared.fileSize, filename:prepared.fileName, upload_methods:videoUploadMethods, purpose:'event'})});
         await uploadReservedVideo(reserved, {uri:prepared.uri, name:prepared.fileName, type:prepared.mimeType}, prepared.fileSize, controller.signal, percent => live() && setVideo({phase:'Uploading', percent}));
         cleanup(); cleanup = () => {};
         setVideo({phase:'Getting it ready', percent:100});
