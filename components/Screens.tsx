@@ -184,7 +184,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                   <Ionicons name="mail-outline" size={18} color={theme.color("#202725")} />
                   <Text style={s.authEmailButtonText}>Sign in with email</Text>
                 </Pressable>
-                <Text style={s.authTerms}>By continuing, you agree to ATL XpresATL Xpres&apos;apos; terms and privacy policy.</Text>
+                <Text style={s.authTerms}>By continuing, you agree to ATL Xpres&apos; terms and privacy policy.</Text>
                 </View>
               </>
             ) : (

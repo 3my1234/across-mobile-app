@@ -80,6 +80,7 @@ function EventForm({token, existing, onSaved, onClose}:{token:string;existing:At
       const plan:PostPolicy = await providerRequest(token, '/providers/me/post-policy', streamPolicyRequest);
       if (plan.video_uploads_paused) throw Error('You cannot add new videos right now. Please try later.');
       if (!plan.max_videos) throw Error('Videos open once our team approves your business.');
+      if (plan.next_video_message) throw Error(plan.next_video_message);
       const limits = {...plan, max_video_seconds:EVENT_VIDEO_SECONDS};
       const result = await chooseLibraryMedia({mediaTypes:['videos'], quality:1, allowsEditing:false});
       if (result.canceled || !result.assets[0] || !live()) return;

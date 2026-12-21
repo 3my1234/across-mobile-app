@@ -18,14 +18,14 @@ const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
  const recovered=await prepare(original,limits,new AbortController().signal);recovered.cleanup();
  sourceDuration=20;outputDuration=20;const short=await prepare({...original,duration:20000},limits,new AbortController().signal);short.cleanup();assert.equal(calls.at(-1).options.maxSize,1920);assert.equal(calls.at(-1).options.bitrate,4000000);sourceDuration=180;outputDuration=180;
 
- // Stream mode (Cloudflare Stream, 10 minutes): light recordings upload untouched; heavy ones drop to ~720p/2.5Mbps.
+ // Stream mode (Cloudflare Stream, 10 minutes): light recordings upload untouched; heavy ones drop to 1080p/4Mbps (the server's 1080p size needs a 1080p upload).
  const streamLimits={max_video_seconds:600,max_video_bytes:1024*1024*1024},savedSize=original.fileSize;
  sourceWidth=1280;sourceHeight=720;sourceDuration=600;original.fileSize=150*1024*1024;let before=calls.length;
  const light=await prepare({...original,duration:600000},streamLimits,new AbortController().signal,()=>{},'stream');
  assert.equal(light.uri,original.uri,'light recording uploads as-is');assert.equal(calls.length,before,'no phone encoding');assert.equal(light.fileSize,original.fileSize);assert.equal(light.mimeType,'video/quicktime');light.cleanup();assert.ok(!deleted.includes(original.uri));
  sourceWidth=1920;sourceHeight=1080;original.fileSize=1200*1024*1024;outputDuration=600;outputSize=190*1024*1024;
  const heavy=await prepare({...original,duration:600000},streamLimits,new AbortController().signal,()=>{},'stream');
- assert.equal(heavy.uri,encoded);assert.ok(calls.at(-1).options.bitrate<=2500000);assert.equal(calls.at(-1).options.maxSize,1280);heavy.cleanup();
+ assert.equal(heavy.uri,encoded);assert.ok(calls.at(-1).options.bitrate<=4000000&&calls.at(-1).options.bitrate>=3000000);assert.equal(calls.at(-1).options.maxSize,1920,'a heavy 1080p phone recording uploads as 1080p');heavy.cleanup();
  await assert.rejects(prepare({...original,duration:601000},streamLimits,new AbortController().signal,()=>{},'stream'),/600 seconds/);
  await assert.rejects(prepare({...original,duration:200000},limits,new AbortController().signal),/180 seconds/,'storage mode keeps 180s');
  sourceWidth=3840;sourceHeight=2160;sourceDuration=180;outputDuration=180;outputSize=30*1024*1024;original.fileSize=savedSize;

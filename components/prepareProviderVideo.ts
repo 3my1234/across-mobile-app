@@ -11,8 +11,9 @@ function removeCopy(uri:string,original:string) {
  try{const file=new File(uri);if(file.exists)file.delete();}catch{/* OS cache eviction remains a fallback. */}
 }
 // Stream mode (Cloudflare Stream): up to 10 minutes / 1 GiB. Reasonable recordings
-// upload untouched; heavy ones are reduced to ~720p/2.5Mbps to spare mobile data.
-const streamSecondsCeiling=600,streamBytesCeiling=2*1024*1024*1024,streamPassThroughRate=3500000,streamTargetRate=2500000;
+// upload untouched; heavy ones are reduced to 1080p/4Mbps (the server makes a 1080p
+// size only from 1080p uploads; 90 s is about 45 MB of data).
+const streamSecondsCeiling=600,streamBytesCeiling=2*1024*1024*1024,streamPassThroughRate=5000000,streamTargetRate=4000000;
 export async function prepareProviderVideo(input:Input,limits:Limits,signal:AbortSignal,progress:(percent:number)=>void=()=>{},mode:'storage'|'stream'='storage') {
  if(preparing)throw Error('Another video is still being worked on. Please wait.');
  if(signal.aborted)throw Error('Video stopped.');
