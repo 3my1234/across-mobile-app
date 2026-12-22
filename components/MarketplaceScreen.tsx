@@ -31,8 +31,6 @@ import {ActivityIndicator,
   Linking,
   Platform,
   Pressable,
-  RefreshControl,
-
   StyleSheet,
 
 
@@ -46,6 +44,7 @@ import { ServiceReviews } from "./ServiceReviews";
 import { fetchWithTimeout, fetchJSONWithTimeout, fetchHistoryJSON } from "./utils";
 import { freshCatalogURL, useCatalogFreshness } from "./catalogFreshness";
 import { filterNearbySnapshot, readCachedContact, readNearbySnapshot, writeCachedContact, writeNearbySnapshot } from "./nearbyCache";
+import {AtlRefreshControl} from './AtlLoader';
 
 type Listing = {
   id: string;
@@ -819,7 +818,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
               initialNumToRender={9}
               maxToRenderPerBatch={6}
               windowSize={5}
-              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadListings(true)} tintColor="#FF4747" />}
+              refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => void loadListings(true)} tintColor="#FF4747" />}
               onEndReached={() => { if (active && listingCursor && !loadingMore) void loadListings(false, listingCursor); }}
               onEndReachedThreshold={0.35}
               contentContainerStyle={{ padding: 8, paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 24 }}
@@ -850,7 +849,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         <FlatList
           data={requests}
           keyExtractor={item => item.id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadRequests(true)} tintColor="#FF4747" />}
+          refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => void loadRequests(true)} tintColor="#FF4747" />}
           onEndReached={() => { if (requestCursor && !loadingMore) void loadRequests(false, requestCursor); }}
           onEndReachedThreshold={0.35}
           contentContainerStyle={{ padding: 12, paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 24 }}
@@ -880,7 +879,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
           data={conversations}
           keyExtractor={item => item.id}
           ListHeaderComponent={error && conversations.length ? <Text accessibilityRole="alert" style={styles.fieldHelp}>{error}</Text> : null}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadConversations(true)} tintColor="#FF4747" />}
+          refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => void loadConversations(true)} tintColor="#FF4747" />}
           contentContainerStyle={{ padding: 12, paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 24 }}
           renderItem={({ item }) => (
             <Pressable style={[styles.requestCard,!!item.unread_count && styles.unreadCard]} onPress={() => void openConversation(item)}>

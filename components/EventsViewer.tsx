@@ -15,6 +15,7 @@ import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {currentForegroundLocation} from './foregroundLocation';
 import {eventLink} from './shareLinks';
 import {eventMapUrl, eventPrice, eventWhen, getEvent, linkSite, listEvents, loveEvent, myGoingEvents, removeEvent, reportEvent, setGoing, type AtlEvent, type EventFilter} from './eventsApi';
+import {AtlLetters} from './AtlLoader';
 
 type Tab = 'all' | 'weekend' | 'today' | 'near' | 'going';
 const TABS:{key:Tab;label:string}[] = [{key:'all', label:'All'}, {key:'weekend', label:'This weekend'}, {key:'today', label:'Today'}, {key:'near', label:'Near me'}, {key:'going', label:"I'm going"}];
@@ -194,7 +195,7 @@ export function EventsViewer({token, visible, initialEventId, onClose}:{token:st
         onEndReached={() => {if (next && !loading) void load(tab, next);}} onEndReachedThreshold={1.5}
         renderItem={({item, index}) => <EventPage event={item} active={visible && !commentsFor && index === active} width={width} height={height} bottomInset={insets.bottom} busy={busy === item.id}
           onGoing={() => void toggleGoing(item)} onLove={() => void toggleLove(item)} onComments={() => setCommentsFor(item)} onShare={() => share(item)} onMore={() => more(item)} onPinch={setPinching}/>}/>
-      {(loading && !items.length) && <View style={styles.center}><ActivityIndicator color="#FFF" size="large"/></View>}
+      {(loading && !items.length) && <View style={styles.center}><AtlLetters size={40}/></View>}
       {!!error && !items.length && <Pressable accessibilityRole="button" onPress={() => void load(tab)} style={styles.center}><Ionicons name="refresh" size={28} color="#FFF"/><Text style={styles.message}>{error}</Text></Pressable>}
       {empty && <View style={styles.center}><Ionicons name="calendar-outline" size={40} color="#FFF"/>
         <Text style={styles.message}>{tab === 'going' ? "You haven't joined any events yet. Tap \"I'm going\" on an event." : tab === 'near' ? 'No events near you yet.' : 'No events here yet.'}</Text>

@@ -9,6 +9,7 @@ import { ThemedText as Text, ThemedTextInput as Input } from './ThemeProvider';
 import { useAccountDesign } from './AccountDesign';
 import { Job, jobWorkTypes, jobsRequest, jobDomain, jobPay, jobMailURL, jobIsAvailable } from './jobsApi';
 import { JobDetails } from './JobDetails';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 export function JobsScreen({ token, active, onClose, onConversation, initialJobId = '' }: {
     token: string;
     active: boolean;
@@ -29,6 +30,7 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
     visible.current = active;
     useEffect(() => { live.current = true; return () => { live.current = false; epoch.current++; }; }, []);
     useEffect(() => { setJob(null); setItems([]); setMessage(''); setNotice(''); setError(''); failedJob.current=''; application.current = null; }, [token]);
+    const pull = usePullRefresh(() => load());
     const load = useCallback(async (next = '') => { if (!visible.current)
         return; const version = ++epoch.current; setLoading(true); setError(''); try {
         const params = new URLSearchParams({ search: query.search, location: query.location, work_type: query.work, limit: '25' });
@@ -156,7 +158,7 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
         }
         setDialog(null);
     };
-    return <View style={{ flex: 1, backgroundColor: c.background }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 30 }}>{button(job ? 'Back to jobs' : 'Back to Explore', () => { setError(''); setNotice(''); failedJob.current=''; if (job) {
+    return <View style={{ flex: 1, backgroundColor: c.background }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 30 }} refreshControl={<AtlRefreshControl {...pull} enabled={!job}/>}>{button(job ? 'Back to jobs' : 'Back to Explore', () => { setError(''); setNotice(''); failedJob.current=''; if (job) {
         setJob(null);
         void load();
     }

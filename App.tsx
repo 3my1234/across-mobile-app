@@ -63,8 +63,7 @@ import {OfflineBar} from './components/OfflineBar';
 import Constants from "expo-constants";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import {ActivityIndicator, Alert, Animated, AppState, Dimensions, Image,
-  findNodeHandle, Keyboard, Modal, Platform, Pressable, RefreshControl,
-   type TextInput as NativeTextInput, Switch, View} from "react-native";
+  findNodeHandle, Keyboard, Modal, Platform, Pressable, type TextInput as NativeTextInput, Switch, View} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { usePrivy, PrivyProvider, useLoginWithOAuth } from "@privy-io/expo";
 import { Product, CartItem, Quote, OrderSummary, Tab, AuthMode, AppStage, SupportTicket, SupportMessage } from "./components/types";
@@ -95,6 +94,7 @@ import { cartOfferFingerprint, latestProductSnapshot, reconcileCart } from "./co
 import { cartGroupKey, groupCart, removePurchasedItems } from "./components/cartGroups";
 
 import { s as sharedStyles } from "./components/Styles";
+import {AtlLetters,AtlRefreshControl} from './components/AtlLoader';
 
 WebBrowser.maybeCompleteAuthSession();
 let notificationSoundEnabled = true;
@@ -2142,7 +2142,7 @@ function AcrossApp() {
           <Animated.FlatList data={homeItems} keyExtractor={item => item.slot || item.id} numColumns={homeColumns} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={5}
             contentContainerStyle={[s.productList, { paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} columnWrapperStyle={s.productRow}
             onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true, listener: (event: any) => {const y = event.nativeEvent.contentOffset.y, compact = y > 8, past = y > 220; if (compact !== homeCompactRef.current) {homeCompactRef.current = compact; setHomeCompact(compact);} if (past !== homeStripRef.current) {homeStripRef.current = past; setHomeStrip(past);}} })} scrollEventThrottle={16}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}
+            refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}
             ListHeaderComponent={<>{stockView !== 'international' && savedCatalogKey === `${catalogCountry}|${catalogState}|${catalogCity}` && <Text accessibilityLiveRegion="polite" style={{paddingHorizontal:14,paddingVertical:8,color:theme.color('#66736F')}}>You are seeing saved items. Connect to the internet to see the latest prices.</Text>}<DiscoverySections kind="product" owner={token} country={catalogCountry} state={catalogState} city={catalogCity} search={searchQuery || (selectedCategory === 'All' ? '' : selectedCategory)} active={activeTab === "home"&&!selectedProduct&&!providerWorkspaceVisible&&!showSettings&&!showNotifications&&!showReferrals} onOpen={openDiscoveryCard}/><View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, backgroundColor: theme.color("#FFFFFF", "backgroundColor") }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <Text style={{ color: theme.color("#191919", "color"), fontSize: 13, fontWeight: "800" }}>{stockView === "international" ? "Ships from abroad" : stockView === "local" ? "In your country" : "All products"}</Text>
@@ -2169,7 +2169,7 @@ function AcrossApp() {
         {activeTab === "account" && !showPaymentHistory && (
           <KeyboardFrame behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
           {!editingProfile && <View style={{backgroundColor: accountColors.background}}><SponsoredStrip owner={token} active={!showSettings && !providerWorkspaceVisible}/></View>}
-          <ScrollView ref={accountScrollRef} alwaysBounceVertical keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets style={{backgroundColor:accountColors.background}} contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: keyboardVisible ? 180 : bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}>
+          <ScrollView ref={accountScrollRef} alwaysBounceVertical keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets style={{backgroundColor:accountColors.background}} contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: keyboardVisible ? 180 : bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}>
             <View style={[s.accountHero,{backgroundColor:accountColors.surface,borderWidth:1,borderColor:accountColors.line,borderRadius:18}]}>
               <Pressable onPress={pickAvatar} disabled={avatarUploading} accessibilityLabel={avatarUploading ? "Uploading your picture" : "Change profile picture"}>
                 {avatarUploading && <View style={{ position: "absolute", zIndex: 2, width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "#00000066" }}><ActivityIndicator color="#FFF" /></View>}
@@ -2225,7 +2225,7 @@ function AcrossApp() {
         )}
 
         {activeTab === "track" && (
-          <ScrollView ref={trackScrollRef} alwaysBounceVertical contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}>
+          <ScrollView ref={trackScrollRef} alwaysBounceVertical contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}>
             <View style={s.panel}><Text style={s.kicker}>Orders</Text><Text style={s.panelTitle}>What you bought and where it is</Text></View>
             {orders.length === 0 ? (
               <View style={s.panel}><Text style={{ color: theme.color("#8C8C8C", "color") }}>No orders found yet. If you just paid, pull down to refresh.</Text></View>
@@ -2301,7 +2301,7 @@ function AcrossApp() {
             keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
             automaticallyAdjustKeyboardInsets
             contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: keyboardVisible ? 180 : bottomInset + BOTTOM_NAV_HEIGHT + 16 }]}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(true); }} tintColor="#FF4747" />}
+            refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(true); }} tintColor="#FF4747" />}
           >
               <View>
                 <View style={s.panel}>
@@ -2398,7 +2398,7 @@ function AcrossApp() {
       {!providerWorkspaceVisible && selectedProduct && <ProductDetailScreen key={selectedProduct.id + (token || '')} getCartQuantity={getCartQuantity} product={selectedProduct} destination={{ country_code: catalogCountry, state: catalogState, city: catalogCity }} token={token} cartQuantity={getCartQuantity(selectedProduct.sku)} onClose={() => setSelectedProduct(null)} onAdd={addToCart} onRemove={removeFromCart} onProductChange={updateProductSnapshot} onSelectProduct={setSelectedProduct} onOpenService={openDiscoveryService} onManageListing={manageOwnListing} />}
       {ask&&token&&<AskATL token={token} role={ask.role} screen={ask.screen} onClose={()=>setAsk(null)} onGo={target=>askGoLatest.current(target)}/>}
       <SponsoredViewerHost token={token} active={stage==='app'&&!providerWorkspaceVisible&&!showSettings} onOpenSaved={()=>setShowSaved(true)}/>
-      {advertOpening&&<View accessibilityLiveRegion="polite" style={{position:'absolute',top:0,left:0,right:0,bottom:0,zIndex:1000,elevation:1000,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.color('#FFFFFF','backgroundColor')}}><ActivityIndicator size="large" color="#16A34A"/><Text style={{fontWeight:'700',color:theme.color('#1F2A27')}}>Opening the advert…</Text></View>}
+      {advertOpening&&<View accessibilityLiveRegion="polite" style={{position:'absolute',top:0,left:0,right:0,bottom:0,zIndex:1000,elevation:1000,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.color('#FFFFFF','backgroundColor')}}><AtlLetters size={36} color="#0F7B5C"/><Text style={{fontWeight:'700',color:theme.color('#1F2A27')}}>Opening the advert…</Text></View>}
       <Modal visible={showSettings} animationType="slide" onRequestClose={returnToProvider}><View style={{flex:1,paddingTop:insets.top,backgroundColor:accountColors.background}}>
         <View style={{flexDirection:'row',alignItems:'center',padding:12,gap:12}}><Pressable onPress={returnToProvider} accessibilityLabel="Close settings" style={{padding:10}}><Ionicons name="arrow-back" size={24} color={accountColors.text}/></Pressable><Ionicons name="settings-outline" size={24} color={accountColors.accent}/><Text preserveTypography style={{fontSize:22,fontWeight:'700'}}>Settings</Text></View>
         <ScrollView contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24}}>

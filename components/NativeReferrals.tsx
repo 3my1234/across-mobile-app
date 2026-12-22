@@ -6,6 +6,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useAccountDesign} from './AccountDesign';
 import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {chooseCustomReferralCode, loadReferralSummary, ReferralSummary} from './referralApi';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 
 export function NativeReferrals({embedded = false, token, onClose, onOpenXP}: {embedded?: boolean; token: string; onClose: () => void; onOpenXP: () => void}) {
   const c = useAccountDesign(), safeInsets = useSafeAreaInsets(), insets = embedded ? {top: 0, bottom: 0} : safeInsets;
@@ -13,6 +14,7 @@ export function NativeReferrals({embedded = false, token, onClose, onOpenXP}: {e
   const [custom,setCustom]=useState(''),[saving,setSaving]=useState(false),[recoveryRequired,setRecoveryRequired]=useState(false);
   const epoch = useRef(0), flight = useRef(false);
   const invalidate = useCallback(() => {epoch.current++; flight.current = false;}, []);
+  const pull = usePullRefresh(() => load());
   const load = useCallback(async () => {
     if (flight.current) return; flight.current = true; const version = ++epoch.current; setLoading(true); setError('');
     try {const next = await loadReferralSummary(token); if (version === epoch.current) {setSummary(next);setRecoveryRequired(false);}}
@@ -41,7 +43,7 @@ export function NativeReferrals({embedded = false, token, onClose, onOpenXP}: {e
   }
   const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" disabled={disabled||saving} onPress={action} style={{padding: 14, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.soft}}><Text>{label}</Text></Pressable>;
   const share = () => {if (summary) void Share.share({message: `Join ATL Xpres as a customer or provider. Enter my referral code ${summary.custom_code||summary.code} when creating your new account, then verify your email. Visit https://atlxpres.com to learn about ATL Xpres.`}).catch(() => setError('Sharing did not open. You can copy your code instead.'));};
-  return <ProviderPanel embedded={embedded} onClose={onClose}><View style={{flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: c.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 16}}>
+  return <ProviderPanel embedded={embedded} onClose={onClose}><View style={{flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: c.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 16}} refreshControl={<AtlRefreshControl {...pull}/>}>
     {button('Back', onClose)}<Text style={{fontSize: 24, fontWeight: '700'}}>Invite people and earn XP</Text>
     {loading && <ActivityIndicator/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
     {summary && <><Text>Your invite code</Text><Text selectable style={{fontSize: 23, fontWeight: '700', letterSpacing: 2}}>{summary.custom_code||summary.code}</Text>{button('Share with people', share)}

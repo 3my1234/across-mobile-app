@@ -5,11 +5,12 @@ import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
 import {ThemedText as Text,useTheme} from './ThemeProvider';
 import {noteCounts,noteMine,noteReactionChange,savedAdverts,setAdvertReaction,type SavedAdvert} from './advertReactions';
+import {AtlPageLoader,AtlRefreshControl} from './AtlLoader';
 
 // The adverts a customer saved with the bookmark on the full-screen adverts.
 export function SavedAdverts({token,onClose,onOpen}:{token:string;onClose:()=>void;onOpen:(item:SavedAdvert)=>void}) {
  const theme=useTheme(),inset=useSafeAreaInsets();
- const [items,setItems]=useState<SavedAdvert[]|null>(null),[error,setError]=useState(''),[removing,setRemoving]=useState('');
+ const [items,setItems]=useState<SavedAdvert[]|null>(null),[error,setError]=useState(''),[removing,setRemoving]=useState(''),[reloading,setReloading]=useState(false);
  const load=useCallback(async()=>{setError('');try{setItems(await savedAdverts(token));}catch(loadError){setError(loadError instanceof Error?loadError.message:'Your saved adverts did not load.');setItems(current=>current||[]);}},[token]);
  useEffect(()=>{void load();},[load]);
  async function remove(item:SavedAdvert) {
@@ -20,17 +21,17 @@ export function SavedAdverts({token,onClose,onOpen}:{token:string;onClose:()=>vo
  }
  const price=(item:SavedAdvert)=>item.price===null||item.price===undefined?'Ask for the price':`${item.currency} ${Number(item.price).toLocaleString('en-NG')}`;
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-  <View style={{flex:1,paddingTop:inset.top,backgroundColor:theme.color('#F6F8F7','backgroundColor')}}>
+  <View style={{flex:1,paddingTop:inset.top,backgroundColor:theme.color('#F5F7F6','backgroundColor')}}>
    <View style={styles.header}>
     <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}><Ionicons name="chevron-back" size={26} color={theme.color('#191919')}/></Pressable>
     <Text style={styles.heading}>Saved adverts</Text>
    </View>
-   {items===null?<ActivityIndicator style={{marginTop:40}}/>:
-   <FlatList data={items} keyExtractor={item=>item.kind+':'+item.id} contentContainerStyle={{padding:14,gap:10,paddingBottom:inset.bottom+24}} onRefresh={()=>void load()} refreshing={false}
+   {items===null?<AtlPageLoader/>:
+   <FlatList data={items} keyExtractor={item=>item.kind+':'+item.id} contentContainerStyle={{padding:14,gap:10,paddingBottom:inset.bottom+24}} refreshControl={<AtlRefreshControl refreshing={reloading} onRefresh={()=>{setReloading(true);void load().finally(()=>setReloading(false));}}/>}
     ListHeaderComponent={error?<Pressable accessibilityRole="button" onPress={()=>void load()}><Text style={styles.error}>{error} Tap to try again.</Text></Pressable>:null}
     ListEmptyComponent={error?null:<View style={styles.empty}><Ionicons name="bookmark-outline" size={36} color={theme.color('#66736F')}/><Text style={styles.emptyTitle}>Nothing saved yet</Text><Text style={styles.meta}>Tap the bookmark on an advert to keep it here.</Text></View>}
     renderItem={({item})=><Pressable accessibilityRole="button" accessibilityLabel={item.available?`Open ${item.title}`:`${item.title||'This advert'} is no longer available`} disabled={!item.available} onPress={()=>onOpen(item)} style={[styles.row,{backgroundColor:theme.color('#FFFFFF','backgroundColor')},!item.available&&{opacity:.6}]}>
-     {item.image_urls?.[0]?<Image source={{uri:item.image_urls[0]}} style={styles.photo} contentFit="cover" accessible={false}/>:<View style={[styles.photo,{alignItems:'center',justifyContent:'center'}]}><Ionicons name="image-outline" size={22} color="#9AA5A1"/></View>}
+     {item.image_urls?.[0]?<Image source={{uri:item.image_urls[0]}} style={[styles.photo,{backgroundColor:theme.color('#E5E7EB','backgroundColor')}]} contentFit="cover" accessible={false}/>:<View style={[styles.photo,{alignItems:'center',justifyContent:'center',backgroundColor:theme.color('#E5E7EB','backgroundColor')}]}><Ionicons name="image-outline" size={22} color="#9AA5A1"/></View>}
      <View style={{flex:1,gap:2}}>
       <Text numberOfLines={2} style={styles.title}>{item.title||'Removed advert'}</Text>
       {!!item.provider_name&&<Text numberOfLines={1} style={styles.meta}>{item.provider_name}</Text>}

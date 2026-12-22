@@ -17,6 +17,7 @@ import {chooseLibraryMedia} from './mediaLibraryPicker';
 import {currentForegroundLocation} from './foregroundLocation';
 import type {PostPolicy} from './providerPublishingPolicy';
 import {EVENT_CATEGORIES, EVENT_VIDEO_SECONDS, draftFromEvent, emptyEventDraft, eventDraftError, eventPrice, eventWhen, myBusinessEvents, removeEvent, saveEvent, type AtlEvent, type EventDraft} from './eventsApi';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 
 const streamPolicyRequest = {headers:{'X-Video-Upload-Mode':'stream'}};
 const LENGTHS = [{hours:2, label:'2 hours'}, {hours:3, label:'3 hours'}, {hours:4, label:'4 hours'}, {hours:6, label:'6 hours'}, {hours:8, label:'8 hours'}, {hours:12, label:'12 hours'}, {hours:24, label:'All day'}, {hours:48, label:'2 days'}, {hours:72, label:'3 days'}];
@@ -214,6 +215,7 @@ export function NativeProviderEvents({token, embedded = false, onClose}:{token:s
   const [editing, setEditing] = useState<AtlEvent|'new'|null>(null);
   const alive = useRef(true);
   useEffect(() => () => {alive.current = false;}, []);
+  const pull = usePullRefresh(() => load());
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {const mine = await myBusinessEvents(token); if (alive.current) setItems(mine);}
@@ -234,7 +236,7 @@ export function NativeProviderEvents({token, embedded = false, onClose}:{token:s
   return <ProviderPanel embedded={embedded} onClose={editing ? () => setEditing(null) : onClose}>
     <View style={{flex:1, backgroundColor:c.background}}>
       {editing ? <EventForm token={token} existing={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => {setEditing(null); void load(); Alert.alert('Your event is live', 'People can now find it under Events.');}}/>
-        : <ScrollView contentContainerStyle={{padding:16, gap:12, paddingBottom:40}}>
+        : <ScrollView contentContainerStyle={{padding:16, gap:12, paddingBottom:40}} refreshControl={<AtlRefreshControl {...pull}/>}>
           <View style={{flexDirection:'row', alignItems:'center', gap:12}}>
             <Pressable accessibilityRole="button" onPress={onClose} hitSlop={10}><Text style={{color:c.accent, fontWeight:'700'}}>Back</Text></Pressable>
             <Text accessibilityRole="header" style={{fontSize:18, fontWeight:'800', flex:1}}>Events</Text>

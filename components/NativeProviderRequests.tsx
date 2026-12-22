@@ -12,6 +12,7 @@ import {FlightSummary} from './FlightRequestCard';
 import {flightStatusLabel} from './flightCards';
 import {loadBookingImages} from './providerBookingImages';
 import {ProviderPostImages} from './ProviderPostImages';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 
 export function NativeProviderRequests({embedded = false, token, onClose, requestID = ''}: {embedded?: boolean; token: string; onClose: () => void; requestID?: string}) {
   const c = useAccountDesign(), safeInsets = useSafeAreaInsets(), insets = embedded ? {top: 0, bottom: 0} : safeInsets;
@@ -24,6 +25,7 @@ export function NativeProviderRequests({embedded = false, token, onClose, reques
   const alive = useRef(true), generation = useRef(0), mutation = useRef(false), paging = useRef(false);
   const invalidate = useCallback(() => {generation.current++;}, []);
   useEffect(() => {alive.current = true; return () => {alive.current = false; invalidate();};}, [invalidate]);
+  const pull = usePullRefresh(() => load());
   const load = useCallback(async (next = '') => {
     if (next && paging.current) return;
     paging.current = true; const version = ++generation.current; setLoading(true); setPhotosLoading(false); setError('');
@@ -60,7 +62,7 @@ export function NativeProviderRequests({embedded = false, token, onClose, reques
   const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" accessibilityState={{disabled: disabled || busy}} disabled={disabled || busy} onPress={action} style={{padding: 12, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.soft, opacity: disabled ? .5 : 1}}><Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></Pressable>;
   return <ProviderPanel embedded={embedded} onClose={onClose}><KeyboardFrame bottomInset={insets.bottom} style={{flex: 1, paddingTop: insets.top, backgroundColor: c.background}}>
     <View style={{padding: 12, flexDirection: 'row', gap: 12, alignItems: 'center'}}>{button('Back', onClose)}<Text style={{fontSize: 20, fontWeight: '700'}}>Bookings and questions</Text></View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 12}}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 12}} refreshControl={<AtlRefreshControl {...pull}/>}>
       {target ? <>{button('All bookings and questions', () => setTarget(''))}<Text>From your notification</Text></> : <><Input accessibilityLabel="Search bookings and questions" value={search} editable={!busy} onChangeText={setSearch} placeholder="Customer or service" style={{padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 12}}/>
       {button('Search', () => {if (query === search) void load(); else setQuery(search);}, loading)}
       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6}}>{bookingFilters.map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{checked: status === value, disabled: busy}} disabled={busy} onPress={() => setStatus(value)} style={{padding: 10, borderRadius: 12, backgroundColor: status === value ? c.soft : c.surface}}><Text>{value || 'All'}</Text></Pressable>)}</View></>}

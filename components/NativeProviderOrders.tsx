@@ -11,6 +11,7 @@ import {KeyboardFrame} from './KeyboardFrame';
 import {providerRequest} from './nativeProviderApi';
 import {ProviderOrder, providerETADraft, providerOrderActions, providerOrderUpdate, TrackingDraft} from './providerOrderPolicy';
 import {NativeProviderFulfillmentTools} from './NativeProviderFulfillmentTools';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 
 export function NativeProviderOrders({embedded = false, token, onClose}: {embedded?: boolean; token: string; onClose: () => void}) {
   const c = useAccountDesign(), safeInsets = useSafeAreaInsets(), insets = embedded ? {top: 0, bottom: 0} : safeInsets;
@@ -22,6 +23,7 @@ export function NativeProviderOrders({embedded = false, token, onClose}: {embedd
   const alive = useRef(true), epoch = useRef(0), mutation = useRef(false), paging = useRef(false);
   const invalidate = useCallback(() => {epoch.current++;}, []);
   useEffect(() => {alive.current = true; return () => {alive.current = false; invalidate();};}, [invalidate]);
+  const pull = usePullRefresh(() => load());
   const load = useCallback(async (next = '') => {
     if (next && paging.current) return; paging.current = true; const version = ++epoch.current; setLoading(true); setError('');
     try {
@@ -47,7 +49,7 @@ export function NativeProviderOrders({embedded = false, token, onClose}: {embedd
   };
   const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" disabled={disabled || busy} accessibilityState={{disabled: disabled || busy}} onPress={action} style={{padding: 12, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.soft, opacity: disabled ? .5 : 1}}><Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></Pressable>;
   if (tools) return <NativeProviderFulfillmentTools embedded={embedded} token={token} onClose={() => {setTools(false); void load();}}/>;
-  return <ProviderPanel embedded={embedded} onClose={onClose}><KeyboardFrame bottomInset={insets.bottom} style={{flex: 1, paddingTop: insets.top, backgroundColor: c.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 12}}>
+  return <ProviderPanel embedded={embedded} onClose={onClose}><KeyboardFrame bottomInset={insets.bottom} style={{flex: 1, paddingTop: insets.top, backgroundColor: c.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 12}} refreshControl={<AtlRefreshControl {...pull}/>}>
     {button(editor ? 'Cancel' : 'Back', () => editor ? setEditor(null) : onClose())}<Text style={{fontSize: 20, fontWeight: '700'}}>Old paid orders</Text>
     <Text>Buyers now agree payment with sellers in chat. Orders that were paid before are still here.</Text>
     {(loading || busy) && <ActivityIndicator/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}

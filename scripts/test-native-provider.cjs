@@ -30,6 +30,7 @@ function load(path, dependencies = {}, globals = {}) {
   assert.equal(policy.nativeProviderView('view=profile&listing=11111111-1111-4111-8111-111111111111'),'legacy');
   assert.equal(policy.nativeProviderView('view=subscription'), 'subscription');
   assert.equal(policy.nativeProviderView('view=driver'), 'driver');
+  assert.equal(policy.nativeProviderView('view=more'), 'more', 'Back from Support returns to More, not "This link does not work"');
   assert.equal(policy.nativeProviderView('view=driver&ticket=invalid'), 'legacy');
   assert.equal(policy.nativeProviderView('view=support'), 'support');
   const supportTicket = '33333333-3333-4333-8333-333333333333';

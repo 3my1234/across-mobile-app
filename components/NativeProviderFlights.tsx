@@ -10,6 +10,7 @@ import {KeyboardFrame} from './KeyboardFrame';
 import {providerRequest} from './nativeProviderApi';
 import {FlightPlaces, FlightPrice} from './FlightMenu';
 import {FlightDraft, flightPayload, FlightRoute, flightTypeLabel} from './flightCards';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 
 const blank: FlightDraft = {flight_type: 'local', from_city: '', to_city: '', price: '', discount_price: '', is_active: true};
 
@@ -20,6 +21,7 @@ export function NativeProviderFlights({embedded = false, token, service, onClose
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const alive = useRef(true), working = useRef(false), path = `/providers/me/listings/${service.id}/flights`;
   useEffect(() => {alive.current = true; return () => {alive.current = false;};}, []);
+  const pull = usePullRefresh(() => load());
   const load = useCallback(async () => {
     try {const data = await providerRequest(token, path); if (alive.current) {setItems(data.items || []); setLimit(data.limit || 60); setError('');}}
     catch (problem) {if (alive.current) setError(problem instanceof Error ? problem.message : 'Your flights did not load. Please try again.');}
@@ -47,7 +49,7 @@ export function NativeProviderFlights({embedded = false, token, service, onClose
   const back = () => {if (busy) return; if (draft) {setDraft(null); setEditing(''); setError('');} else onClose();};
   return <ProviderPanel embedded={embedded} onClose={back}><KeyboardFrame bottomInset={inset.bottom} style={{flex: 1, paddingTop: inset.top, backgroundColor: c.background}}>
     <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, backgroundColor: c.surface}}><Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busy} onPress={back} style={{padding: 12}}><Ionicons name="arrow-back" size={24} color={c.accent}/></Pressable><View style={{flex: 1}}><Text style={{fontSize: 18, fontWeight: '800'}}>{draft ? editing ? 'Change this flight' : 'Add a flight' : 'My flights and prices'}</Text><Text numberOfLines={1} style={{fontSize: 12, color: c.muted}}>{service.title}</Text></View></View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 14}}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 14}} refreshControl={<AtlRefreshControl {...pull}/>}>
       {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite" style={{color: c.accent}}>{notice}</Text>}{busy && <ActivityIndicator color={c.accent}/>}
       {draft ? <>
         <Text style={{fontWeight: '700'}}>What kind of flight?</Text>

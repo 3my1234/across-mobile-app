@@ -3,7 +3,7 @@ const compile = code => ts.transpileModule(code, {compilerOptions: {module: ts.M
 let status = 200, body, held, responder; const alerts=[]; const calls = [], shared = []; const summary = {code: 'ABCDEF123456', pending_signups: 1, verified_signups: 1, paid_providers: 1, earned_xp: 500, signup_xp: 5, paid_provider_total_xp: 500, paid_provider_additional_xp: 495, minimum_withdrawal_xp: 1000};
 const readerCode = fs.readFileSync('components/utils.ts', 'utf8'); const reader = {exports: {}, AbortController, setTimeout, clearTimeout, fetch: async (url, init) => {calls.push({url, init}); if (held) await held; if(responder) await responder(url,init); return {status, ok: status === 200, json: async () => body};}};
 vm.runInNewContext(compile(readerCode.slice(readerCode.indexOf('export async function fetchJSONWithTimeout'), readerCode.indexOf('// Only history reads'))), reader);
-const api = {exports: {}, Error, require: name => name === './config' ? {API_URL: 'https://api.example.test'} : reader.exports}; vm.runInNewContext(compile(fs.readFileSync('components/referralApi.ts', 'utf8')), api);
+const api = {exports: {}, Error, require: name => name==='./AtlLoader'?require('./atlLoaderStub.cjs'):name === './config' ? {API_URL: 'https://api.example.test'} : reader.exports}; vm.runInNewContext(compile(fs.readFileSync('components/referralApi.ts', 'utf8')), api);
 let hooks = [], index = 0, effects = [], changed = false, tree, xpOpened = 0;
 const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 const react = {
@@ -13,7 +13,7 @@ const react = {
   useCallback: (fn, deps) => {const i = index++; if (!hooks[i] || !same(hooks[i].deps, deps)) hooks[i] = {deps, fn}; return hooks[i].fn;},
   useEffect: (fn, deps) => {const i = index++; if (!hooks[i] || !same(hooks[i].deps, deps)) {const old = hooks[i]; hooks[i] = {deps}; effects.push(() => {old?.cleanup?.(); hooks[i].cleanup = fn();});}},
 };
-const component = {exports: {}, Error, require: name => {
+const component = {exports: {}, Error, require: name => {if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');
  if(name==='./KeyboardScroll')return {KeyboardScrollView:'Scroll'};
  if(name==='./ProviderPanel')return {ProviderPanel:'Modal'};
   if (name === 'react') return react;

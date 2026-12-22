@@ -12,6 +12,7 @@ import { ThemedText as Text, ThemedTextInput as Input } from './ThemeProvider';
 import { useAccountDesign } from './AccountDesign';
 import { Job, jobWorkTypes, jobsRequest, newJob, withBusinessPlace, jobDeadlineInput, jobDeadlineISO } from './jobsApi';
 import { JobDetails } from './JobDetails';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 type Allowance = {
     photos_supported?: boolean;
     limit: number;
@@ -36,6 +37,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
     const [busy, setBusy] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
     const live = useRef(true), epoch = useRef(0), mutation = useRef(false);
     useEffect(() => { live.current = true; return () => { live.current = false; epoch.current++; }; }, []);
+    const pull = usePullRefresh(() => load());
     const load = useCallback(async (next = '') => {
         const version = ++epoch.current;
         setLoading(true);
@@ -140,7 +142,7 @@ export function NativeProviderJobs({ token, onClose, onNavigationGuard }: {
     }
     else
         onClose(); };
-    return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14 }}>{button(draft ? 'Back to jobs' : 'Back to listings', back)}<Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: '800' }}>{draft ? 'Post a job' : 'Jobs'}</Text>
+    return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14 }} refreshControl={<AtlRefreshControl {...pull} enabled={!draft}/>}>{button(draft ? 'Back to jobs' : 'Back to listings', back)}<Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: '800' }}>{draft ? 'Post a job' : 'Jobs'}</Text>
  {!!error && <Text accessibilityRole="alert" style={{ color: c.danger }}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{busy && <ActivityIndicator />}
  {limits && <View style={{ padding: 14, borderRadius: 12, borderWidth: 1, borderColor: c.line, gap: 6 }}><Text style={{ fontWeight: '700' }}>{limits.remaining} of {limits.limit} job places left</Text><Text style={{ fontSize: 12, color: c.muted }}>{limits.note}</Text>{!limits.verified && <Text style={{ color: c.danger }}>Our team must approve your account before you can post a job.</Text>}{limits.remaining === 0 && <Text style={{ color: c.danger }}>You have used all your job places. Close one job, or wait for its last date, before you post another. You can still write a job and save it.</Text>}</View>}
  {!draft ? <>{button('Post a job', () => edit(withBusinessPlace(newJob(Crypto.randomUUID()), business.current)), false, true)}<View style={{ flexDirection: 'row', gap: 8 }}>{[['published', 'Active'], ['draft', 'Drafts'], ['history', 'History']].map(([value, label]) => <Pressable key={value} onPress={() => setTab(value)} accessibilityRole="tab" accessibilityState={{ selected: tab === value }} style={{ flex: 1, padding: 12, backgroundColor: tab === value ? c.soft : c.surface, borderRadius: 10 }}><Text>{label}</Text></Pressable>)}</View>{loading && <ActivityIndicator />}{!items.length && !loading && <Text>No jobs here.</Text>}{items.map(job => <View key={job.id} style={{ borderWidth: 1, borderColor: c.line, borderRadius: 16, padding: 16, gap: 8 }}>{job.image_urls?.length ? <Pressable accessibilityRole="button" accessibilityLabel={`See the photos for ${job.title || 'this job'}`} onPress={() => setPhotos(job.image_urls || [])}><ResilientImage uri={job.image_urls[0]} resizeMode="cover" style={{ width: '100%', height: 170, borderRadius: 12 }}/>{job.image_urls.length > 1 && <View style={{ position: 'absolute', right: 8, bottom: 8, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: '#000000A0' }}><Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>{job.image_urls.length} photos</Text></View>}</Pressable> : <Text style={{ fontSize: 12, color: c.muted }}>No photos on this job.</Text>}<Text style={{ fontSize: 19, fontWeight: '700' }}>{job.title || 'No name yet'}</Text><Text>{job.city} {job.state}</Text><Text>{job.effective_status || job.status} · {job.deadline ? `Apply by ${new Date(job.deadline).toLocaleDateString()}` : 'No deadline yet'}</Text>{button(job.status === 'removed' ? 'See removed job' : 'See or edit', () => edit(job))}</View>)}{!!cursor && button('Show more', () => void load(cursor), loading)}{button('Refresh', () => void load(), loading)}</> : <>

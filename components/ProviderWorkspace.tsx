@@ -19,7 +19,7 @@ import {NativeProviderNotifications} from './NativeProviderNotifications';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ProductTour, replayTour, tourTarget} from './ProductTour';
 import {prepareListingPhoto} from './prepareListingPhoto';
-import {ActivityIndicator, Image, Keyboard, Modal, Pressable, RefreshControl,  StyleSheet, Switch, View} from 'react-native';
+import {ActivityIndicator, Image, Keyboard, Modal, Pressable, StyleSheet, Switch, View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -44,6 +44,7 @@ import {DriverQuickSwitch} from './DriverQuickSwitch';
 import {ProviderProfileChecklist} from './ProviderProfileChecklist';
 import {KeyboardFrame} from './KeyboardFrame';
 import {ExpiryDateChooser} from './ExpiryDateChooser';
+import {AtlPageLoader,AtlRefreshControl} from './AtlLoader';
 
 type Document = {id: string; document_type: string; status: string; review_notes?: string; expires_on?: string};
 type Props = {onAsk?:(role:'provider'|'driver')=>void;notificationUnreadCount?:number;onNotificationReadAll?:()=>void;token: string; route?: string; onClose: () => void; onSignedOut: () => void; onOpenSupport: (ticketId?: string) => void; onOpenReferrals?: () => void; onOpenSettings?: () => void; onOpenNotification?: (notification: Record<string, unknown>) => void};
@@ -214,7 +215,7 @@ export function NativeProviderAccount({onAsk, token, route = '', onClose, onOpen
     view === 'notifications' && onOpenNotification ? <NativeProviderNotifications embedded token={token} hasProvider onReadAll={onNotificationReadAll} onClose={back} onOpen={onOpenNotification}/> :
     view === 'events' ? <NativeProviderEvents embedded token={token} onClose={back}/> :
     view === 'referrals' ? <NativeReferrals embedded token={token} onClose={back} onOpenXP={() => onOpenNotification?.({notification_type: 'xp_earned'})}/> :
-    <View style={{flex: 1}}>{view === 'overview' && <SponsoredStrip owner={token} standalone/>}<ScrollView ref={verificationScroll} keyboardShouldPersistTaps="handled" removeClippedSubviews={false} contentContainerStyle={{padding: 16, gap: 12}} refreshControl={<RefreshControl refreshing={loading && ready} onRefresh={() => {if (!busy) {void load();if(view==='verification')refreshDocumentReview(value=>value+1);}}}/>}>
+    <View style={{flex: 1}}>{view === 'overview' && <SponsoredStrip owner={token} standalone/>}<ScrollView ref={verificationScroll} keyboardShouldPersistTaps="handled" removeClippedSubviews={false} contentContainerStyle={{padding: 16, gap: 12}} refreshControl={<AtlRefreshControl refreshing={loading && ready} onRefresh={() => {if (!busy) {void load();if(view==='verification')refreshDocumentReview(value=>value+1);}}}/>}>
       {view === 'overview' && <>
 {provider.is_driver && <DriverQuickSwitch token={token} providerID={provider.id} onOpenDriver={() => go('driver')}/>}
 <ProviderProfileChecklist token={token} provider={provider} onGo={next => go(next)}/>
@@ -265,7 +266,7 @@ export function NativeProviderAccount({onAsk, token, route = '', onClose, onOpen
     {!!error && <View style={{padding: 12, gap: 8}}><Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>{button('Refresh', () => void load())}</View>}
     {!!notice && <Text style={{padding: 12, color: c.accent}}>{notice}</Text>}{busy && <ActivityIndicator/>}
     {provider?.is_driver&&view==='driver'&&<DriverPresenceNotice token={token} alwaysVisible onManage={()=>go('driver')}/>}
-    <View style={{flex: 1}}>{!ready ? <ActivityIndicator accessibilityLabel="Loading your account"/> : !provider ? <ScrollView contentContainerStyle={{padding: 16}}><NativeProviderOnboarding token={token} onSaved={async isDriver => {setKind(''); setView('verification'); await load();}} onRefresh={() => void load()}/>{row('Switch to customer', 'swap-horizontal-outline', onClose)}</ScrollView> : tools}</View>
+    <View style={{flex: 1}}>{!ready ? <AtlPageLoader/> : !provider ? <ScrollView contentContainerStyle={{padding: 16}}><NativeProviderOnboarding token={token} onSaved={async isDriver => {setKind(''); setView('verification'); await load();}} onRefresh={() => void load()}/>{row('Switch to customer', 'swap-horizontal-outline', onClose)}</ScrollView> : tools}</View>
     {provider&&roots.includes(view)&&!notificationsOpen&&<TownHallBubble token={token} bottomInset={insets.top+insets.bottom} onOpen={()=>go('messages','view=messages&mode=town-hall')}/>}
     {notificationsOpen&&<NativeProviderNotifications key={token} embedded popover top={56} token={token} hasProvider={!!provider} onReadAll={onNotificationReadAll} onClose={()=>setNotificationsOpen(false)} onOpen={notification=>{setNotificationsOpen(false);onOpenNotification?.(notification);}}/>}
     {!typing&&<View accessibilityLabel="Provider navigation" style={[s.tabs, {backgroundColor: c.surface, borderColor: c.line}]}>{([['overview', 'Overview', 'home-outline'], ['catalog', 'Listings', 'list-outline'], ['messages', 'Chats', 'chatbubbles-outline'], ['more', 'More', 'ellipsis-horizontal']] as const).map(([id, label, icon]) => <Pressable key={id} ref={tourTarget('provider','tab-'+id)} collapsable={false} accessibilityRole="tab" accessibilityState={{selected: selected === id, disabled: busy}} disabled={busy} onPress={() => tab(id)} style={({pressed}) => ({flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60, gap: 4, backgroundColor: pressed ? c.soft : c.surface})}><Ionicons name={icon} size={22} color={selected === id ? c.accent : c.muted}/><Text style={{fontSize: 11, color: selected === id ? c.accent : c.muted}}>{label}</Text></Pressable>)}</View>}

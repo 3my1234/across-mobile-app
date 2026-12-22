@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {ActivityIndicator, AppState, FlatList, Pressable, StyleSheet,  View} from "react-native";
 import { API_URL } from "./config";
 import { fetchWithTimeout, money } from "./utils";
+import {AtlPageLoader,AtlRefreshControl} from './AtlLoader';
 
 type Payment = { id: string; order_id: string; reference: string; provider: string; amount: number; charged_amount: number | null; currency: string; created_at: string; paid_at: string | null; payment_status: string; refund_status: string; chargeback_status: string; seller_settlement_status: string; service_fee: number; delivery_fee: number; xp_discount: number };
 type Props = { token: string; bottomInset: number; onBack: () => void; onViewOrders: () => void; onConfirmed: (orderId: string) => Promise<void> };
@@ -63,9 +64,9 @@ export function PaymentHistoryScreen({ token, bottomInset, onBack, onViewOrders,
   return <View style={styles.screen}>
     <View style={styles.header}><Pressable onPress={onBack} style={styles.button}><Text style={styles.action}>Back</Text></Pressable><Text style={styles.title}>Payment history</Text></View>
     {!!error && <Pressable onPress={()=>void load()}><Text style={styles.error}>{error} Tap to try again.</Text></Pressable>}
-    <FlatList data={payments} keyExtractor={item=>item.id} refreshing={loading} onRefresh={()=>void load()} contentContainerStyle={{padding:12,paddingBottom:bottomInset+16,flexGrow:1}}
+    <FlatList data={payments} keyExtractor={item=>item.id} refreshControl={<AtlRefreshControl refreshing={loading} onRefresh={()=>void load()}/>} contentContainerStyle={{padding:12,paddingBottom:bottomInset+16,flexGrow:1}}
       ListHeaderComponent={<Text style={styles.note}>{"Payments you made or tried to make. When you pay, it can take some time before the seller gets the money."}</Text>}
-      ListEmptyComponent={loading?<ActivityIndicator color={theme.color("#FF4747")}/>:!error?<Text style={styles.note}>No payments yet.</Text>:null}
+      ListEmptyComponent={loading?<AtlPageLoader/>:!error?<Text style={styles.note}>No payments yet.</Text>:null}
       ListFooterComponent={cursor?<Pressable disabled={loading} style={styles.button} onPress={()=>void load(true)}><Text style={styles.action}>{loading?"Loading...":"Show older payments"}</Text></Pressable>:null}
       renderItem={({item})=><View style={styles.card}>
         <Text style={styles.amount}>{money(item.charged_amount && item.charged_amount>0?item.charged_amount:item.amount,item.currency)}</Text>

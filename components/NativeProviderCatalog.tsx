@@ -32,6 +32,7 @@ import {NativeProviderProductOptions} from './NativeProviderProductOptions';
 import {NativeProviderDeliveryOffer} from './NativeProviderDeliveryOffer';
 import {ProductDetailsFields, ServiceDetailsFields} from './ListingDetailsFields';
 import {videoLength} from './providerTierBenefits';
+import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
 
 // Short videos sell better and keep the feed lively; the limit stays 90 s.
 export const VIDEO_LENGTH_TIP = 'Best videos are 20–45 seconds: show the item, the price, and how to reach you.';
@@ -75,6 +76,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
   const mounted = useRef(true), epoch = useRef(0), flight = useRef(false), loadFlight = useRef(false);
   const invalidate = useCallback(() => {epoch.current++;}, []);
   useEffect(() => {mounted.current = true; return () => {mounted.current = false; invalidate();};}, [invalidate]);
+  const pull = usePullRefresh(() => load());
   const load = useCallback(async (next = '', append = false) => {
     if (loadFlight.current && append) return;
     loadFlight.current = true; const version = ++epoch.current;
@@ -277,7 +279,7 @@ export function NativeProviderCatalog({embedded = false, token, kind, provider, 
   const primary=(label:string,action:()=>void)=><Pressable accessibilityRole="button" disabled={busy||!policy} onPress={action} style={{minHeight:52,borderRadius:14,padding:15,backgroundColor:c.accent,opacity:busy||!policy?0.5:1}}><Text style={{fontSize:17,fontWeight:'800',textAlign:'center',color:c.dark?'#08251B':'#FFF'}}>{label}</Text></Pressable>;
   return <ProviderPanel embedded={embedded} onClose={exitEditor}><KeyboardFrame bottomInset={insets.bottom} style={{flex:1,paddingTop:insets.top,backgroundColor:c.background}}>
     <View style={[s.header,{backgroundColor:c.surface}]}><Pressable accessibilityRole="button" accessibilityLabel={draft&&step>0?'Go back one step':draft?'Stop editing':'Back'} disabled={busy} onPress={exitEditor} style={{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:32,color:c.accent}}>{'\u2039'}</Text></Pressable><Text accessibilityRole="header" style={[s.title,{flex:1}]}>{draft?`${draft.id?'Edit':'Add'} a ${noun}`:kind==='products'?'Products':'Services'}</Text>{draft?button('Save for later',saveProgress,!policy):button(`+ Add ${noun}`,create,!policy||loading||provider.is_active===false)}</View>
-    <ScrollView ref={scroll} contentContainerStyle={{padding:16,gap:14,paddingBottom:24}} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} contentContainerStyle={{padding:16,gap:14,paddingBottom:24}} keyboardShouldPersistTaps="handled" refreshControl={<AtlRefreshControl {...pull} enabled={!draft}/>}>
       {errorAt('form')}{!!error&&<Text accessibilityRole="alert" style={{color:c.danger}}>{error} If it stopped halfway, refresh your list before you try again.</Text>}{!!notice&&<Text accessibilityLiveRegion="polite">{notice}</Text>}{(busy||loading)&&<ActivityIndicator/>}
       {!draft&&policy&&<View><View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text style={{flex:1,fontSize:13}}>Your plan: up to {policy.post_limit} products and services in total</Text><Pressable accessibilityRole="button" onPress={()=>setLimitsOpen(!limitsOpen)} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:c.accent,textDecorationLine:'underline'}}>See more</Text></Pressable></View>{limitsOpen&&<Text>For each item: {policy.max_images} photos and {policy.max_videos} video{policy.max_videos===1?'':'s'}. Each video up to {policy.max_video_seconds>=60?`${Math.floor(policy.max_video_seconds/60)} minute${policy.max_video_seconds>=120?'s':''}`:`${policy.max_video_seconds} seconds`}. Items you have not finished also count.</Text>}</View>}
       {!draft?<>
