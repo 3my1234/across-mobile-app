@@ -23,6 +23,7 @@ import {fetchJSONWithTimeout} from './utils';
 import {ProfileTouch} from './ProfileViewer';
 import {AtlVideoMark} from './AtlVideoMark';
 import {AdSlides,SlideDots,photosBeside} from './AdSlides';
+import {HOLD_MS,SpeedBadge,videoRate} from './VideoSpeed';
 import {PinchZoom} from './PinchZoom';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {advertCounts,changedSince,reactionVersion,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
@@ -131,7 +132,7 @@ export function commentShrink(height:number,top:number) {
 export function advertShareText(card:DiscoveryCard) {
  return advertShareMessage(card.kind,card.id,card.title,priceLabel(card.price,card.currency,card.price_mode));
 }
-function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false,box,top=0,bottom=0}:{top?:number;bottom?:number;box:{width:number;height:number};uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
+function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,playing=true,preload=false,box,top=0,bottom=0,rate=1}:{rate?:number;top?:number;bottom?:number;box:{width:number;height:number};uri:string;muted:boolean;onError:()=>void;onWatched?:(ms:number)=>void;onStarted?:()=>void;onDuration?:(ms:number)=>void;cached?:boolean;playing?:boolean;preload?:boolean}) {
  const hls=/\.m3u8(\?|$)/i.test(uri);
  const player=useVideoPlayer(listingVideoSource(uri,cached),player=>{player.loop=true;player.muted=muted;player.staysActiveInBackground=false;player.bufferOptions=videoBufferOptions;});
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
@@ -157,6 +158,7 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  // useVideoPlayer releases/stops the native object on unmount, before later effect cleanups.
  // Do not call pause from cleanup on an already released native shared object.
  useEffect(()=>{if(playing)player.play();else player.pause();},[player,playing]);
+ useEffect(()=>{player.playbackRate=rate;},[player,rate]);
  // Measure real playback time (paid per minute watched) and report it in slices.
  const watched=useRef(onWatched);watched.current=onWatched;
  useEffect(()=>{
@@ -185,7 +187,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
  const [index,setIndex]=useState(0),[size,setSize]=useState({width:0,height:0}),[settled,setSettled]=useState(true);
  // Learn the shape of the next adverts' photos before they are reached, so they appear in place.
  useEffect(()=>{measureAhead(feed.slice(index,index+4).flatMap(card=>[card.image_urls[0],cardPoster(card),...photosBeside(card,!!sponsoredVideo(card)).slice(0,2)]));},[feed,index]);
- const [foreground,setForeground]=useState(AppState.currentState==='active'),[sound,setSound]=useState({id:selected.id,muted:false}),[paused,setPaused]=useState(false);
+ const [foreground,setForeground]=useState(AppState.currentState==='active'),[sound,setSound]=useState({id:selected.id,muted:false}),[paused,setPaused]=useState(false),[fast,setFast]=useState(false);
  const [failed,setFailed]=useState(new Set<string>()),[chat,setChat]=useState<DiscoveryCard|null>(null),[opening,setOpening]=useState(false),[commentsFor,setCommentsFor]=useState<DiscoveryCard|null>(null);
  // Providers past their monthly watch allowance are tap-to-play; tapping is the viewer's choice.
  const [tapped,setTapped]=useState(new Set<string>());
@@ -222,7 +224,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
  const currentReady=startedID===adKey(card)||!sponsoredVideo(card)||failed.has(card.id);
  const canPreload=(item:DiscoveryCard,row:number)=>row===index+1&&onScreen&&currentReady&&!preloadFailed.has(adKey(item));
  useEffect(()=>{alive.current=true;const subscription=AppState.addEventListener('change',state=>{setForeground(state==='active');if(state!=='active')setSound({id:'',muted:false});});return()=>{alive.current=false;subscription.remove();if(scrollTimer.current)clearTimeout(scrollTimer.current);};},[]);
- useEffect(()=>{setPaused(false);},[card.id]);
+ useEffect(()=>{setPaused(false);setFast(false);},[card.id]);
  useEffect(()=>{
   if(!playing)return;
   const timer=setTimeout(()=>recordDiscovery(card,'impression',1000),1000);
@@ -326,7 +328,10 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
     <AdBackdrop card={item} box={size} top={inset.top+56} bottom={mediaBottom} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
     {/* A swipe pauses the video instead of closing it: a half swipe resumes at once, and the
         prepared next video is the same one that plays when the swipe lands. */}
-    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} top={inset.top+56} bottom={mediaBottom} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing&&!sides[adKey(item)]} muted={row!==index||muted} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
+    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} top={inset.top+56} bottom={mediaBottom} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing&&!sides[adKey(item)]} muted={row!==index||muted} rate={videoRate(row===index&&fast)} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
+    {/* Tap the video to pause or play; hold it to watch at 2x until you let go. */}
+    {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&!sides[adKey(item)]&&<Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} accessibilityHint="Hold to play at double speed" delayLongPress={HOLD_MS} onPress={()=>setPaused(value=>!value)} onLongPress={()=>{setPaused(false);setFast(true);}} onPressOut={()=>setFast(false)} style={StyleSheet.absoluteFill}/>}
+    {row===index&&fast&&<SpeedBadge top={inset.top+64}/>}
     {!commentsFor&&!!sponsoredVideo(item)&&!failed.has(item.id)&&<AtlVideoMark style={{top:inset.top+62,left:16}}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     </AdSlides>

@@ -11,6 +11,7 @@ import {listingVideoSource} from './listingVideoCache';
 import {compactCount} from './advertStats';
 import {HEART_PATH, LOVED_RED, RailShape, SHARE_PATH} from './SponsoredViewer';
 import {PinchZoom} from './PinchZoom';
+import {HOLD_MS, SpeedBadge, videoRate} from './VideoSpeed';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {currentForegroundLocation} from './foregroundLocation';
 import {eventLink} from './shareLinks';
@@ -24,11 +25,12 @@ const TABS:{key:Tab;label:string}[] = [{key:'all', label:'All'}, {key:'weekend',
 // Square and wide posters sit whole at the top with the details below, never covered.
 function tallPoster(size:{width:number;height:number}|null) {return !size || size.height / size.width >= 1.5;}
 
-function EventVideo({uri, playing, box}:{uri:string;playing:boolean;box:{width:number;height:number}}) {
+function EventVideo({uri, playing, box, rate = 1}:{uri:string;playing:boolean;box:{width:number;height:number};rate?:number}) {
   const player = useVideoPlayer(listingVideoSource(uri, false), created => {created.loop = true; created.muted = false; created.staysActiveInBackground = false;});
   const size = useVideoSize(player);
   // useVideoPlayer releases the native player on unmount; never pause it in a cleanup.
   useEffect(() => {if (playing) player.play(); else player.pause();}, [player, playing]);
+  useEffect(() => {player.playbackRate = rate;}, [player, rate]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={tiktokFit(size, box)} nativeControls={false} allowsFullscreen={false} allowsPictureInPicture={false}/>;
 }
 
@@ -36,7 +38,7 @@ type PageProps = {event:AtlEvent;active:boolean;height:number;width:number;botto
   onGoing:() => void;onLove:() => void;onComments:() => void;onShare:() => void;onMore:() => void;onPinch:(active:boolean) => void};
 function EventPage({event, active, height, width, bottomInset, busy, onGoing, onLove, onComments, onShare, onMore, onPinch}:PageProps) {
   const [posterSize, setPosterSize] = useState<{width:number;height:number}|null>(() => knownSize(event.poster_url));
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(false), [fast, setFast] = useState(false);
   const pop = useRef(new Animated.Value(1)).current;
   const video = event.video_url && event.status === 'live' ? event.video_url : '';
   const tall = video ? true : tallPoster(posterSize);
@@ -45,9 +47,10 @@ function EventPage({event, active, height, width, bottomInset, busy, onGoing, on
   return <View style={{width, height, backgroundColor:'#050A08'}}>
     <PinchZoom style={{width, height:posterHeight}} onActive={onPinch}>
       <Image source={{uri:video ? event.video_thumbnail_url || event.poster_url : event.poster_url}} style={StyleSheet.absoluteFill} contentFit={tall ? 'cover' : 'contain'} onLoad={loaded => {if (loaded.source.width > 0 && loaded.source.height > 0) {if (!video) rememberSize(event.poster_url, {width:loaded.source.width, height:loaded.source.height}); setPosterSize({width:loaded.source.width, height:loaded.source.height});};}}/>
-      {video && active && <View pointerEvents="none" style={StyleSheet.absoluteFill}><EventVideo uri={video} playing={active && !paused} box={{width, height}}/></View>}
+      {video && active && <View pointerEvents="none" style={StyleSheet.absoluteFill}><EventVideo uri={video} playing={active && !paused} box={{width, height}} rate={videoRate(active && fast)}/></View>}
       {/* The video never takes the touch: this layer on top does, so every tap pauses or plays at once. */}
-      {!!video && <Pressable accessibilityRole="button" accessibilityLabel={paused ? 'Play video' : 'Pause video'} onPress={() => setPaused(value => !value)} style={StyleSheet.absoluteFill}/>}
+      {!!video && <Pressable accessibilityRole="button" accessibilityLabel={paused ? 'Play video' : 'Pause video'} accessibilityHint="Hold to play at double speed" delayLongPress={HOLD_MS} onPress={() => setPaused(value => !value)} onLongPress={() => {setPaused(false); setFast(true);}} onPressOut={() => setFast(false)} style={StyleSheet.absoluteFill}/>}
+      {video && fast && <SpeedBadge top={56}/>}
       {video && paused && <View style={styles.pausedIcon} pointerEvents="none"><Ionicons name="play" size={56} color="rgba(255,255,255,0.85)"/></View>}
     </PinchZoom>
     {/* Details: over the bottom of a tall poster or video, below a wide one. */}

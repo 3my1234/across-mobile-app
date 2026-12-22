@@ -58,6 +58,8 @@ assert.match(form,/field\('Link \(optional\)', draft\.link_url/,'the form has a 
 assert.match(viewer,/<RailShape path=\{HEART_PATH\} color=\{event\.loved \? LOVED_RED : '#FFF'\}\/>/,'the event heart is a drawn red shape (high-contrast phones turned the font icon black)');
 assert.doesNotMatch(viewer,/name=\{event\.loved \? 'heart'/,'no font heart left');
 assert.match(viewer,/<View pointerEvents="none" style=\{StyleSheet\.absoluteFill\}><EventVideo/,'the video never takes the tap');
-assert.match(viewer,/accessibilityLabel=\{paused \? 'Play video' : 'Pause video'\} onPress=\{\(\) => setPaused\(value => !value\)\} style=\{StyleSheet\.absoluteFill\}\/>/,'a tap layer pauses and plays');
+assert.match(viewer,/accessibilityLabel=\{paused \? 'Play video' : 'Pause video'\} accessibilityHint="Hold to play at double speed" delayLongPress=\{HOLD_MS\} onPress=\{\(\) => setPaused\(value => !value\)\} onLongPress=\{\(\) => \{setPaused\(false\); setFast\(true\);\}\} onPressOut=\{\(\) => setFast\(false\)\} style=\{StyleSheet\.absoluteFill\}\/>/,'a tap pauses and plays; holding plays at 2x');
+assert.match(viewer,/rate=\{videoRate\(active && fast\)\}/,'events speed up while held');
+const speed=read('components/VideoSpeed.tsx');assert.match(speed,/FAST_RATE = 2/);assert.match(speed,/HOLD_MS = 300/);
 assert.match(viewer,/measureAhead\(items\.slice\(active, active \+ 4\)/,'next posters are measured ahead');}
 console.log('Events passed: share links, reminder routing, filters, dates, prices, form checks, Home button, business screen, comment votes, Saved bar and Saved button.');

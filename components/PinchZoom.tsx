@@ -22,40 +22,53 @@ export function pinchTransform(start: {distance: number; centre: Point}, now: {d
   const scale = Math.min(MAX_ZOOM, Math.max(1, start.distance > 0 ? now.distance / start.distance : 1));
   return {scale, x: (start.centre.x - middle.x) * (1 - scale) + (now.centre.x - start.centre.x), y: (start.centre.y - middle.y) * (1 - scale) + (now.centre.y - start.centre.y)};
 }
-// The same, from the native pinch's numbers: its scale and the point between the fingers
-// (in the view's own coordinates) when the pinch began and now.
-export function zoomFromPinch(scale: number, focalStart: Point, focalNow: Point, middle: Point) {
-  const s = Math.min(MAX_ZOOM, Math.max(1, scale || 1));
-  return {scale: s, x: (focalStart.x - middle.x) * (1 - s) + (focalNow.x - focalStart.x), y: (focalStart.y - middle.y) * (1 - s) + (focalNow.y - focalStart.y)};
+// The touch is claimed the moment a second finger lands on the photo (a two-finger "pan" that
+// starts at zero distance). Owner, build 113: zoom needed ~10 tries. The built-in pinch only starts
+// after the fingers have spread by Android's touch slop, the same distance a scrolling list needs,
+// so the advert feed and photo galleries usually won the race and cancelled the zoom.
+export const ZOOM_RULES = {minPointers: 2, minDistance: 0};
+type Touch = {x: number; y: number};
+export function twoFingers(touches: readonly Touch[]) {
+  return pinchState(touches.map(t => ({pageX: t.x, pageY: t.y})));
 }
-
 export function PinchZoom({children, style, onActive}: {children: React.ReactNode; style?: StyleProp<ViewStyle>; onActive?: (active: boolean) => void}) {
   const scale = useRef(new Animated.Value(1)).current, x = useRef(new Animated.Value(0)).current, y = useRef(new Animated.Value(0)).current;
-  const size = useRef({width: 0, height: 0}), focal = useRef<Point | null>(null);
+  const size = useRef({width: 0, height: 0}), start = useRef<{distance: number; centre: Point} | null>(null), zooming = useRef(false);
   const activeLatest = useRef(onActive); activeLatest.current = onActive;
-  const pinch = useMemo(() => Gesture.Pinch()
-    .runOnJS(true)
-    .onStart(event => {focal.current = {x: event.focalX, y: event.focalY}; activeLatest.current?.(true);})
-    .onUpdate(event => {
-      const now = {x: event.focalX, y: event.focalY};
-      if (!focal.current) focal.current = now;
-      const next = zoomFromPinch(event.scale, focal.current, now, {x: size.current.width / 2, y: size.current.height / 2});
+  const pinch = useMemo(() => {
+    const follow = (touches: readonly Touch[]) => {
+      const now = twoFingers(touches);
+      if (!now) return;
+      if (!start.current || start.current.distance <= 0) {start.current = now; return;}
+      const next = pinchTransform(start.current, now, {x: size.current.width / 2, y: size.current.height / 2});
       scale.setValue(next.scale); x.setValue(next.x); y.setValue(next.y);
-    })
-    .onFinalize(() => {
-      if (!focal.current) return;
-      focal.current = null;
-      Animated.parallel([
-        Animated.spring(scale, {toValue: 1, friction: 7, useNativeDriver: true}),
-        Animated.spring(x, {toValue: 0, friction: 7, useNativeDriver: true}),
-        Animated.spring(y, {toValue: 0, friction: 7, useNativeDriver: true}),
-      ]).start();
-      activeLatest.current?.(false);
-    }), [scale, x, y]);
-  return <GestureHandlerRootView style={style}>
+    };
+    return Gesture.Pan()
+      .runOnJS(true)
+      .minPointers(ZOOM_RULES.minPointers)
+      .minDistance(ZOOM_RULES.minDistance)
+      .onTouchesDown(event => {if (!start.current) {const now = twoFingers(event.allTouches); if (now) start.current = now;}})
+      .onTouchesMove(event => follow(event.allTouches))
+      .onStart(() => {zooming.current = true; activeLatest.current?.(true);})
+      .onFinalize(() => {
+        start.current = null;
+        if (!zooming.current) return;
+        zooming.current = false;
+        Animated.parallel([
+          Animated.spring(scale, {toValue: 1, friction: 7, useNativeDriver: true}),
+          Animated.spring(x, {toValue: 0, friction: 7, useNativeDriver: true}),
+          Animated.spring(y, {toValue: 0, friction: 7, useNativeDriver: true}),
+        ]).start();
+        activeLatest.current?.(false);
+      });
+  }, [scale, x, y]);
+  // The gesture sits on a still outer view, so finger positions are not distorted by the zoom itself.
+  return <GestureHandlerRootView style={[{zIndex: 5}, style]}>
     <GestureDetector gesture={pinch}>
-      <Animated.View collapsable={false} style={{flex: 1, zIndex: 5, transform: [{translateX: x}, {translateY: y}, {scale}]}} onLayout={event => {size.current = {width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height};}}>
-        {children}
+      <Animated.View collapsable={false} style={{flex: 1}} onLayout={event => {size.current = {width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height};}}>
+        <Animated.View style={{flex: 1, transform: [{translateX: x}, {translateY: y}, {scale}]}}>
+          {children}
+        </Animated.View>
       </Animated.View>
     </GestureDetector>
   </GestureHandlerRootView>;
