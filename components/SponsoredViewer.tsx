@@ -22,6 +22,7 @@ import {fetchJSONWithTimeout} from './utils';
 import {ProfileTouch} from './ProfileViewer';
 import {AtlVideoMark} from './AtlVideoMark';
 import {AdSlides,SlideDots,photosBeside} from './AdSlides';
+import {PinchZoom} from './PinchZoom';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {advertCounts,changedSince,reactionVersion,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
 
@@ -271,7 +272,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[feed,index,foreground]);
  useEffect(()=>{if(!foreground){askedMine.current.clear();countsAt.current.clear();}},[foreground]);
- const [captionH,setCaptionH]=useState(rememberedCaption),[savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [pinching,setPinching]=useState(false),[captionH,setCaptionH]=useState(rememberedCaption),[savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const flashSaved=()=>{if(savedTimer.current)clearTimeout(savedTimer.current);setSavedBar(true);savedTimer.current=setTimeout(()=>{if(alive.current)setSavedBar(false);},4000);};
  useEffect(()=>()=>{if(savedTimer.current)clearTimeout(savedTimer.current);},[]);
  async function react(item:DiscoveryCard,reaction:AdvertReaction) {
@@ -313,12 +314,14 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[sides,playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor]} onScroll={event=>{
+   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor&&!pinching} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[sides,playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
-    <AdSlides photos={photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id))} width={size.width} height={size.height} top={inset.top+56} bottom={mediaBottom} current={row===index} enabled={!opening&&!chat&&!commentsFor} onSide={side=>setSides(previous=>(previous[adKey(item)]||0)===side?previous:{...previous,[adKey(item)]:side})}>
+    {/* Two fingers zoom into the photo or video, as on TikTok; it springs back on release. */}
+    <PinchZoom style={{width:size.width,height:size.height}} onActive={setPinching}>
+    <AdSlides photos={photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id))} width={size.width} height={size.height} top={inset.top+56} bottom={mediaBottom} current={row===index} enabled={!opening&&!chat&&!commentsFor&&!pinching} onSide={side=>setSides(previous=>(previous[adKey(item)]||0)===side?previous:{...previous,[adKey(item)]:side})}>
     <AdBackdrop card={item} box={size} top={inset.top+56} bottom={mediaBottom} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
     {/* A swipe pauses the video instead of closing it: a half swipe resumes at once, and the
         prepared next video is the same one that plays when the swipe lands. */}
@@ -326,6 +329,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
     {!commentsFor&&!!sponsoredVideo(item)&&!failed.has(item.id)&&<AtlVideoMark style={{top:inset.top+62,left:16}}/>}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&!autoplay(item)&&<Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={()=>{setPaused(false);setTapped(previous=>new Set(previous).add(item.kind+':'+item.id));}} style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{backgroundColor:'rgba(5,10,8,.65)',borderRadius:40,padding:18}}><Ionicons name="play" size={40} color="#FFF"/></View><Text style={{color:'#FFF',marginTop:8}}>Tap to play video</Text></Pressable>}
     </AdSlides>
+    </PinchZoom>
     {/* The rail sits inside the same box as the caption (not hanging outside it), so
         Android delivers taps on the heart even when a video is playing underneath. */}
     {!commentsFor&&<View pointerEvents="box-none" style={[styles.captionArea,{bottom:inset.bottom+8}]}>

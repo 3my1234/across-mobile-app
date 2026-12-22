@@ -10,6 +10,7 @@ import {knownSize, measureAhead, rememberSize, tiktokFit, useVideoSize} from './
 import {listingVideoSource} from './listingVideoCache';
 import {compactCount} from './advertStats';
 import {HEART_PATH, LOVED_RED, RailShape, SHARE_PATH} from './SponsoredViewer';
+import {PinchZoom} from './PinchZoom';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {currentForegroundLocation} from './foregroundLocation';
 import {eventLink} from './shareLinks';
@@ -31,8 +32,8 @@ function EventVideo({uri, playing, box}:{uri:string;playing:boolean;box:{width:n
 }
 
 type PageProps = {event:AtlEvent;active:boolean;height:number;width:number;bottomInset:number;busy:boolean;
-  onGoing:() => void;onLove:() => void;onComments:() => void;onShare:() => void;onMore:() => void};
-function EventPage({event, active, height, width, bottomInset, busy, onGoing, onLove, onComments, onShare, onMore}:PageProps) {
+  onGoing:() => void;onLove:() => void;onComments:() => void;onShare:() => void;onMore:() => void;onPinch:(active:boolean) => void};
+function EventPage({event, active, height, width, bottomInset, busy, onGoing, onLove, onComments, onShare, onMore, onPinch}:PageProps) {
   const [posterSize, setPosterSize] = useState<{width:number;height:number}|null>(() => knownSize(event.poster_url));
   const [paused, setPaused] = useState(false);
   const pop = useRef(new Animated.Value(1)).current;
@@ -41,13 +42,13 @@ function EventPage({event, active, height, width, bottomInset, busy, onGoing, on
   const posterHeight = tall ? height : Math.min(height * 0.58, posterSize ? width * posterSize.height / posterSize.width : width);
   const when = eventWhen(event), place = [event.venue, event.campus || event.city].filter(Boolean).join(' · ');
   return <View style={{width, height, backgroundColor:'#050A08'}}>
-    <View style={{width, height:posterHeight}}>
+    <PinchZoom style={{width, height:posterHeight}} onActive={onPinch}>
       <Image source={{uri:video ? event.video_thumbnail_url || event.poster_url : event.poster_url}} style={StyleSheet.absoluteFill} contentFit={tall ? 'cover' : 'contain'} onLoad={loaded => {if (loaded.source.width > 0 && loaded.source.height > 0) {if (!video) rememberSize(event.poster_url, {width:loaded.source.width, height:loaded.source.height}); setPosterSize({width:loaded.source.width, height:loaded.source.height});};}}/>
       {video && active && <View pointerEvents="none" style={StyleSheet.absoluteFill}><EventVideo uri={video} playing={active && !paused} box={{width, height}}/></View>}
       {/* The video never takes the touch: this layer on top does, so every tap pauses or plays at once. */}
       {!!video && <Pressable accessibilityRole="button" accessibilityLabel={paused ? 'Play video' : 'Pause video'} onPress={() => setPaused(value => !value)} style={StyleSheet.absoluteFill}/>}
       {video && paused && <View style={styles.pausedIcon} pointerEvents="none"><Ionicons name="play" size={56} color="rgba(255,255,255,0.85)"/></View>}
-    </View>
+    </PinchZoom>
     {/* Details: over the bottom of a tall poster or video, below a wide one. */}
     <View style={[styles.details, tall ? [styles.overlay, {paddingBottom:bottomInset + 18}] : {paddingTop:14, paddingBottom:bottomInset + 18}]} pointerEvents="box-none">
       {event.status === 'cancelled' && <Text style={styles.cancelled}>Cancelled by the organiser</Text>}
@@ -106,6 +107,7 @@ export function EventsViewer({token, visible, initialEventId, onClose}:{token:st
   const width = box?.width || window.width, height = box?.height || window.height;
   const [tab, setTab] = useState<Tab>('all');
   const [items, setItems] = useState<AtlEvent[]>([]), [next, setNext] = useState(''), [loading, setLoading] = useState(false), [error, setError] = useState('');
+  const [pinching, setPinching] = useState(false);
   const [active, setActive] = useState(0), [busy, setBusy] = useState(''), [commentsFor, setCommentsFor] = useState<AtlEvent|null>(null);
   // Learn the next posters' shapes early so they appear in place, without a jump.
   useEffect(() => {measureAhead(items.slice(active, active + 4).filter(item => !item.video_url).map(item => item.poster_url));}, [items, active]);
@@ -186,12 +188,12 @@ export function EventsViewer({token, visible, initialEventId, onClose}:{token:st
   return <Modal visible={visible} animationType="slide" onRequestClose={() => {if (commentsFor) setCommentsFor(null); else onClose();}} statusBarTranslucent>
     <StatusBar style="light"/>
     <View style={{flex:1, backgroundColor:'#050A08'}} onLayout={layout => {const {width:w, height:h} = layout.nativeEvent.layout; if (w > 0 && h > 0 && (w !== box?.width || h !== box?.height)) setBox({width:w, height:h});}}>
-      <FlatList ref={list} data={items} keyExtractor={item => item.id} pagingEnabled showsVerticalScrollIndicator={false} decelerationRate="fast"
+      <FlatList ref={list} data={items} keyExtractor={item => item.id} scrollEnabled={!pinching} pagingEnabled showsVerticalScrollIndicator={false} decelerationRate="fast"
         getItemLayout={(_, index) => ({length:height, offset:height * index, index})} windowSize={3} initialNumToRender={2} maxToRenderPerBatch={2}
         onViewableItemsChanged={onViewable} viewabilityConfig={{itemVisiblePercentThreshold:60}}
         onEndReached={() => {if (next && !loading) void load(tab, next);}} onEndReachedThreshold={1.5}
         renderItem={({item, index}) => <EventPage event={item} active={visible && !commentsFor && index === active} width={width} height={height} bottomInset={insets.bottom} busy={busy === item.id}
-          onGoing={() => void toggleGoing(item)} onLove={() => void toggleLove(item)} onComments={() => setCommentsFor(item)} onShare={() => share(item)} onMore={() => more(item)}/>}/>
+          onGoing={() => void toggleGoing(item)} onLove={() => void toggleLove(item)} onComments={() => setCommentsFor(item)} onShare={() => share(item)} onMore={() => more(item)} onPinch={setPinching}/>}/>
       {(loading && !items.length) && <View style={styles.center}><ActivityIndicator color="#FFF" size="large"/></View>}
       {!!error && !items.length && <Pressable accessibilityRole="button" onPress={() => void load(tab)} style={styles.center}><Ionicons name="refresh" size={28} color="#FFF"/><Text style={styles.message}>{error}</Text></Pressable>}
       {empty && <View style={styles.center}><Ionicons name="calendar-outline" size={40} color="#FFF"/>

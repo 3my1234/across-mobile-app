@@ -1,0 +1,24 @@
+/* Two-finger zoom on advert and event media, as on TikTok (owner, 22 Dec 2026). */
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+const scope={exports:{},require:name=>name==='react'?{useRef:v=>({current:v})}:name==='react-native'?{Animated:{Value:function(){}}}:{},Math};
+vm.runInNewContext(ts.transpileModule(read('components/PinchZoom.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React}}).outputText,scope);
+const {pinchState,pinchTransform,MAX_ZOOM}=scope.exports;
+assert.equal(pinchState([{pageX:0,pageY:0}]),null,'one finger is never a pinch');
+const start=pinchState([{pageX:100,pageY:400},{pageX:300,pageY:400}]);
+assert.equal(start.distance,200);assert.equal(start.centre.x,200);
+const middle={x:200,y:400};
+const twice=pinchTransform(start,{distance:400,centre:{x:200,y:400}},middle);
+assert.equal(twice.scale,2,'fingers twice as far apart = 2x');assert.equal(Math.abs(twice.x),0);assert.equal(Math.abs(twice.y),0);
+assert.equal(pinchTransform(start,{distance:100,centre:start.centre},middle).scale,1,'never smaller than the screen');
+assert.equal(pinchTransform(start,{distance:5000,centre:start.centre},middle).scale,MAX_ZOOM,'capped');
+const offCentre=pinchTransform({distance:200,centre:{x:100,y:300}},{distance:400,centre:{x:100,y:300}},{x:200,y:400});
+assert.equal(offCentre.x,100);assert.equal(offCentre.y,100,'the point between the fingers stays under them');
+const zoom=read('components/PinchZoom.tsx'),viewer=read('components/SponsoredViewer.tsx'),events=read('components/EventsViewer.tsx');
+assert.match(zoom,/onStartShouldSetResponderCapture=\{twoFingers\}/,'only two fingers are taken');
+assert.match(zoom,/Animated\.spring\(scale, \{toValue: 1/,'springs back on release');
+assert.match(viewer,/<PinchZoom style=\{\{width:size\.width,height:size\.height\}\} onActive=\{setPinching\}>\n\s*<AdSlides/,'adverts zoom');
+assert.match(viewer,/scrollEnabled=\{!opening&&!chat&&!commentsFor&&!pinching\}/,'no page scroll while pinching');
+assert.match(events,/<PinchZoom style=\{\{width, height:posterHeight\}\} onActive=\{onPinch\}>/,'events zoom');
+assert.match(events,/scrollEnabled=\{!pinching\}/,'events stop scrolling while pinching');
+console.log('Pinch zoom passed: two fingers only, 1x-4x, focal point kept, spring back, adverts and events, no scroll while pinching.');
