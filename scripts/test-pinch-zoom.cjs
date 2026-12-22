@@ -25,7 +25,9 @@ assert.match(zoom,/\.minPointers\(ZOOM_RULES\.minPointers\)/);assert.match(zoom,
 assert.doesNotMatch(zoom,/Gesture\.Pinch\(\)/,'not the slow built-in pinch');
 assert.equal(twoFingers([{x:1,y:1}]),null,'one finger never zooms');
 assert.equal(twoFingers([{x:0,y:0},{x:30,y:40}]).distance,50);
-assert.match(zoom,/<GestureHandlerRootView style=\{\[\{zIndex: 5\}, style\]\}>/,'works inside pop-up windows too');
+assert.match(zoom,/<GestureHandlerRootView style=\{style\}>/,'works inside pop-up windows too');
+// Build 114 regression: a zIndex on the zoom box hid the info card and buttons behind the photo.
+assert.doesNotMatch(zoom.replace(/\/\/.*$/gm,''),/zIndex/,'the zoomable photo never covers the info card, captions or buttons');
 assert.doesNotMatch(zoom,/ResponderCapture/,'old touch-system version removed');
 assert.match(read('index.js'),/React\.createElement\(GestureHandlerRootView/,'gesture root around the whole app');
 assert.ok(require('../package.json').dependencies['react-native-gesture-handler'],'gesture library installed');

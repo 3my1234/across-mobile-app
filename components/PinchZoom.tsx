@@ -63,7 +63,9 @@ export function PinchZoom({children, style, onActive}: {children: React.ReactNod
       });
   }, [scale, x, y]);
   // The gesture sits on a still outer view, so finger positions are not distorted by the zoom itself.
-  return <GestureHandlerRootView style={[{zIndex: 5}, style]}>
+  // Never give this outer box a zIndex: it would lift the photo above the info card, buttons and
+  // captions drawn after it (build 114 hid the advert and listing info this way).
+  return <GestureHandlerRootView style={style}>
     <GestureDetector gesture={pinch}>
       <Animated.View collapsable={false} style={{flex: 1}} onLayout={event => {size.current = {width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height};}}>
         <Animated.View style={{flex: 1, transform: [{translateX: x}, {translateY: y}, {scale}]}}>
