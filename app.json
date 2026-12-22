@@ -84,6 +84,7 @@
         }
       ],
       "./plugins/withConnectionHealth.js",
+      "./plugins/withNotificationLauncher.js",
       "@maplibre/maplibre-react-native",
       "expo-iap",
       "react-native-compressor",

@@ -18,7 +18,7 @@
     "test:marketplace": "node scripts/test-provider-chat.cjs && node scripts/test-product-loading.cjs && node scripts/test-product-chat-options.cjs",
     "test:checkout": "node scripts/test-cart-review.cjs",
     "test:events": "node scripts/test-events.cjs",
-    "test:notifications": "node scripts/test-notification-taps.cjs && node scripts/test-notification-setup.cjs && node scripts/test-notification-chat-open.cjs",
+    "test:notifications": "node scripts/test-notification-launcher.cjs && node scripts/test-notification-taps.cjs && node scripts/test-notification-setup.cjs && node scripts/test-notification-chat-open.cjs",
     "test:business-contact": "node scripts/test-business-contact.cjs",
     "ios": "expo run:ios",
     "test:theme": "node scripts/test-theme.cjs",
