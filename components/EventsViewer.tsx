@@ -1,14 +1,15 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions, type ViewToken} from 'react-native';
+import {ActivityIndicator, Alert, Animated, FlatList, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions, type ViewToken} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
 import {useVideoPlayer, VideoView} from 'expo-video';
 import {ThemedText as Text} from './ThemeProvider';
-import {tiktokFit, useVideoSize} from './mediaFit';
+import {knownSize, measureAhead, rememberSize, tiktokFit, useVideoSize} from './mediaFit';
 import {listingVideoSource} from './listingVideoCache';
 import {compactCount} from './advertStats';
+import {HEART_PATH, LOVED_RED, RailShape, SHARE_PATH} from './SponsoredViewer';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {currentForegroundLocation} from './foregroundLocation';
 import {eventLink} from './shareLinks';
@@ -32,18 +33,21 @@ function EventVideo({uri, playing, box}:{uri:string;playing:boolean;box:{width:n
 type PageProps = {event:AtlEvent;active:boolean;height:number;width:number;bottomInset:number;busy:boolean;
   onGoing:() => void;onLove:() => void;onComments:() => void;onShare:() => void;onMore:() => void};
 function EventPage({event, active, height, width, bottomInset, busy, onGoing, onLove, onComments, onShare, onMore}:PageProps) {
-  const [posterSize, setPosterSize] = useState<{width:number;height:number}|null>(null);
+  const [posterSize, setPosterSize] = useState<{width:number;height:number}|null>(() => knownSize(event.poster_url));
   const [paused, setPaused] = useState(false);
+  const pop = useRef(new Animated.Value(1)).current;
   const video = event.video_url && event.status === 'live' ? event.video_url : '';
   const tall = video ? true : tallPoster(posterSize);
   const posterHeight = tall ? height : Math.min(height * 0.58, posterSize ? width * posterSize.height / posterSize.width : width);
   const when = eventWhen(event), place = [event.venue, event.campus || event.city].filter(Boolean).join(' · ');
   return <View style={{width, height, backgroundColor:'#050A08'}}>
-    <Pressable accessibilityRole={video ? 'button' : undefined} accessibilityLabel={video ? (paused ? 'Play video' : 'Pause video') : `${event.title} poster`} onPress={() => video && setPaused(value => !value)} style={{width, height:posterHeight}}>
-      <Image source={{uri:video ? event.video_thumbnail_url || event.poster_url : event.poster_url}} style={StyleSheet.absoluteFill} contentFit={tall ? 'cover' : 'contain'} onLoad={loaded => {if (loaded.source.width > 0 && loaded.source.height > 0) setPosterSize({width:loaded.source.width, height:loaded.source.height});}}/>
-      {video && active && <EventVideo uri={video} playing={active && !paused} box={{width, height}}/>}
+    <View style={{width, height:posterHeight}}>
+      <Image source={{uri:video ? event.video_thumbnail_url || event.poster_url : event.poster_url}} style={StyleSheet.absoluteFill} contentFit={tall ? 'cover' : 'contain'} onLoad={loaded => {if (loaded.source.width > 0 && loaded.source.height > 0) {if (!video) rememberSize(event.poster_url, {width:loaded.source.width, height:loaded.source.height}); setPosterSize({width:loaded.source.width, height:loaded.source.height});};}}/>
+      {video && active && <View pointerEvents="none" style={StyleSheet.absoluteFill}><EventVideo uri={video} playing={active && !paused} box={{width, height}}/></View>}
+      {/* The video never takes the touch: this layer on top does, so every tap pauses or plays at once. */}
+      {!!video && <Pressable accessibilityRole="button" accessibilityLabel={paused ? 'Play video' : 'Pause video'} onPress={() => setPaused(value => !value)} style={StyleSheet.absoluteFill}/>}
       {video && paused && <View style={styles.pausedIcon} pointerEvents="none"><Ionicons name="play" size={56} color="rgba(255,255,255,0.85)"/></View>}
-    </Pressable>
+    </View>
     {/* Details: over the bottom of a tall poster or video, below a wide one. */}
     <View style={[styles.details, tall ? [styles.overlay, {paddingBottom:bottomInset + 18}] : {paddingTop:14, paddingBottom:bottomInset + 18}]} pointerEvents="box-none">
       {event.status === 'cancelled' && <Text style={styles.cancelled}>Cancelled by the organiser</Text>}
@@ -67,17 +71,19 @@ function EventPage({event, active, height, width, bottomInset, busy, onGoing, on
       </Pressable>}
     </View>
     <View style={[styles.rail, {bottom:(tall ? bottomInset + 190 : height - posterHeight + 12)}]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${event.loved ? 'Remove heart' : 'Heart'}. ${event.loves} hearts`} onPress={onLove} style={styles.railButton}>
-        <Ionicons name={event.loved ? 'heart' : 'heart-outline'} size={32} color={event.loved ? '#FE2C55' : '#FFF'}/><Text style={styles.railText}>{compactCount(event.loves)}</Text>
+      {/* Same buttons as the advert rail: drawn shapes, because Android's high-contrast text setting
+          turns font icons black, and a hearted event must stay red. */}
+      <Pressable accessibilityRole="button" accessibilityState={{selected:event.loved}} accessibilityLabel={`${event.loved ? 'Remove heart' : 'Heart'}. ${event.loves} hearts`} hitSlop={8} onPress={() => {if (!event.loved) Animated.sequence([Animated.timing(pop, {toValue:1.35, duration:110, useNativeDriver:true}), Animated.spring(pop, {toValue:1, friction:4, useNativeDriver:true})]).start(); onLove();}} style={styles.railButton}>
+        <Animated.View style={{transform:[{scale:pop}]}}><RailShape path={HEART_PATH} color={event.loved ? LOVED_RED : '#FFF'}/></Animated.View><Text style={styles.railText}>{compactCount(event.loves)}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Comments. ${event.comments}`} onPress={onComments} style={styles.railButton}>
-        <Ionicons name="chatbubble-ellipses-outline" size={30} color="#FFF"/><Text style={styles.railText}>{compactCount(event.comments)}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Comments. ${event.comments}`} hitSlop={8} onPress={onComments} style={styles.railButton}>
+        <Ionicons name="chatbubble-ellipses" size={28} color="#FFF" style={shadow}/><Text style={styles.railText}>{compactCount(event.comments)}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Share this event" onPress={onShare} style={styles.railButton}>
-        <Ionicons name="arrow-redo-outline" size={30} color="#FFF"/><Text style={styles.railText}>Share</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Share this event" hitSlop={8} onPress={onShare} style={styles.railButton}>
+        <RailShape path={SHARE_PATH} color="#FFF"/><Text style={styles.railText}>Share</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="More options" onPress={onMore} style={styles.railButton}>
-        <Ionicons name="ellipsis-horizontal" size={28} color="#FFF"/>
+      <Pressable accessibilityRole="button" accessibilityLabel="More options" hitSlop={8} onPress={onMore} style={styles.railButton}>
+        <Ionicons name="ellipsis-horizontal" size={28} color="#FFF" style={shadow}/>
       </Pressable>
     </View>
   </View>;
@@ -101,6 +107,8 @@ export function EventsViewer({token, visible, initialEventId, onClose}:{token:st
   const [tab, setTab] = useState<Tab>('all');
   const [items, setItems] = useState<AtlEvent[]>([]), [next, setNext] = useState(''), [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [active, setActive] = useState(0), [busy, setBusy] = useState(''), [commentsFor, setCommentsFor] = useState<AtlEvent|null>(null);
+  // Learn the next posters' shapes early so they appear in place, without a jump.
+  useEffect(() => {measureAhead(items.slice(active, active + 4).filter(item => !item.video_url).map(item => item.poster_url));}, [items, active]);
   const request = useRef(0), alive = useRef(true), list = useRef<FlatList<AtlEvent>>(null), place = useRef<{lat:number;lng:number}|null>(null);
   useEffect(() => () => {alive.current = false;}, []);
 

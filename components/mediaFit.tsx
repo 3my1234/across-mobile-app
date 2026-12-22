@@ -1,9 +1,28 @@
 import React, {useEffect, useState} from 'react';
-import {StyleSheet, View, type LayoutChangeEvent} from 'react-native';
+import {Image as NativeImage, StyleSheet, View, type LayoutChangeEvent} from 'react-native';
 import type {VideoPlayer} from 'expo-video';
 import {ResilientImage} from './ResilientImage';
 
 type Size = {width: number; height: number};
+
+// Each photo's shape, remembered for the session, so a photo you scroll back to (or one measured
+// ahead of time) is drawn in its place at once instead of loading first and then moving.
+const sizes = new Map<string, Size>();
+export function knownSize(uri?: string | null): Size | null {
+  return uri ? sizes.get(uri) ?? null : null;
+}
+export function rememberSize(uri: string | null | undefined, size: Size | null | undefined) {
+  if (!uri || !size || !(size.width > 0 && size.height > 0) || sizes.has(uri)) return;
+  if (sizes.size >= 500) sizes.delete(sizes.keys().next().value as string);
+  sizes.set(uri, {width: size.width, height: size.height});
+}
+// Measure the next adverts' photos before they are reached.
+export function measureAhead(uris: (string | null | undefined)[]) {
+  for (const uri of uris) {
+    if (!uri || sizes.has(uri) || !/^https:\/\//i.test(uri)) continue;
+    NativeImage.getSize(uri, (width, height) => rememberSize(uri, {width, height}), () => {});
+  }
+}
 
 // TikTok rule: a photo or video fills the screen only when its shape is close to
 // the screen's shape (a little trimmed off the sides at most). Anything else, such
@@ -57,8 +76,8 @@ export function frameFit(media: Size | null | undefined, box: Size | null | unde
   return ratio >= 0.75 && ratio <= 1.35 ? 'cover' : 'contain';
 }
 
-export function FitImage({backdrop = 'blur', top = 0, bottom = 0, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop?: 'blur' | 'none' | 'top'; top?: number; bottom?: number}) {
-  return backdrop === 'top' ? <TopImage top={top} bottom={bottom} {...props}/> : <ClassicImage backdrop={backdrop} {...props}/>;
+export function FitImage({backdrop = 'blur', top = 0, bottom = 0, frame, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop?: 'blur' | 'none' | 'top'; top?: number; bottom?: number; frame?: Size}) {
+  return backdrop === 'top' ? <TopImage top={top} bottom={bottom} frame={frame} {...props}/> : <ClassicImage backdrop={backdrop} {...props}/>;
 }
 function ClassicImage({backdrop, ...props}: React.ComponentProps<typeof ResilientImage> & {backdrop: 'blur' | 'none'}) {
   const [media, setMedia] = useState<Size | null>(null);
@@ -76,11 +95,12 @@ function ClassicImage({backdrop, ...props}: React.ComponentProps<typeof Resilien
 }
 
 // Shown whole at the top of a plain dark page when its shape is not close to the screen's.
-function TopImage({top, bottom, ...props}: React.ComponentProps<typeof ResilientImage> & {top: number; bottom: number}) {
-  const [media, setMedia] = useState<Size | null>(null);
-  const [box, onLayout] = useBoxSize();
+// The photo stays hidden until its shape is known, so it never shows in one place and then jumps.
+function TopImage({top, bottom, frame, ...props}: React.ComponentProps<typeof ResilientImage> & {top: number; bottom: number; frame?: Size}) {
+  const [media, setMedia] = useState<Size | null>(() => knownSize(props.uri));
+  const [box, onLayout] = useBoxSize(frame);
   const placed = topBox(media, box, top, bottom);
   return <View style={[props.style, {overflow: 'hidden', backgroundColor: '#050A08'}]} onLayout={event => {onLayout(event); props.onLayout?.(event);}}>
-    <ResilientImage {...props} style={[placed || StyleSheet.absoluteFill, {backgroundColor: 'transparent'}]} resizeMode={placed ? frameFit(media, box, bottom) : tiktokFit(media, box)} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) setMedia({width, height}); props.onLoad?.(event);}}/>
+    <ResilientImage {...props} style={[placed || StyleSheet.absoluteFill, {backgroundColor: 'transparent', opacity: media ? 1 : 0}]} resizeMode={placed ? frameFit(media, box, bottom) : tiktokFit(media, box)} onLoad={event => {const {width, height} = event.nativeEvent.source; if (width > 0 && height > 0) {rememberSize(props.uri, {width, height}); setMedia(previous => previous && previous.width === width && previous.height === height ? previous : {width, height});} props.onLoad?.(event);}}/>
   </View>;
 }

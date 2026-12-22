@@ -9,7 +9,7 @@ const STAR_PATH = 'M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.51l-5.88 
 import {useVideoPlayer,VideoView} from 'expo-video';
 import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
-import {FitImage,frameFit,tiktokFit,topBox,useVideoSize} from './mediaFit';
+import {FitImage,frameFit,knownSize,measureAhead,rememberSize,tiktokFit,topBox,useVideoSize} from './mediaFit';
 import {DiscoveryCard,recordDiscovery,recordDiscoveryWatch,discoverySponsoredPage} from './discoveryClient';
 import {advertStatLabels,compactCount,watchedEnough} from './advertStats';
 import {ProductSellerChat} from './ProductSellerChat';
@@ -54,12 +54,12 @@ export function videoPoster(uri:string) {
 // adverts without video, videos that failed, and videos waiting for a tap.
 function AdBackdrop({card,waitingForTap,failed,box,top,bottom}:{card:DiscoveryCard;waitingForTap:boolean;failed:boolean;box:{width:number;height:number};top:number;bottom:number}) {
  const video=sponsoredVideo(card),poster=cardPoster(card);
- const [posterSize,setPosterSize]=useState<{width:number;height:number}|null>(null);
+ const [posterSize,setPosterSize]=useState<{width:number;height:number}|null>(()=>knownSize(poster));
  if(video&&!failed){
-  if(poster){const placed=topBox(posterSize,box,top,bottom);return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}><Image source={{uri:poster}} style={placed||StyleSheet.absoluteFill} contentFit={placed?frameFit(posterSize,box,bottom):tiktokFit(posterSize,box)} onLoad={event=>{if(event.source.width>0&&event.source.height>0)setPosterSize({width:event.source.width,height:event.source.height});}} cachePolicy="memory-disk" transition={0}/></View>;}
+  if(poster){const placed=topBox(posterSize,box,top,bottom);return <View style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}><Image source={{uri:poster}} style={[placed||StyleSheet.absoluteFill,{opacity:posterSize?1:0}]} contentFit={placed?frameFit(posterSize,box,bottom):tiktokFit(posterSize,box)} onLoad={event=>{if(event.source.width>0&&event.source.height>0){rememberSize(poster,{width:event.source.width,height:event.source.height});setPosterSize({width:event.source.width,height:event.source.height})};}} cachePolicy="memory-disk" transition={0}/></View>;}
   if(!waitingForTap)return null;
  }
- return <FitImage backdrop="top" top={top} bottom={bottom} uri={card.image_urls[0]||''} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}/>;
+ return <FitImage backdrop="top" top={top} bottom={bottom} frame={box} uri={card.image_urls[0]||''} style={[StyleSheet.absoluteFill,{backgroundColor:'#050A08'}]}/>;
 }
 // Review stars stay in a row under the title, as on every other card.
 function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
@@ -78,11 +78,11 @@ function AdvertStars({stats}:{stats?:DiscoveryCard['stats']}) {
 // people who asked, save and share. Plain icons with a thin dark outline, no circles.
 // Heart and save are drawn as shapes: Android's "high contrast text" turns font icons
 // white, and a hearted advert must stay red.
-const HEART_PATH='M256 448a32 32 0 01-18-5.57c-78.59-53.35-112.62-89.93-131.39-112.8-40-48.75-59.15-98.8-58.61-153C48.63 114.52 98.46 64 159.08 64c44.08 0 74.61 24.83 92.39 45.51a6 6 0 009.06 0C278.31 88.81 308.84 64 352.92 64c60.62 0 110.45 50.52 111.08 112.64.54 54.21-18.63 104.26-58.61 153-18.77 22.87-52.8 59.45-131.39 112.8a32 32 0 01-18 5.56z';
+export const HEART_PATH='M256 448a32 32 0 01-18-5.57c-78.59-53.35-112.62-89.93-131.39-112.8-40-48.75-59.15-98.8-58.61-153C48.63 114.52 98.46 64 159.08 64c44.08 0 74.61 24.83 92.39 45.51a6 6 0 009.06 0C278.31 88.81 308.84 64 352.92 64c60.62 0 110.45 50.52 111.08 112.64.54 54.21-18.63 104.26-58.61 153-18.77 22.87-52.8 59.45-131.39 112.8a32 32 0 01-18 5.56z';
 const BOOKMARK_PATH='M400 480a16 16 0 01-10.63-4L256 357.41 122.63 476A16 16 0 0196 464V96a64.07 64.07 0 0164-64h192a64.07 64.07 0 0164 64v368a16 16 0 01-16 16z';
-const SHARE_PATH='M58.79 439.13A16 16 0 0148 424c0-73.1 14.68-131.56 43.65-173.77 35-51 90.21-78.46 164.35-81.87V88a16 16 0 0127.05-11.57l176 168a16 16 0 010 23.14l-176 168A16 16 0 01256 424v-79.77c-45 1.36-79 8.65-106.07 22.64-29.25 15.12-50.46 37.71-73.32 67a16 16 0 01-17.82 5.28z';
+export const SHARE_PATH='M58.79 439.13A16 16 0 0148 424c0-73.1 14.68-131.56 43.65-173.77 35-51 90.21-78.46 164.35-81.87V88a16 16 0 0127.05-11.57l176 168a16 16 0 010 23.14l-176 168A16 16 0 01256 424v-79.77c-45 1.36-79 8.65-106.07 22.64-29.25 15.12-50.46 37.71-73.32 67a16 16 0 01-17.82 5.28z';
 export const LOVED_RED='#FE2C55', SAVED_YELLOW='#FACE15';
-function RailShape({path,color}:{path:string;color:string}) {
+export function RailShape({path,color}:{path:string;color:string}) {
  return <Svg width={RAIL_ICON} height={RAIL_ICON} viewBox="0 0 512 512"><Path d={path} fill={color} stroke="rgba(0,0,0,0.35)" strokeWidth={14} strokeLinejoin="round"/></Svg>;
 }
 const RAIL_ICON=30;
@@ -135,7 +135,8 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  const [loading,setLoading]=useState(true),errorHandler=useRef(onError);errorHandler.current=onError;
  const durationHandler=useRef(onDuration);durationHandler.current=onDuration;
  const [started,setStarted]=useState(false);
- const videoSize=useVideoSize(player);
+ const measuredVideo=useVideoSize(player),videoSize=measuredVideo||knownSize(uri);
+ useEffect(()=>{rememberSize(uri,measuredVideo);},[uri,measuredVideo]);
  // Waiting ads hold only the opening seconds; the one being watched buffers further ahead.
  useEffect(()=>{player.bufferOptions=hls&&!preload?hlsBufferOptions:videoBufferOptions;},[player,hls,preload]);
  const startedHandler=useRef(onStarted);startedHandler.current=onStarted;
@@ -170,6 +171,8 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  if(preload)return null;
  return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={topBox(videoSize,box,top,bottom)||StyleSheet.absoluteFill} contentFit={topBox(videoSize,box,top,bottom)?frameFit(videoSize,box,bottom):tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
+// The details card's height, kept between viewers so pictures are placed right from the first frame.
+let rememberedCaption=0;
 export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved,onDetails,market,entry=false}:{market:{country:string;state?:string;city?:string;search?:string};cards:DiscoveryCard[];selected:DiscoveryCard;token:string|null;active:boolean;onClose:()=>void;onOpenSaved?:()=>void;onDetails:(card:DiscoveryCard)=>void;entry?:boolean}) {
  // Snapshot the eligible row so catalogue refreshes cannot move the ad under a finger.
  const [feed,setFeed]=useState(()=>sponsoredCards(cards,selected));
@@ -178,6 +181,8 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
  const [hasMore,setHasMore]=useState(true),[pageError,setPageError]=useState(''),[pageLoading,setPageLoading]=useState(false);
  const cursor=useRef(''),paging=useRef(false);
  const [index,setIndex]=useState(0),[size,setSize]=useState({width:0,height:0}),[settled,setSettled]=useState(true);
+ // Learn the shape of the next adverts' photos before they are reached, so they appear in place.
+ useEffect(()=>{measureAhead(feed.slice(index,index+4).flatMap(card=>[card.image_urls[0],cardPoster(card),...photosBeside(card,!!sponsoredVideo(card)).slice(0,2)]));},[feed,index]);
  const [foreground,setForeground]=useState(AppState.currentState==='active'),[sound,setSound]=useState({id:selected.id,muted:false}),[paused,setPaused]=useState(false);
  const [failed,setFailed]=useState(new Set<string>()),[chat,setChat]=useState<DiscoveryCard|null>(null),[opening,setOpening]=useState(false),[commentsFor,setCommentsFor]=useState<DiscoveryCard|null>(null);
  // Providers past their monthly watch allowance are tap-to-play; tapping is the viewer's choice.
@@ -266,7 +271,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[feed,index,foreground]);
  useEffect(()=>{if(!foreground){askedMine.current.clear();countsAt.current.clear();}},[foreground]);
- const [captionH,setCaptionH]=useState(0),[savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [captionH,setCaptionH]=useState(rememberedCaption),[savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const flashSaved=()=>{if(savedTimer.current)clearTimeout(savedTimer.current);setSavedBar(true);savedTimer.current=setTimeout(()=>{if(alive.current)setSavedBar(false);},4000);};
  useEffect(()=>()=>{if(savedTimer.current)clearTimeout(savedTimer.current);},[]);
  async function react(item:DiscoveryCard,reaction:AdvertReaction) {
@@ -328,7 +333,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
      <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} comments={counts[adKey(item)]?.comment} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)} onComments={()=>{if(row===index&&settled)setCommentsFor(item);}}/>
     </View>
     <SlideDots count={1+photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id)).length} at={sides[adKey(item)]||0}/>
-    <View style={styles.caption} onLayout={event=>{const h=Math.round(event.nativeEvent.layout.height);setCaptionH(previous=>Math.abs(previous-h)>4?h:previous);}}>
+    <View style={styles.caption} onLayout={event=>{const h=Math.round(event.nativeEvent.layout.height);rememberedCaption=h;setCaptionH(previous=>Math.abs(previous-h)>4?h:previous);}}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
      return <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityHint={long?(open?'Shows less':'Shows the full name and title'):undefined} disabled={!long} onPress={()=>setExpanded(open?'':adKey(item))} style={{flex:1,gap:4}}>
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>

@@ -23,7 +23,7 @@ export function AdSlides({photos,width,height,top=0,bottom=0,current,enabled,onS
   side.current=next;setReach(previous=>Math.max(previous,next));report.current(next);
  }}>
   {first}
-  {photos.map((uri,i)=><View key={i+':'+uri} accessible accessibilityRole="image" accessibilityLabel={`Photo ${i+1} of ${photos.length}`} style={{width,height,backgroundColor:'#050A08'}}>{current&&i<=reach||i<reach?<FitImage backdrop="top" top={top} bottom={bottom} uri={uri} style={{width,height}}/>:null}</View>)}
+  {photos.map((uri,i)=><View key={i+':'+uri} accessible accessibilityRole="image" accessibilityLabel={`Photo ${i+1} of ${photos.length}`} style={{width,height,backgroundColor:'#050A08'}}>{current&&i<=reach||i<reach?<FitImage backdrop="top" top={top} bottom={bottom} frame={{width,height}} uri={uri} style={{width,height}}/>:null}</View>)}
  </ScrollView>;
 }
 export function SlideDots({count,at}:{count:number;at:number}) {

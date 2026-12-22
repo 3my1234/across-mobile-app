@@ -54,4 +54,10 @@ assert.match(app,/accessibilityLabel="Saved adverts" onPress=\{\(\) => setShowSa
 assert.match(viewer,/accessibilityLabel=\{`\$\{place\}\. Get directions`\} onPress=\{\(\) => void Linking\.openURL\(eventMapUrl\(event\)\)/,'tapping the venue opens directions');
 assert.match(viewer,/This site is run by the organiser, not ATL Xpres/,'the organiser link warns before leaving the app');
 assert.match(form,/field\('Link \(optional\)', draft\.link_url/,'the form has a link field');}
+{const viewer=read('components/EventsViewer.tsx');
+assert.match(viewer,/<RailShape path=\{HEART_PATH\} color=\{event\.loved \? LOVED_RED : '#FFF'\}\/>/,'the event heart is a drawn red shape (high-contrast phones turned the font icon black)');
+assert.doesNotMatch(viewer,/name=\{event\.loved \? 'heart'/,'no font heart left');
+assert.match(viewer,/<View pointerEvents="none" style=\{StyleSheet\.absoluteFill\}><EventVideo/,'the video never takes the tap');
+assert.match(viewer,/accessibilityLabel=\{paused \? 'Play video' : 'Pause video'\} onPress=\{\(\) => setPaused\(value => !value\)\} style=\{StyleSheet\.absoluteFill\}\/>/,'a tap layer pauses and plays');
+assert.match(viewer,/measureAhead\(items\.slice\(active, active \+ 4\)/,'next posters are measured ahead');}
 console.log('Events passed: share links, reminder routing, filters, dates, prices, form checks, Home button, business screen, comment votes, Saved bar and Saved button.');
