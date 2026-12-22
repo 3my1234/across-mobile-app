@@ -1,9 +1,9 @@
 /* Two-finger zoom on advert and event media, as on TikTok (owner, 22 Dec 2026). */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const scope={exports:{},require:name=>name==='react'?{useRef:v=>({current:v})}:name==='react-native'?{Animated:{Value:function(){}}}:{},Math};
+const scope={exports:{},require:name=>name==='react'?{useRef:v=>({current:v}),useMemo:f=>f()}:name==='react-native'?{Animated:{Value:function(){}}}:{},Math};
 vm.runInNewContext(ts.transpileModule(read('components/PinchZoom.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React}}).outputText,scope);
-const {pinchState,pinchTransform,MAX_ZOOM}=scope.exports;
+const {pinchState,pinchTransform,zoomFromPinch,MAX_ZOOM}=scope.exports;
 assert.equal(pinchState([{pageX:0,pageY:0}]),null,'one finger is never a pinch');
 const start=pinchState([{pageX:100,pageY:400},{pageX:300,pageY:400}]);
 assert.equal(start.distance,200);assert.equal(start.centre.x,200);
@@ -15,7 +15,20 @@ assert.equal(pinchTransform(start,{distance:5000,centre:start.centre},middle).sc
 const offCentre=pinchTransform({distance:200,centre:{x:100,y:300}},{distance:400,centre:{x:100,y:300}},{x:200,y:400});
 assert.equal(offCentre.x,100);assert.equal(offCentre.y,100,'the point between the fingers stays under them');
 const zoom=read('components/PinchZoom.tsx'),viewer=read('components/SponsoredViewer.tsx'),events=read('components/EventsViewer.tsx');
-assert.match(zoom,/onStartShouldSetResponderCapture=\{twoFingers\}/,'only two fingers are taken');
+// Native pinch (react-native-gesture-handler): the phone's own recogniser, which needs two fingers
+// and stops the page scrolling. The old touch-system version never worked on phones.
+assert.match(zoom,/from 'react-native-gesture-handler'/,'uses the native gesture library');
+assert.match(zoom,/Gesture\.Pinch\(\)/,'two-finger pinch only');
+assert.match(zoom,/<GestureHandlerRootView style=\{style\}>/,'works inside pop-up windows too');
+assert.doesNotMatch(zoom,/ResponderCapture/,'old touch-system version removed');
+assert.match(read('index.js'),/React\.createElement\(GestureHandlerRootView/,'gesture root around the whole app');
+assert.ok(require('../package.json').dependencies['react-native-gesture-handler'],'gesture library installed');
+const native=zoomFromPinch(2,{x:100,y:300},{x:100,y:300},{x:200,y:400});
+assert.equal(native.scale,2);assert.equal(native.x,100);assert.equal(native.y,100,'native pinch keeps the point between the fingers under them');
+assert.equal(zoomFromPinch(0.3,{x:0,y:0},{x:0,y:0},{x:0,y:0}).scale,1,'never smaller than the screen');
+assert.equal(zoomFromPinch(9,{x:0,y:0},{x:0,y:0},{x:0,y:0}).scale,MAX_ZOOM,'capped');
+// Every place a photo is shown large can be zoomed.
+for(const [file,why] of [['components/ListingMediaGallery.tsx','product and service photos'],['components/Screens.tsx','full-screen product gallery'],['components/ProfileViewer.tsx','business post picture'],['components/ProviderPostImages.tsx','order and booking photos']])assert.match(read(file),/<PinchZoom[^>]*style=/,why);
 assert.match(zoom,/Animated\.spring\(scale, \{toValue: 1/,'springs back on release');
 assert.match(viewer,/<PinchZoom style=\{\{width:size\.width,height:size\.height\}\} onActive=\{setPinching\}>\n\s*<AdSlides/,'adverts zoom');
 assert.match(viewer,/scrollEnabled=\{!opening&&!chat&&!commentsFor&&!pinching\}/,'no page scroll while pinching');

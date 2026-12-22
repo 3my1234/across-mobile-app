@@ -5,7 +5,8 @@ import {TransportSafetyNotice} from './TransportSafetyNotice';
 import {setAutomaticDriverAvailability} from './automaticDriverAvailability';
 import {transportServiceKind} from './transportServices';
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Linking, Platform, Pressable, View} from 'react-native';
+import {Alert,Linking,Platform,Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {providerRequest} from './nativeProviderApi';
@@ -49,7 +50,7 @@ export function NativeProviderDriver({token, providerID, onManage}: {token: stri
     <DriverVehicleForm token={token}/>
     <Text>When you allow location, customers nearby can find you while ATL Xpres is open. Tap Go offline when you want to stop. A notification stays on your phone while you are online, so customers can still find you if you leave the app. Signing out also takes you offline.</Text>
     <Text>Customers see about how far you are (to the nearest 100 m), never your exact spot. Your exact location is shared only if you send it in a chat.</Text>
-    {loading && <ActivityIndicator accessibilityLabel="Loading your driving service"/>}
+    {loading && <AtlSpinner accessibilityLabel="Loading your driving service"/>}
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
     {items.filter(item => item.status === 'approved').map(item => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{checked: selected === item.id, disabled: online || starting || busy}} disabled={online || starting || busy} onPress={() => setSelected(item.id)} style={{padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 12, backgroundColor: selected === item.id ? c.soft : c.surface}}><Text>{item.title}</Text></Pressable>)}
     {items.filter(item => item.status !== 'approved').map(item => <View key={item.id} style={{padding:10,borderWidth:1,borderColor:c.line,borderRadius:10,gap:4}}><Text style={{fontWeight:'700'}}>{item.title}</Text><Text>{item.status === 'pending' ? 'Waiting for our team to approve your service' : item.status === 'rejected' ? 'Please fix your service and send it again' : item.status === 'suspended' ? 'Service stopped - contact Support' : 'Service not approved yet'}</Text></View>)}

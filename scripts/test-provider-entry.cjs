@@ -8,7 +8,7 @@ const react={createElement:(type,props,...children)=>({type,props:props||{},chil
  useEffect:(fn,deps)=>{const i=index++;if(!hooks[i]||!same(hooks[i].deps,deps)){const old=hooks[i];hooks[i]={deps};effects.push(()=>{old?.cleanup?.();hooks[i].cleanup=fn();});}},
  useCallback:(fn,deps)=>{const i=index++;if(!hooks[i]||!same(hooks[i].deps,deps))hooks[i]={deps,fn};return hooks[i].fn;}};
 class ProviderRequestError extends Error{constructor(status){super('Synthetic HTTP failure');this.status=status;}}
-const context={exports:{},require:name=>{
+const context={exports:{},require:name=>{if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');if(name==='./PinchZoom')return require('./pinchZoomStub.cjs');
  if(name==='react')return react;
  if(name==='react-native')return {ActivityIndicator:'Spinner',Pressable:'Button',View:'View'};
  if(name==='react-native-safe-area-context')return {useSafeAreaInsets:()=>({top:0,bottom:10})};
@@ -37,7 +37,7 @@ function button(label){const n=nodes(tree).find(n=>n.type==='Button'&&text(n)===
  reset();held=new Promise(resolve=>{release=resolve;});render();hooks.forEach(h=>h?.cleanup?.());release();await settle();assert.deepEqual(resolved,[],'late account result after unmount cannot navigate');
  reset();account={};render();await settle();assert.deepEqual(resolved,[],'malformed responses are errors, not customer accounts');button('Continue as customer').props.onPress();button('Open My business').props.onPress();assert.deepEqual(resolved,[false],'explicit fallback can resolve once only');
  let stored=null;const secure={setItemAsync:async(_,value)=>{stored=value;},getItemAsync:async()=>stored,deleteItemAsync:async()=>{stored=null;}};
- const saved={exports:{},require:name=>{assert.equal(name,'expo-secure-store');return secure;}};vm.runInNewContext(compile(fs.readFileSync('components/workspaceIntent.ts','utf8')),saved);
+ const saved={exports:{},require:name=>{if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');if(name==='./PinchZoom')return require('./pinchZoomStub.cjs');assert.equal(name,'expo-secure-store');return secure;}};vm.runInNewContext(compile(fs.readFileSync('components/workspaceIntent.ts','utf8')),saved);
  await saved.exports.rememberSignupWorkspace(' New@Example.test ','provider');assert.equal(await saved.exports.signupWorkspaceFor('new@example.test'),'provider');assert.equal(await saved.exports.signupWorkspaceFor('another@example.test'),'auto','pending signup intent cannot cross accounts');
  assert.equal(await saved.exports.hasPendingProviderSignup(),true);stored='malformed';assert.equal(await saved.exports.hasPendingProviderSignup(),false);assert.equal(await saved.exports.signupWorkspaceFor('new@example.test'),'auto');await saved.exports.clearSignupWorkspace();assert.equal(stored,null);
  const app=fs.readFileSync('App.tsx','utf8');assert.match(app,/ProviderEntryGate key=\{token\}/);assert.match(app,/workspaceEntryToken !== token/);assert.match(app,/accessibilityLabel="Open My business"/);assert.doesNotMatch(app,/accessibilityLabel="Switch to provider workspace"/);assert.match(app,/const ENTRY_FEED_AFTER_AWAY_MS = 30 \* 60 \* 1000;/);assert.match(app,/if \(!customerOnlyRef\.current \|\| now\.stage !== 'app' \|\| now\.providerWorkspaceVisible \|\| !now\.gated\) return;/);assert.match(app,/request !== notificationNavigationRequest\.current \|\| pendingAdvertRef\.current\) return;/);

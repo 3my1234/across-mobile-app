@@ -1,7 +1,7 @@
 import {ResilientImage} from './ResilientImage';
 import {Ionicons} from '@expo/vector-icons';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Pressable, ActivityIndicator, AppState, Linking, Modal } from 'react-native';
+import { View, Pressable, AppState, Linking, Modal } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardScrollView as ScrollView } from './KeyboardScroll';
@@ -9,7 +9,7 @@ import { ThemedText as Text, ThemedTextInput as Input } from './ThemeProvider';
 import { useAccountDesign } from './AccountDesign';
 import { Job, jobWorkTypes, jobsRequest, jobDomain, jobPay, jobMailURL, jobIsAvailable } from './jobsApi';
 import { JobDetails } from './JobDetails';
-import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
+import {AtlRefreshControl, usePullRefresh,AtlSpinner} from './AtlLoader';
 export function JobsScreen({ token, active, onClose, onConversation, initialJobId = '' }: {
     token: string;
     active: boolean;
@@ -163,7 +163,7 @@ export function JobsScreen({ token, active, onClose, onConversation, initialJobI
         void load();
     }
     else
-        onClose(); })}<Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800' }}>Jobs</Text>{!!error && <><Text accessibilityRole="alert" style={{ color: c.danger }}>{/aborted|too long|network request failed/i.test(error)?'The jobs did not load. Check your internet and try again.':error}</Text>{button('Try again',()=>{if(failedJob.current)void open(failedJob.current,true);else void load();},loading)}</>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{loading && <ActivityIndicator />}
+        onClose(); })}<Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800' }}>Jobs</Text>{!!error && <><Text accessibilityRole="alert" style={{ color: c.danger }}>{/aborted|too long|network request failed/i.test(error)?'The jobs did not load. Check your internet and try again.':error}</Text>{button('Try again',()=>{if(failedJob.current)void open(failedJob.current,true);else void load();},loading)}</>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{loading && <AtlSpinner />}
  {job ? <><JobDetails job={job} busy={busy} onApply={() => { setError(''); setDialog('apply'); }} onReport={() => { setReport(''); setDialog('report'); }}/>{button('Refresh', () => void open(job.id), loading)}</> : <>{input('Search for a job', search, setSearch)}<View style={{flexDirection:'row',gap:10}}>{button(location||'Location',()=>setFilter(filter==='location'?null:'location'))}{button(jobWorkTypes.find(([v])=>v===work)?.[1]||'Work type',()=>setFilter(filter==='work'?null:'work'))}</View>{filter==='location'&&input('City or state', location, setLocation)}{filter==='work'&&<View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[['', 'All types of work'], ...jobWorkTypes].map(([value, label]) => <Pressable key={value} onPress={() => setWork(value)} style={{ padding: 10, borderRadius: 10, borderWidth: 1, borderColor: value === work ? c.accent : c.line }}><Text>{label}</Text></Pressable>)}</View>}{button('Search jobs', () => setQuery({ search: search.trim(), location: location.trim(), work }), loading, true)}{!items.length && !loading && <Text>No jobs found. Try another search.</Text>}{items.filter(j => !j.deadline || Date.parse(j.deadline) > now).map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => void open(item.id)} style={{ padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 18, gap: 12,flexDirection:'row',alignItems:'center' }}>{item.image_urls?.[0]?<ResilientImage uri={item.image_urls[0]} resizeMode="cover" style={{width:88,height:100,borderRadius:12}}/>:<View style={{width:88,height:100,borderRadius:12,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'}}><Ionicons name="briefcase-outline" size={32} color={c.accent}/></View>}<View style={{flex:1,gap:5}}><Text style={{ fontSize: 21, fontWeight: '800' }}>{item.title}</Text><Text>{item.provider_name}</Text><Text>{[item.city, item.state].filter(Boolean).join(', ')} · {jobWorkTypes.find(([v]) => v === item.work_type)?.[1]}</Text><Text style={{ fontWeight: '700' }}>{jobPay(item)}</Text><Text>Apply by {item.deadline ? new Date(item.deadline).toLocaleDateString() : ''}</Text></View></Pressable>)}{!!cursor && button('Show more jobs', () => void load(cursor), loading)}</>}
  </ScrollView><Modal visible={active && !!dialog} transparent animationType="slide" onRequestClose={() => { if (!busy)
         setDialog(null); }}><View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0008' }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, gap: 15, backgroundColor: c.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22 }}>

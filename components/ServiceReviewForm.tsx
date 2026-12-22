@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View} from 'react-native';
+import {Alert,Pressable,ScrollView,TextInput,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {ResilientImage} from './ResilientImage';
 import {chooseLibraryMedia} from './mediaLibraryPicker';
 import {ThemedText as Text} from './ThemeProvider';
@@ -59,6 +60,6 @@ export function ServiceReviewForm({token, listingID, onSaved}: {token: string | 
       <Text style={{fontSize: 12, color: c.muted}}>Photos help other customers see the real work.</Text>
     </View>
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite" style={{color: c.accent}}>{notice}</Text>}
-    <Pressable accessibilityRole="button" accessibilityState={{disabled: busy || !rating}} disabled={busy || !rating} onPress={() => void save()} style={{minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: c.accent, opacity: busy || !rating ? 0.5 : 1}}>{busy ? <ActivityIndicator color="#FFFFFF"/> : <Text style={{fontWeight: '800', color: c.dark ? '#08251B' : '#FFFFFF'}}>{!rating ? 'Choose the stars first' : existing ? 'Save changes' : 'Send my review'}</Text>}</Pressable>
+    <Pressable accessibilityRole="button" accessibilityState={{disabled: busy || !rating}} disabled={busy || !rating} onPress={() => void save()} style={{minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: c.accent, opacity: busy || !rating ? 0.5 : 1}}>{busy ? <AtlSpinner color="#FFFFFF"/> : <Text style={{fontWeight: '800', color: c.dark ? '#08251B' : '#FFFFFF'}}>{!rating ? 'Choose the stars first' : existing ? 'Save changes' : 'Send my review'}</Text>}</Pressable>
   </View>;
 }

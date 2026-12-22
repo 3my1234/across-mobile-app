@@ -23,7 +23,7 @@ const request=async(token,path,options={})=>{
  if(options.method==='POST'&&path.endsWith('subscription-renewal')){renewal={...renewal,renewal_status:'uncertain'};throw Error('Cancellation not confirmed');}
  return path.endsWith('subscription-plans')?{items:[plan]}:renewal;
 };
-const context={exports:{},Error,process:{env:{EXPO_PUBLIC_DISTRIBUTION_CHANNEL:'direct'}},require:name=>{
+const context={exports:{},Error,process:{env:{EXPO_PUBLIC_DISTRIBUTION_CHANNEL:'direct'}},require:name=>{if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');if(name==='./PinchZoom')return require('./pinchZoomStub.cjs');
  if(name==='./ProviderIdentity')return {ProviderBadge:'Badge'};
  if(name==='./ProviderTierDetails')return{ProviderTierDetails:'TierDetails',ProviderTierUsage:'TierUsage'};
  if(name==='./providerTierBenefits')return{tierExplanation:'Verified provider plan benefits'};

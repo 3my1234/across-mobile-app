@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Pressable, View} from 'react-native';
+import {Alert,Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Ionicons} from '@expo/vector-icons';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
@@ -35,7 +36,7 @@ export function FlightRequestCard({token, request, role, onAnswered}: {token: st
       finally {working.current = false; if (alive.current) setBusy('');}
     })();}}]);
   };
-  const button = (label: string, next: 'accepted' | 'rejected' | 'completed', strong = false) => <Pressable accessibilityRole="button" accessibilityState={{disabled: !!busy}} disabled={!!busy} onPress={() => answer(next)} style={{flex: 1, minHeight: 46, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: strong ? c.accent : c.line, backgroundColor: strong ? c.accent : c.surface, opacity: busy ? 0.6 : 1}}>{busy === next ? <ActivityIndicator color={strong ? '#FFFFFF' : c.accent}/> : <Text style={{fontWeight: '700', textAlign: 'center', color: strong ? c.dark ? '#08251B' : '#FFFFFF' : c.text}}>{label}</Text>}</Pressable>;
+  const button = (label: string, next: 'accepted' | 'rejected' | 'completed', strong = false) => <Pressable accessibilityRole="button" accessibilityState={{disabled: !!busy}} disabled={!!busy} onPress={() => answer(next)} style={{flex: 1, minHeight: 46, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: strong ? c.accent : c.line, backgroundColor: strong ? c.accent : c.surface, opacity: busy ? 0.6 : 1}}>{busy === next ? <AtlSpinner color={strong ? '#FFFFFF' : c.accent}/> : <Text style={{fontWeight: '700', textAlign: 'center', color: strong ? c.dark ? '#08251B' : '#FFFFFF' : c.text}}>{label}</Text>}</Pressable>;
   const tone = status === 'accepted' || status === 'completed' ? c.accent : status === 'rejected' || status === 'cancelled' ? c.danger : c.muted;
   return <View style={{minWidth: 230, padding: 12, gap: 10, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface}}>
     <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}><Ionicons name="airplane" size={18} color={c.accent}/><Text style={{flex: 1, fontWeight: '800'}}>Flight request</Text></View>

@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, Modal, Pressable, ScrollView, View} from 'react-native';
+import {Modal,Pressable,ScrollView,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {ThemedText as Text, useTheme} from './ThemeProvider';
 import {ResilientImage} from './ResilientImage';
@@ -42,7 +43,7 @@ export function DriverSafetyProfile({token, listingID, onClose, onOpenService}: 
   return <Modal animationType="slide" onRequestClose={onClose}><SafeAreaView style={{flex:1,backgroundColor:theme.color('#FFFFFF','backgroundColor')}}><ScrollView contentContainerStyle={{padding:16,gap:12}}>
     {button('Close driver photos', onClose)}<Text accessibilityRole="header" style={{fontSize:20,fontWeight:'700'}}>Driver and vehicle</Text>
     <TransportSafetyNotice audience="customer"/>
-    {loading && <ActivityIndicator accessibilityLabel="Loading driver photos"/>}
+    {loading && <AtlSpinner accessibilityLabel="Loading driver photos"/>}
     {!!error && <><Text accessibilityRole="alert">{error}</Text>{button('Try again', () => setRetry(value => value + 1))}</>}
     {profile && <>{profile.legacy_screening&&<Text accessibilityRole="alert">{profile.screening_notice}</Text>}<Text style={{fontSize:18,fontWeight:'700'}}>{profile.driver_name}</Text>{([
       ['Face of the driver', profile.face_photo_url], ['The car or motorcycle', profile.vehicle_photo_url], ['Number plate', profile.plate_photo_url]

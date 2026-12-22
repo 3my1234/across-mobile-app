@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, BackHandler, Pressable, View} from 'react-native';
+import {BackHandler,Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {KeyboardFrame} from './KeyboardFrame';
 import {Ionicons} from '@expo/vector-icons';
@@ -37,7 +38,7 @@ export function FlightSearch({token, onClose, onSent}: {token: string | null; on
         <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>{([['', 'All flights'], ['local', 'Local'], ['international', 'International']] as const).map(([key, label]) => <Pressable key={label} accessibilityRole="radio" accessibilityState={{checked: type === key}} onPress={() => {setType(key); search({type: key});}} style={{flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: type === key ? c.accent : c.line, backgroundColor: type === key ? c.soft : c.surface}}>{type === key && <Ionicons name="checkmark" size={15} color={c.accent}/>}<Text style={{fontWeight: type === key ? '800' : '500'}}>{label}</Text></Pressable>)}</View>
         <Pressable accessibilityRole="button" onPress={() => search()} style={{minHeight: 48, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: c.accent}}><Ionicons name="search" size={18} color={c.dark ? '#08251B' : '#FFFFFF'}/><Text style={{fontWeight: '800', color: c.dark ? '#08251B' : '#FFFFFF'}}>Find flights</Text></Pressable>
       </View>
-      {busy && <ActivityIndicator accessibilityLabel="Looking for flights" color={c.accent}/>}
+      {busy && <AtlSpinner accessibilityLabel="Looking for flights" color={c.accent}/>}
       {!!error && <Pressable accessibilityRole="button" onPress={() => search()}><Text style={{color: c.danger}}>{error} Tap to try again.</Text></Pressable>}
       {!busy && !error && items?.length === 0 && <View style={{padding: 16, gap: 6, alignItems: 'center'}}><Ionicons name="airplane-outline" size={30} color={c.muted}/><Text style={{textAlign: 'center', fontWeight: '700'}}>No flight offers match yet.</Text><Text style={{textAlign: 'center', color: c.muted}}>Try another place, or clear "To" to see everything from {from || 'your city'}.</Text></View>}
       {!!items?.length && <Text style={{fontSize: 12, color: c.muted}}>Cheapest first. Prices can change: the provider confirms the final price in the chat, and you pay them directly.</Text>}

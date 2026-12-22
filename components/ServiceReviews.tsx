@@ -1,6 +1,7 @@
 import { useTheme, useThemedStyles, ThemedText as Text } from "./ThemeProvider";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions} from "react-native";
+import {Modal,Pressable,ScrollView,StyleSheet,View,useWindowDimensions} from "react-native";
+import {AtlSpinner} from './AtlLoader';
 import { ResilientImage } from "./ResilientImage";
 import { ListingMediaGallery } from "./ListingMediaGallery";
 import { ReviewHelpfulButton, loadMyHelpful } from "./ReviewHelpful";
@@ -57,7 +58,7 @@ export function ServiceReviews({ listingId, token = null }: { listingId: string;
     </View>)}
     {!busy && !error && !items.length && <Text style={styles.body}>No reviews yet. After the provider replies to you in chat, you can rate them here.</Text>}
     {!!error && <><Text style={styles.error}>{error}</Text><Pressable disabled={busy} onPress={() => void load()} style={styles.button}><Text style={styles.score}>Try again</Text></Pressable></>}
-    {busy && <ActivityIndicator color={theme.color("#FF4747")} />}
+    {busy && <AtlSpinner color={theme.color("#FF4747")} />}
     {!!cursor && !error && <Pressable disabled={busy} onPress={() => void load(cursor)} style={styles.button}><Text style={styles.score}>Show more reviews</Text></Pressable>}
     {!!photos && <Modal animationType="fade" onRequestClose={() => setPhotos(null)}><View style={{ flex: 1, backgroundColor: "#000" }}><ListingMediaGallery images={photos} width={screen.width} height={screen.height} /><Pressable accessibilityRole="button" accessibilityLabel="Close photos" onPress={() => setPhotos(null)} style={{ position: "absolute", top: 40, left: 16, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#000000A0" }}><Text style={{ color: "#FFF", fontSize: 22, fontWeight: "700" }}>✕</Text></Pressable></View></Modal>}
   </View>;

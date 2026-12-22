@@ -11,7 +11,7 @@ const reader = {exports: {}, AbortController, setTimeout, clearTimeout, fetch: a
   }};
 }};
 vm.runInNewContext(compile(readerCode), reader);
-const api = {exports: {}, require: name => name === './config' ? {API_URL: 'https://api.example.test'} : reader.exports}; vm.runInNewContext(compile(fs.readFileSync('components/nativeProviderApi.ts', 'utf8')), api);
+const api = {exports: {}, require: name => name==='./AtlLoader'?require('./atlLoaderStub.cjs'):name==='./PinchZoom'?require('./pinchZoomStub.cjs'):name === './config' ? {API_URL: 'https://api.example.test'} : reader.exports}; vm.runInNewContext(compile(fs.readFileSync('components/nativeProviderApi.ts', 'utf8')), api);
 let hooks = [], index = 0, effects = [], changed = false, tree; const resolved = [];
 const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 const react = {
@@ -21,7 +21,7 @@ const react = {
   useCallback: (fn, deps) => {const i = index++; if (!hooks[i] || !same(hooks[i].deps, deps)) hooks[i] = {deps, fn}; return hooks[i].fn;},
   useEffect: (fn, deps) => {const i = index++; if (!hooks[i] || !same(hooks[i].deps, deps)) {const old = hooks[i]; hooks[i] = {deps}; effects.push(() => {old?.cleanup?.(); hooks[i].cleanup = fn();});}},
 };
-const gate = {exports: {}, require: name => {
+const gate = {exports: {}, require: name => {if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');if(name==='./PinchZoom')return require('./pinchZoomStub.cjs');
   if (name === 'react') return react;
   if (name === 'react-native') return {ActivityIndicator: 'Spinner', Pressable: 'Button', View: 'View'};
   if (name === 'react-native-safe-area-context') return {useSafeAreaInsets: () => ({top: 0, bottom: 0})};

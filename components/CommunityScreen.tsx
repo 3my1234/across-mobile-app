@@ -7,7 +7,7 @@ import type {ChatLocation} from './chatLocation';
 import {useInboxDeliveryReceipts} from './messageReceipts';
 import {privateChatStore} from './privateChatStore';
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Image, Pressable, StyleSheet, View } from "react-native";
+import { Alert, AppState, Image, Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ThemedText as Text, ThemedTextInput as TextInput, useTheme, useThemedStyles } from "./ThemeProvider";
 import { KeyboardFrame } from "./KeyboardFrame";
@@ -23,7 +23,7 @@ import { CommunityTownHall } from "./CommunityTownHall";
 import * as Notifications from "expo-notifications";
 import {subscribeRealtime} from './realtimeClient';
 import {ProfileTouch, type ProfileTarget} from './ProfileViewer';
-import {AtlRefreshControl} from './AtlLoader';
+import {AtlRefreshControl,AtlSpinner} from './AtlLoader';
 const peerProfile=(item:{actor_role:string;peer_user_id:string;title:string;avatar_url?:string;provider_identity?:ProviderIdentityData}):ProfileTarget|null=>item.actor_role!=='provider'&&item.provider_identity?.id?{kind:'provider',id:item.provider_identity.id,identity:item.provider_identity}:item.peer_user_id?{kind:'customer',id:item.peer_user_id,name:item.title,avatar_url:item.avatar_url}:null;
 export type CommunityMode = "chats" | "town-hall";
 // Business chats run in one direction: a person can be your customer in one chat and you theirs

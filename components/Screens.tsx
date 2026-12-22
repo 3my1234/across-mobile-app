@@ -12,9 +12,7 @@ import { KeyboardFrame } from "./KeyboardFrame";
 import { useTheme, useThemedStyles, ThemedText as Text, ThemedTextInput as TextInput } from "./ThemeProvider";
 import {ProductSellerChat} from "./ProductSellerChat";
 import React, { useState, useEffect, useRef } from "react";
-import {ActivityIndicator, Alert, Image, ImageBackground,
-  findNodeHandle, Keyboard, Modal, Platform, Pressable,
-  SafeAreaView,  Share, StyleSheet,  type TextInput as NativeTextInput, View, useWindowDimensions} from "react-native";
+import {Alert,Image,ImageBackground,findNodeHandle,Keyboard,Modal,Platform,Pressable,SafeAreaView,Share,StyleSheet,type TextInput as NativeTextInput,View,useWindowDimensions} from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,7 +29,8 @@ import { ProductCard } from "./ProductCard";
 import { freshCatalogURL, useCatalogFreshness } from "./catalogFreshness";
 import { latestProductSnapshot } from "./catalogState";
 import type {WorkspaceIntent} from './ProviderEntryGate';
-import {AtlRefreshControl} from './AtlLoader';
+import {AtlRefreshControl,AtlSpinner} from './AtlLoader';
+import {PinchZoom} from './PinchZoom';
 
 const MOBILE_AUTH_BACKGROUND = require("../assets/mobile-background.png");
 
@@ -42,7 +41,7 @@ export function LaunchScreen({ label }: { label?: string }) {
   return (
     <SafeAreaView style={s.launch}>
       <Image source={LOGO} style={s.launchLogo} resizeMode="contain" />
-      <ActivityIndicator size="small" color={theme.color("#12805F")} />
+      <AtlSpinner size="small" color={theme.color("#12805F")} />
       <Text style={s.loadingText}>{label || "Please wait"}</Text>
     </SafeAreaView>
   );
@@ -172,8 +171,8 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                   accessibilityLabel={googleReady ? "Sign in with Google" : googleTimedOut ? "Try Google again" : "Google is loading"}
                   accessibilityState={{ disabled: googleBusy || busy || (!googleReady && !googleTimedOut), busy: (!googleReady && !googleTimedOut) || googleBusy }}
                 >
-                  {(!googleReady && !googleTimedOut) || googleBusy ? <ActivityIndicator size="small" color={COLORS.primary} /> : <Ionicons name={googleReady ? "logo-google" : "refresh"} size={18} color={theme.color("#101817")} />}
-                  <Text style={s.gmailButtonText}>{googleBusy ? (busy ? "Signing you in..." : "Opening Google…") : googleReady ? "Sign in with Google" : googleTimedOut ? "Try Google again" : "Google is loading…"}</Text>
+                  {(!googleReady && !googleTimedOut) || googleBusy ? <AtlSpinner size="small" color={COLORS.primary} /> : <Ionicons name={googleReady ? "logo-google" : "refresh"} size={18} color={theme.color("#101817")} />}
+                  {googleBusy || (!googleReady && !googleTimedOut) ? <AtlSpinner color={theme.color("#191919")} accessibilityLabel={googleBusy ? (busy ? "Signing you in" : "Opening Google") : "Google is loading"}/> : <Text style={s.gmailButtonText}>{googleReady ? "Sign in with Google" : "Try Google again"}</Text>}
                 </Pressable>
                 {!googleReady && googleTimedOut && (
                   <View style={s.authInlineMessage}>
@@ -195,7 +194,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                 {mode === 'signup' && <View style={{gap: 10, marginBottom: 16}}>{([['customer', 'Customer', 'I want to buy things or find someone to do work for me.'], ['provider', 'Provider', 'I want to sell, offer a service, drive or deliver.']] as const).map(([value, label, copy]) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{checked: workspaceIntent === value, disabled: busy}} disabled={busy || googleBusy} onPress={() => onWorkspaceIntent(value)} style={[s.secondaryButton, {alignItems: 'flex-start', borderColor: theme.color(workspaceIntent === value ? COLORS.primary : '#D0D5DD', 'borderColor'), borderWidth: workspaceIntent === value ? 2 : 1}]}><Text style={s.secondaryButtonText}>{label}{workspaceIntent === value ? ' - selected' : ''}</Text><Text style={s.authFormCopy}>{copy}</Text></Pressable>)}</View>}
                 {(mode !== 'signup' || workspaceIntent !== 'auto') && <>
                 {mode === 'signup' && <Text style={s.authFormCopy}>One account works for buying and selling. Use Google, or fill in your details below. To sell, you will also add your business details and documents after this.</Text>}
-                {mode === 'signup' && workspaceIntent !== 'auto' && <Pressable accessibilityRole="button" disabled={busy || googleBusy || !googleReady} onPress={onGoogle} style={s.gmailButton}><Text style={s.gmailButtonText}>{googleBusy ? (busy ? 'Signing you in...' : 'Opening Google…') : 'Sign in with Google'}</Text></Pressable>}
+                {mode === 'signup' && workspaceIntent !== 'auto' && <Pressable accessibilityRole="button" disabled={busy || googleBusy || !googleReady} onPress={onGoogle} style={s.gmailButton}>{googleBusy ? <AtlSpinner color={theme.color('#191919')} accessibilityLabel={busy ? 'Signing you in' : 'Opening Google'}/> : <Text style={s.gmailButtonText}>Sign in with Google</Text>}</Pressable>}
                 {mode === "signup" && !!noticeText && <Text style={s.authFormCopy}>{noticeText}</Text>}
                 {mode === "signup" && <><Text style={s.authFormCopy}>{workspaceIntent === "provider" ? "Your country" : "Country where you want delivery"}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>{buyerMarkets.map(market => <Pressable key={market.country_code} onPress={() => onCountryChange(market.country_code)} style={[s.secondaryButton, { marginRight: 8, borderColor: theme.color(countryCode === market.country_code ? COLORS.primary : "#D0D5DD", "borderColor") }]}><Text style={s.secondaryButtonText}>{market.country_code} · {market.currency_code}</Text></Pressable>)}</ScrollView></>}
                 {mode !== "signin" && <TextInput value={fullName} onChangeText={setFullName} onFocus={event => revealAuthForm(event.nativeEvent.target)} placeholder="Full name" autoCapitalize="words" style={s.input} />}
@@ -205,7 +204,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                 <View style={s.passwordWrap}><TextInput editable={!busy && !googleBusy} value={password} onChangeText={setPassword} onFocus={event => revealAuthForm(event.nativeEvent.target)} placeholder="Password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!showPassword} style={s.passwordInput} /><Pressable accessibilityRole="button" accessibilityLabel={showPassword?'Hide password':'Show password'} style={s.passwordToggle} onPress={() => setShowPassword(v => !v)}><Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={theme.color("#30423D")} /></Pressable></View>
                 {mode==='signup'&&<Text style={s.authFormCopy}>8 letters or more, with one BIG letter, one small letter and one sign like ! @ # or $.</Text>}
                 {mode === 'signin' && !!loginNotice && <Text accessibilityLiveRegion="polite" style={s.authFormCopy}>{loginNotice}</Text>}
-                <Pressable style={[s.primaryButton, busy && s.disabled]} disabled={busy || googleBusy} onPress={submit}><Text style={s.primaryButtonText}>{busy ? "Please wait..." : mode === "signin" ? "Sign In" : "Continue"}</Text></Pressable>
+                <Pressable style={[s.primaryButton, busy && s.disabled]} disabled={busy || googleBusy} onPress={submit}>{busy ? <AtlSpinner color="#FFFFFF" accessibilityLabel="Please wait"/> : <Text style={s.primaryButtonText}>{mode === "signin" ? "Sign In" : "Continue"}</Text>}</Pressable>
                 {mode === 'signin' && busy && !!loginNotice && <Pressable accessibilityRole="button" accessibilityLabel="Cancel sign-in" onPress={onCancelLogin} style={s.textButton}><Text style={s.textButtonText}>Cancel sign-in</Text></Pressable>}
                 {mode === "signin" && <Pressable style={s.textButton} disabled={busy || googleBusy} onPress={() => onForgotPassword(email)}><Text style={s.textButtonText}>Forgot password?</Text></Pressable>}
                 {mode === "signin" && <Pressable style={s.textButton} disabled={busy || googleBusy} onPress={() => onResend(email)}><Text style={s.textButtonText}>Send the confirmation email again</Text></Pressable>}
@@ -528,7 +527,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
                 <Text style={styles.reviewSummaryText}>({summary.count.toLocaleString()})</Text>
               </View>
               {summary.count>0 && <View style={styles.verifiedBanner}><Ionicons name="shield-checkmark" size={17} color={theme.color("#12805F")}/><Text style={styles.verifiedBannerText}>Reviews from people who bought it</Text></View>}
-              {loading ? <ActivityIndicator color={theme.color("#FF4747")} style={{marginTop:12}}/> : reviews.map(r=><View key={r.id} style={styles.reviewCard}>
+              {loading ? <AtlSpinner color={theme.color("#FF4747")} style={{marginTop:12}}/> : reviews.map(r=><View key={r.id} style={styles.reviewCard}>
                 <View style={styles.reviewCardHead}><View style={styles.reviewAvatar}><Text style={styles.reviewAvatarText}>{(r.author || "Buyer").trim().charAt(0).toUpperCase()}</Text></View><Text style={styles.reviewAuthor}>{r.is_mine ? "Your review" : r.author}</Text><Text style={styles.reviewDate}>{new Date(r.created_at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</Text></View>
                 <View style={styles.reviewRatingLine}><ReviewStars rating={r.rating} size={15}/><Text style={styles.verifiedText}>Bought it here</Text></View>
                 {!!r.review_text && <Text style={styles.reviewText}>{r.review_text}</Text>}
@@ -580,7 +579,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             contentOffset={{ x: galleryIndex * windowWidth, y: 0 }}
             onMomentumScrollEnd={event => setGalleryIndex(Math.round(event.nativeEvent.contentOffset.x / windowWidth))}
           >
-            {(galleryPhotos || images).map((uri, index) => <FitImage backdrop="none" key={`full-${uri}-${index}`} uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} />)}
+            {(galleryPhotos || images).map((uri, index) => <PinchZoom key={`full-${uri}-${index}`} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }}><FitImage backdrop="none" uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} /></PinchZoom>)}
           </ScrollView>
           <Pressable style={styles.galleryAddButton} onPress={() => { setGalleryOpen(false); if(!allowsCheckout){contactSeller();return;} if (cartQuantity === 0 && !outOfStock) onAdd(product); }} disabled={allowsCheckout ? outOfStock : contactDisabled}>
             <Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Sold out" : cartQuantity > 0 ? "Already in cart" : "Add to cart"}</Text>

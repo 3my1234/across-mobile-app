@@ -1,11 +1,11 @@
 import React,{useCallback,useEffect,useState} from 'react';
-import {ActivityIndicator,Alert,FlatList,Modal,Pressable,StyleSheet,View} from 'react-native';
+import {Alert,FlatList,Modal,Pressable,StyleSheet,View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
 import {ThemedText as Text,useTheme} from './ThemeProvider';
 import {noteCounts,noteMine,noteReactionChange,savedAdverts,setAdvertReaction,type SavedAdvert} from './advertReactions';
-import {AtlPageLoader,AtlRefreshControl} from './AtlLoader';
+import {AtlPageLoader,AtlRefreshControl,AtlSpinner} from './AtlLoader';
 
 // The adverts a customer saved with the bookmark on the full-screen adverts.
 export function SavedAdverts({token,onClose,onOpen}:{token:string;onClose:()=>void;onOpen:(item:SavedAdvert)=>void}) {
@@ -38,7 +38,7 @@ export function SavedAdverts({token,onClose,onOpen}:{token:string;onClose:()=>vo
       <Text numberOfLines={1} style={styles.meta}>{item.available?`${item.city?item.city+' · ':''}${price(item)}`:'No longer available'}</Text>
      </View>
      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.title||'this advert'} from saved`} hitSlop={8} disabled={!!removing} onPress={()=>void remove(item)} style={styles.remove}>
-      {removing===item.kind+':'+item.id?<ActivityIndicator size="small"/>:<Ionicons name="bookmark" size={22} color="#C99700"/>}
+      {removing===item.kind+':'+item.id?<AtlSpinner size="small"/>:<Ionicons name="bookmark" size={22} color="#C99700"/>}
      </Pressable>
     </Pressable>}/>}
   </View>

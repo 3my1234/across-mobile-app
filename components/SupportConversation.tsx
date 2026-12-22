@@ -4,7 +4,8 @@ import {MessageReceipt} from './MessageReceipt';
 import { KeyboardFrame } from "./KeyboardFrame";
 import { useTheme, useThemedStyles, ThemedText as Text, ThemedTextInput as TextInput } from "./ThemeProvider";
 import React, { useEffect, useRef, useState } from "react";
-import {ActivityIndicator, FlatList, Image, Platform, Pressable, StyleSheet,   View} from "react-native";
+import {FlatList,Image,Platform,Pressable,StyleSheet,View} from "react-native";
+import {AtlSpinner} from './AtlLoader';
 import { Ionicons } from "@expo/vector-icons";
 import { SupportMessage, SupportTicket } from "./types";
 import { LOGO } from "./config";
@@ -33,12 +34,12 @@ export function SupportConversation({ token,ticket, messages, error, busy, onClo
       onContentSizeChange={() => { if (nearBottom.current) list.current?.scrollToEnd({ animated: false }); }}
       maintainVisibleContentPosition={{minIndexForVisible: 0}}
       ListHeaderComponent={hasEarlier ? <Pressable onPress={onEarlier} disabled={loading} style={styles.earlier}><Text style={styles.meta}>{loading ? "Loading…" : "Show older messages"}</Text></Pressable> : null}
-      ListEmptyComponent={loading ? <ActivityIndicator color={theme.color("#FF4747")} /> : !error ? <Text style={styles.meta}>No messages yet.</Text> : null}
+      ListEmptyComponent={loading ? <AtlSpinner color={theme.color("#FF4747")} /> : !error ? <Text style={styles.meta}>No messages yet.</Text> : null}
       renderItem={({item}) => { const mine = item.sender_type !== "admin"; return <View style={[styles.row, mine && styles.mineRow]}>
         {!mine && <Image source={LOGO} style={styles.avatar} />}
         <View style={[styles.bubble, mine && styles.mineBubble]}><ChatMessageText style={styles.message} text={item.message}/><View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",gap:5}}><Text style={styles.time}>{new Date(item.created_at).toLocaleString()}</Text>{mine&&item.id&&<MessageReceipt receipt={receipts[item.id]}/>}</View></View>
       </View>; }} />
-    {ticket.status !== "closed" ? <View style={styles.composer}><TextInput accessibilityLabel="Message ATL Xpres support" value={draft} onChangeText={setDraft} multiline maxLength={5000} placeholder="Write a message…" style={styles.input} editable={!busy}/><Pressable accessibilityLabel="Send message" disabled={busy || !draft.trim()} onPress={() => { void send().catch(() => {}); }} style={[styles.send, (busy || !draft.trim()) && styles.disabled]}>{busy ? <ActivityIndicator color={theme.color("#FFF")} /> : <Ionicons name="arrow-up" size={22} color={theme.color("#FFF")} />}</Pressable></View> : <Text style={styles.closed}>This chat is closed. If you need more help, send us a new message.</Text>}
+    {ticket.status !== "closed" ? <View style={styles.composer}><TextInput accessibilityLabel="Message ATL Xpres support" value={draft} onChangeText={setDraft} multiline maxLength={5000} placeholder="Write a message…" style={styles.input} editable={!busy}/><Pressable accessibilityLabel="Send message" disabled={busy || !draft.trim()} onPress={() => { void send().catch(() => {}); }} style={[styles.send, (busy || !draft.trim()) && styles.disabled]}>{busy ? <AtlSpinner color={theme.color("#FFF")} /> : <Ionicons name="arrow-up" size={22} color={theme.color("#FFF")} />}</Pressable></View> : <Text style={styles.closed}>This chat is closed. If you need more help, send us a new message.</Text>}
   </KeyboardFrame>;
 }
 

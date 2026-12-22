@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Modal, Pressable, View} from 'react-native';
+import {Modal,Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {Ionicons} from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
@@ -71,7 +72,7 @@ export function FlightMenu({token, listingID, title, onClose, onSent, initialRou
       {!route ? <>
         <Text style={{fontSize: 13, color: c.muted}}>Tap a flight to ask for it. The provider answers you in the chat, even if they are busy now.</Text>
         {!!error && <Pressable accessibilityRole="button" onPress={load} style={{padding: 12}}><Text style={{color: c.danger}}>{error} Tap to try again.</Text></Pressable>}
-        {routes === null && !error && <ActivityIndicator accessibilityLabel="Loading flights" color={c.accent}/>}
+        {routes === null && !error && <AtlSpinner accessibilityLabel="Loading flights" color={c.accent}/>}
         {(routes || []).length > 6 && <Input accessibilityLabel="Search a place" value={search} onChangeText={setSearch} placeholder="Search a place, for example Lagos" style={{padding: 12, minHeight: 46, borderWidth: 1, borderColor: c.line, borderRadius: 12}}/>}
         {kinds.size > 1 && <View style={{flexDirection: 'row', gap: 8}}>{([['', 'All'], ['local', 'Local'], ['international', 'International']] as const).map(([key, label]) => <Pressable key={label} accessibilityRole="radio" accessibilityState={{checked: type === key}} onPress={() => setType(key)} style={{paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: type === key ? c.accent : c.surface}}><Text style={{fontWeight: '700', color: type === key ? c.dark ? '#08251B' : '#FFFFFF' : c.text}}>{label}</Text></Pressable>)}</View>}
         {list.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.from_city} to ${item.to_city}, ${flightMoney(flightPrice(item), item.currency_code)}`} onPress={() => choose(item)} style={{padding: 14, gap: 8, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface}}>
@@ -89,7 +90,7 @@ export function FlightMenu({token, listingID, title, onClose, onSent, initialRou
         <View style={{flexDirection: 'row', justifyContent: 'space-between'}}><Text style={{fontWeight: '700'}}>Total, about</Text><Text style={{fontWeight: '800'}}>{flightMoney(flightPrice(route) * people, route.currency_code)}</Text></View>
         <Text style={{fontSize: 12, color: c.muted}}>You do not pay here. The provider confirms the final price in the chat, and you pay them directly.</Text>
         {!!failure && <Text accessibilityRole="alert" style={{color: c.danger}}>{failure}</Text>}
-        <Pressable accessibilityRole="button" accessibilityState={{disabled: busy}} disabled={busy} onPress={() => void send()} style={{minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: c.accent, opacity: busy ? 0.6 : 1}}>{busy ? <ActivityIndicator color={c.dark ? '#08251B' : '#FFFFFF'}/> : <Text style={{fontWeight: '800', color: c.dark ? '#08251B' : '#FFFFFF'}}>Send to the provider</Text>}</Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{disabled: busy}} disabled={busy} onPress={() => void send()} style={{minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: c.accent, opacity: busy ? 0.6 : 1}}>{busy ? <AtlSpinner color={c.dark ? '#08251B' : '#FFFFFF'}/> : <Text style={{fontWeight: '800', color: c.dark ? '#08251B' : '#FFFFFF'}}>Send to the provider</Text>}</Pressable>
       </>}
     </ScrollView>
   </KeyboardFrame></Modal>;

@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {ActivityIndicator,Pressable,StyleProp,View,ViewStyle} from 'react-native';
+import {Pressable,StyleProp,View,ViewStyle} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Image} from 'expo-image';
 import {ThemedText as Text} from './ThemeProvider';
 import {sentChatPhoto} from './chatImages';
@@ -18,6 +19,6 @@ export function ChatPhoto({uri,width,height,onOpen}:{uri:string;width:number;hei
  const box:StyleProp<ViewStyle>={width,height,borderRadius:10,marginTop:6,overflow:'hidden',backgroundColor:'#8A9A9233',alignItems:'center',justifyContent:'center'};
  return <Pressable accessibilityLabel={gaveUp?'Load chat photo again':'View chat photo'} onPress={()=>{if(gaveUp){setFailed(false);setAttempt(0);}else onOpen(source);}}><View style={box}>
   {!failed&&<Image key={source+attempt} source={{uri:source,cacheKey:chatPhotoCacheKey(source)}} cachePolicy="memory-disk" style={{width,height}} contentFit="cover" onLoad={()=>setLoaded(true)} onError={()=>{if(local)setLocalFailed(true);else setFailed(true);}}/>}
-  {gaveUp?<Text style={{fontSize:12,padding:8,textAlign:'center'}}>Photo did not load. Tap to try again.</Text>:!loaded&&<ActivityIndicator style={{position:'absolute'}}/>}
+  {gaveUp?<Text style={{fontSize:12,padding:8,textAlign:'center'}}>Photo did not load. Tap to try again.</Text>:!loaded&&<AtlSpinner style={{position:'absolute'}}/>}
  </View></Pressable>;
 }

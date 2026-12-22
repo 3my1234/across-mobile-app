@@ -18,7 +18,7 @@ const react = {
   useEffect: (fn, deps) => {const i = index++; if (!hooks[i] || !same(hooks[i].deps, deps)) {const old = hooks[i]; hooks[i] = {deps}; effects.push(() => {old?.cleanup?.(); hooks[i].cleanup = fn();});}},
   useCallback: (fn, deps) => {const i = index++; if (!hooks[i] || !same(hooks[i].deps, deps)) hooks[i] = {deps, fn}; return hooks[i].fn;},
 };
-const context = {exports: {}, require: name => {
+const context = {exports: {}, require: name => {if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');if(name==='./PinchZoom')return require('./pinchZoomStub.cjs');
  if(name==='./NotificationPopover')return notificationUI;
  if(name==='@expo/vector-icons')return {Ionicons:'Icon'};
  if(name==='./ProviderPanel')return {ProviderPanel:'Modal'};

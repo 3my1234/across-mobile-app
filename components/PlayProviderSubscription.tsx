@@ -1,7 +1,8 @@
 import {ProviderTierUsage} from './ProviderTierDetails';
 import {tierBenefitLines, tierExplanation, type TierUsage} from './providerTierBenefits';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, AppState, Linking, Pressable, View} from 'react-native';
+import {Alert,AppState,Linking,Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {useIAP, type Purchase} from 'expo-iap';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
@@ -84,7 +85,7 @@ export function PlayProviderSubscription({token, provider, onChanged}: {token: s
     catch(failure){if(alive.current)setError(failure instanceof Error?failure.message:'We could not save this. Refresh and try again.');}
     finally{action.current=false;if(alive.current)setBusy('');}
   };
-  const button = (label: string, id: string, onPress: () => void, disabled = false, primary = false) => <Pressable accessibilityRole="button" accessibilityState={{busy: busy === id, disabled: !!busy || disabled}} disabled={!!busy || disabled} onPress={onPress} style={({pressed}) => ({minHeight: 48, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: primary ? c.accent : c.line, backgroundColor: primary ? c.accent : pressed ? c.soft : c.surface, opacity: disabled ? .5 : pressed ? .85 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8})}>{busy === id && <ActivityIndicator/>}<Text style={{color: primary ? '#FFF' : c.accent, fontWeight: '700', textAlign: 'center'}}>{label}</Text></Pressable>;
+  const button = (label: string, id: string, onPress: () => void, disabled = false, primary = false) => <Pressable accessibilityRole="button" accessibilityState={{busy: busy === id, disabled: !!busy || disabled}} disabled={!!busy || disabled} onPress={onPress} style={({pressed}) => ({minHeight: 48, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: primary ? c.accent : c.line, backgroundColor: primary ? c.accent : pressed ? c.soft : c.surface, opacity: disabled ? .5 : pressed ? .85 : 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8})}>{busy === id && <AtlSpinner/>}<Text style={{color: primary ? '#FFF' : c.accent, fontWeight: '700', textAlign: 'center'}}>{label}</Text></Pressable>;
   const link = (label: string, id: string, onPress: () => void, disabled = false) => <Pressable accessibilityRole="button" disabled={!!busy || disabled} onPress={onPress} style={{minHeight: 44, justifyContent: 'center', opacity: disabled ? .5 : 1}}><Text style={{color: c.accent, fontWeight: '600', textDecorationLine: 'underline'}}>{busy === id ? 'Please wait…' : label}</Text></Pressable>;
   const manage = () => {void Linking.openURL('https://play.google.com/store/account/subscriptions?package=com.atlanticexpress.mobile').catch(() => setError('Google Play did not open. Open Play Store, tap your picture, then Payments and subscriptions, then Subscriptions.'));};
   const paused = plansPaused(provider);
@@ -96,9 +97,9 @@ export function PlayProviderSubscription({token, provider, onChanged}: {token: s
     {!paused && provider.is_driver && !provider.transport_role && <View style={{padding: 16, gap: 10, borderRadius: 16, borderWidth: 2, borderColor: c.accent}}><Text style={{fontSize: 18, fontWeight: '700'}}>First: do you drive a car or ride a motorcycle?</Text><Text>This decides your price. Contact Support if you choose wrongly.</Text>{(['driver', 'rider'] as const).map(role => <View key={role}>{button(role === 'driver' ? 'Car · ₦5,000 a month' : 'Motorcycle · ₦2,500 a month', role, () => Alert.alert('Is this correct?', role === 'driver' ? 'Car driver: ₦5,000 a month.' : 'Motorcycle rider: ₦2,500 a month.', [{text: 'Cancel', style: 'cancel'}, {text: 'Confirm', onPress: () => void chooseTransport(role)}]))}</View>)}</View>}
     <ProviderPlanStatus provider={provider} planName={currentName} autoRenews={catalog?.state ? catalog.auto_renews : undefined}/>
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
-    {busy === 'verify' && <View style={{gap: 6}}><ActivityIndicator accessibilityLabel="Checking your payment"/><Text>We are checking your payment. Please do not pay again.</Text></View>}
+    {busy === 'verify' && <View style={{gap: 6}}><AtlSpinner accessibilityLabel="Checking your payment"/><Text>We are checking your payment. Please do not pay again.</Text></View>}
     {!paused && <><View style={{gap: 4}}><Text style={{fontSize: 22, fontWeight: '700'}}>{bought ? 'All plans' : 'Choose a plan'}</Text><Text>Pay monthly, or pay once for a year and save. Paid with Google Play.</Text></View>
-    {!catalog && !error && <ActivityIndicator accessibilityLabel="Loading plans"/>}
+    {!catalog && !error && <AtlSpinner accessibilityLabel="Loading plans"/>}
     {catalog && !plans.length && <Text>Plans are not available in Google Play yet. Please check again later.</Text>}
     <PlanComparison plans={tiers.map(tier => tier.monthly || tier.yearly!)} current={bought ? currentName : ''}/>
     {tiers.map(({name, monthly, yearly}) => {

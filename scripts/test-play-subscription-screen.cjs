@@ -10,7 +10,7 @@ const product={platform:'android',id:'atl_basic',subscriptionOfferDetailsAndroid
 const iap={connected:true,subscriptions:[product],availablePurchases:[],fetchProducts:async()=>{},getAvailablePurchases:async()=>{},finishTransaction:async()=>finished++,requestPurchase:async request=>{calls.push({path:'native-checkout',request});}};
 let result={active:true,pending:false,needs_acknowledgement:false,expires_at:new Date(Date.now()+86400000).toISOString()};
 const request=async(token,path,config={})=>{calls.push({path,token,...config});if(path.endsWith('/prepare'))return{account_id:catalog.account_id};if(path.endsWith('/verify')){if(held)await held;return result;}return catalog;};
-let launch=false;const context={exports:{},Set,Date,Promise,Error,setTimeout:fn=>{const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),require:name=>{
+let launch=false;const context={exports:{},Set,Date,Promise,Error,setTimeout:fn=>{const id=++nextTimer;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),require:name=>{if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');if(name==='./PinchZoom')return require('./pinchZoomStub.cjs');
  if(name==='./ProviderTierDetails')return{ProviderTierDetails:'TierDetails',ProviderTierUsage:'TierUsage'};
  if(name==='./providerTierBenefits')return{tierExplanation:'Verified provider plan benefits',tierBenefitLines:()=>['Up to 3 products and services']};
  if(name==='./ProviderPlanStatus')return{ProviderPlanStatus:'PlanStatus'};

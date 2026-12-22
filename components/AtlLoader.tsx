@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AccessibilityInfo, Animated, Easing, Platform, RefreshControl, StyleSheet, View, type RefreshControlProps, type StyleProp, type ViewStyle} from 'react-native';
+import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {useTheme} from './ThemeProvider';
 
 // ATL's own loader (owner + Claude web, 22 Dec 2026): the letters A, T and L hop in turn like a
@@ -65,16 +66,61 @@ export function AtlPageLoader({style}: {style?: StyleProp<ViewStyle>}) {
   return <View style={[{alignItems: 'center', justifyContent: 'center', paddingVertical: 48}, style]}><AtlLetters size={40} color={dark ? ATL_MINT : ATL_GREEN}/></View>;
 }
 
-// Drop-in for RefreshControl. Android: the pull circle turns brand green; once released, it
-// is replaced by the ATL bubble with hopping letters until the data arrives. (Android cannot
-// draw anything custom during the pull itself without an extra native library.) iOS keeps
-// the system spinner, tinted green.
-export function AtlRefreshControl({refreshing, onRefresh, children, style, ...rest}: RefreshControlProps & {children?: React.ReactNode}) {
-  if (Platform.OS !== 'android') return <RefreshControl {...rest} style={style} refreshing={refreshing} onRefresh={onRefresh} tintColor={ATL_GREEN} colors={[ATL_GREEN]}>{children}</RefreshControl>;
-  return <View style={[{flex: 1}, style]}>
-    <RefreshControl {...rest} style={{flex: 1}} refreshing={false} onRefresh={onRefresh} colors={[ATL_GREEN]} progressBackgroundColor="#FFFFFF">{children}</RefreshControl>
-    {refreshing && <View pointerEvents="none" style={styles.overlay}><AtlBubble/></View>}
-  </View>;
+// Drop-in for RefreshControl. Android: our own pull-to-refresh on react-native-gesture-handler
+// (owner, 23 Dec: only ATL's loader may ever show). Android's own pull circle could not be hidden:
+// a "transparent" circle still drew a white disc with a shadow, and moving it off-screen stopped
+// refreshes firing. Here the ATL bubble slides down and grows with the finger; let go past the
+// line and it stays, letters hopping, until the data arrives. iOS keeps the system spinner,
+// tinted green.
+export const PULL_TRIGGER_DP = 90;
+// The pull starts after 20 dp downward, and gives up if the finger moves up or sideways first, so
+// normal scrolling and sideways swipes are left alone. It is only switched on while the list sits
+// at the very top. (Starting it by hand needs react-native-reanimated, which the app does not use.)
+export const PULL_RULES = {activeOffsetY: 20, failOffsetY: -8, failOffsetX: [-24, 24] as [number, number]};
+// How far the bubble has come: 0 (hidden) to 1 (far enough to refresh), with resistance after that.
+export function pullProgress(translationY: number) {
+  const p = Math.max(0, translationY) * 0.5 / PULL_TRIGGER_DP;
+  return p <= 1 ? p : 1 + (p - 1) * 0.25;
+}
+export function AtlRefreshControl({refreshing, onRefresh, children, style, enabled = true, ...rest}: RefreshControlProps & {children?: React.ReactNode}) {
+  if (Platform.OS !== 'android') return <RefreshControl {...rest} enabled={enabled} style={style} refreshing={refreshing} onRefresh={onRefresh} tintColor={ATL_GREEN} colors={[ATL_GREEN]}>{children}</RefreshControl>;
+  return <AndroidPull refreshing={refreshing} onRefresh={onRefresh} enabled={enabled} style={style}>{children}</AndroidPull>;
+}
+function AndroidPull({refreshing, onRefresh, enabled, style, children}: {refreshing: boolean; onRefresh?: () => void; enabled: boolean; style?: StyleProp<ViewStyle>; children?: React.ReactNode}) {
+  const progress = useRef(new Animated.Value(0)).current;
+  const [pulling, setPulling] = useState(false), [atTop, setAtTop] = useState(true);
+  const latest = useRef(onRefresh); latest.current = onRefresh;
+  useEffect(() => {Animated.spring(progress, {toValue: refreshing ? 1 : 0, friction: 8, useNativeDriver: true}).start();}, [refreshing, progress]);
+  const active = enabled && atTop && !refreshing;
+  // The list is registered with the gesture library too: otherwise Android hands the drag to the
+  // list the moment it moves and the library cancels the pull (tested on the emulator, 23 Dec).
+  // Past 20 dp downward at the top, the pull takes over from the list.
+  const listGesture = React.useMemo(() => Gesture.Native(), []);
+  const gesture = React.useMemo(() => Gesture.Pan().runOnJS(true).enabled(active)
+    .activeOffsetY(PULL_RULES.activeOffsetY).failOffsetY(PULL_RULES.failOffsetY).failOffsetX(PULL_RULES.failOffsetX)
+    .onStart(() => setPulling(true))
+    .onUpdate(event => progress.setValue(pullProgress(event.translationY)))
+    .onEnd(event => {
+      if (pullProgress(event.translationY) >= 1) latest.current?.();
+      else Animated.spring(progress, {toValue: 0, friction: 8, useNativeDriver: true}).start();
+    })
+    .onFinalize(() => setPulling(false)), [active, progress]);
+  // Follow the list's scroll position so the pull is only on at the very top.
+  const child = React.Children.only(children) as React.ReactElement<any>;
+  const list = React.cloneElement(child, {overScrollMode: atTop ? 'never' : child.props.overScrollMode, onScroll: (event: any) => {
+    const top = (event?.nativeEvent?.contentOffset?.y || 0) <= 1;
+    setAtTop(was => was === top ? was : top);
+    if (typeof child.props.onScroll === 'function') child.props.onScroll(event);
+  }});
+  const show = pulling || refreshing;
+  return <GestureDetector gesture={gesture}>
+    <View collapsable={false} style={[{flex: 1}, style]}>
+      <GestureDetector gesture={listGesture}>{list}</GestureDetector>
+      {show && <Animated.View pointerEvents="none" style={[styles.overlay, {opacity: progress.interpolate({inputRange: [0, 0.35, 1], outputRange: [0, 1, 1]}), transform: [{translateY: progress.interpolate({inputRange: [0, 1, 2], outputRange: [-50, 0, 12], extrapolate: 'clamp'})}, {scale: progress.interpolate({inputRange: [0, 1, 2], outputRange: [0.5, 1, 1.05], extrapolate: 'clamp'})}]}]}>
+        <AtlBubble/>
+      </Animated.View>}
+    </View>
+  </GestureDetector>;
 }
 
 const styles = StyleSheet.create({
@@ -92,4 +138,16 @@ export function usePullRefresh(load: () => unknown) {
     void Promise.resolve().then(() => latest.current()).catch(() => {}).finally(() => {busy.current = false; setRefreshing(false);});
   }, []);
   return {refreshing, onRefresh};
+}
+
+// Drop-in replacement for React Native's ActivityIndicator (owner, 23 Dec 2026: "everywhere a
+// loader shows, let it be ours"). Same props; "small" fits inside buttons, "large" for pages.
+type SpinnerProps = {size?: 'small' | 'large' | number; color?: string; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only'; testID?: string; animating?: boolean};
+export function AtlSpinner({size = 'small', color, style, accessibilityLabel, pointerEvents, testID, animating = true}: SpinnerProps) {
+  const {dark} = useTheme();
+  if (!animating) return null;
+  const letters = typeof size === 'number' ? Math.max(10, Math.round(size * 0.55)) : size === 'large' ? 26 : 13;
+  return <View pointerEvents={pointerEvents} testID={testID} accessibilityLabel={accessibilityLabel} style={[{alignItems: 'center', justifyContent: 'center', paddingTop: letters * 0.35}, style]}>
+    <AtlLetters size={letters} color={color || (dark ? ATL_MINT : ATL_GREEN)}/>
+  </View>;
 }

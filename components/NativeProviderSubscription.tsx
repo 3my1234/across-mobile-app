@@ -3,7 +3,8 @@ import {transportPlanAllowed} from './providerSubscriptionPolicy';
 import {ProviderTierDetails, ProviderTierUsage} from './ProviderTierDetails';
 import {tierExplanation, TierUsage} from './providerTierBenefits';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, AppState, Platform, Pressable, View} from 'react-native';
+import {Alert,AppState,Platform,Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import {ThemedText as Text} from './ThemeProvider';
@@ -111,7 +112,7 @@ export function DirectProviderSubscription({token, provider, onChanged, manageme
     } else if(alive.current) setNotice("Another payment is still being processed. Tap 'Check my payment' before paying again.");
     if(alive.current) await refresh();
   })}]);
-  const button = (label: string, action: () => void, disabled = false, id = label) => <Pressable accessibilityRole="button" disabled={disabled || busy} accessibilityState={{disabled: disabled || busy, busy: busy && activeAction === id}} onPress={() => {setActiveAction(id); action();}} style={({pressed}) => ({padding: 12, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.soft : c.surface, opacity: disabled ? .5 : 1})}><View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>{busy && activeAction === id && <ActivityIndicator accessibilityLabel={`${label} in progress`}/>}<Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></View></Pressable>;
+  const button = (label: string, action: () => void, disabled = false, id = label) => <Pressable accessibilityRole="button" disabled={disabled || busy} accessibilityState={{disabled: disabled || busy, busy: busy && activeAction === id}} onPress={() => {setActiveAction(id); action();}} style={({pressed}) => ({padding: 12, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.soft : c.surface, opacity: disabled ? .5 : 1})}><View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>{busy && activeAction === id && <AtlSpinner accessibilityLabel={`${label} in progress`}/>}<Text style={{color: c.accent, fontWeight: '700'}}>{label}</Text></View></Pressable>;
   const paused = plansPaused(provider);
   const paid = hasBoughtPlan(provider), freeMonth = isFreeMonth(provider);
   const availablePlans=plans.filter(plan=>transportPlanAllowed(provider,plan));
@@ -126,11 +127,11 @@ export function DirectProviderSubscription({token, provider, onChanged, manageme
     {!paused && !managementOnly && checkoutEnabled && !providerApproved && <Text accessibilityRole="alert" style={{color:c.danger}}>Your business must be approved before you can buy a plan. Go to My documents, upload what is asked, and wait for our team to approve you. Already approved? Tap Refresh.</Text>}
     {paid && <Text>{renewal?.renewal_status === 'uncertain' ? "We could not confirm that monthly payments stopped. Tap 'Try stopping again'." : renewal?.renewal_status === 'stopped' ? 'Monthly payment is stopped. You will not be charged again.' : provider.subscription?.billing_mode === 'one_time' ? 'You paid once. You will not be charged again automatically.' : 'Your card is charged every month until you stop it.'}</Text>}
     {!!renewal?.next_plan_name && <Text>Your next plan: {renewal.next_plan_name}{renewal.change_at ? `, from ${new Date(renewal.change_at).toLocaleString()}` : ''}. Pay for it when your current plan ends.</Text>}
-    {busy && <ActivityIndicator/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
+    {busy && <AtlSpinner/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
     {pending?.payment_method === 'banktransfer' && <Text>To pay by transfer: open your bank app and send the money. Then come back here and tap Check my payment. Leaving the payment page does not cancel your transfer. Do not pay twice.</Text>}
     {page !== 'summary' && button(page==='details'?'Back to plans':'Back',()=>setPage(page==='details'?'compare':'summary'))}
     {!paused && provider.is_driver && !provider.transport_role && !managementOnly && <View style={box}><Text style={{fontSize:18,fontWeight:'700'}}>Do you drive a car or ride a motorcycle?</Text><Text>This decides which plan you can buy. Your current plan does not change. Contact Support if you chose wrongly.</Text>{(['driver','rider'] as const).map(role=><View key={role}>{button(role==='driver'?'Car driver · ₦5,000 a month':'Motorcycle rider · ₦2,500 a month',()=>Alert.alert('Is this correct?',role==='driver'?'Car driver: ₦5,000 a month, or pay for a year and save.':'Motorcycle rider: ₦2,500 a month, or pay for a year and save.',[{text:'Cancel',style:'cancel'},{text:'Confirm',onPress:()=>void run(async()=>{await providerRequest(token,'/providers/me/transport-role',{method:'POST',body:JSON.stringify({transport_role:role})});await onChanged();await refresh();})}]))}</View>)}</View>}
-    {page==='summary' && !loaded && <View style={box}><ActivityIndicator/><Text>{error ? 'We could not load your plan. Tap Refresh below.' : 'Loading your plan...'}</Text></View>}
+    {page==='summary' && !loaded && <View style={box}><AtlSpinner/><Text>{error ? 'We could not load your plan. Tap Refresh below.' : 'Loading your plan...'}</Text></View>}
     {page==='summary' && loaded && <><ProviderPlanStatus provider={provider} planName={(paid||freeMonth)?(current?.name||usage?.tier_label||''):''} autoRenews={provider.subscription?.billing_mode==='one_time'||renewal?.renewal_status==='stopped'?false:undefined}/>
     {!paused && !managementOnly && <Pressable accessibilityRole="button" onPress={()=>setPage('compare')} style={({pressed})=>({minHeight:52,padding:14,borderRadius:12,backgroundColor:c.accent,opacity:pressed?.85:1,alignItems:'center',justifyContent:'center'})}><Text style={{color:'#FFF',fontWeight:'700',fontSize:16}}>{paid?'See all plans':'Choose a plan'}</Text></Pressable>}
     {usage && <View style={box}>{progress('Products & services',usage.active_listings_used,usage.benefits.post_limit||0)}{progress('Town Hall requests',usage.town_hall_rooms_used,usage.benefits.town_hall_room_limit||0)}<ProviderTierUsage usage={usage}/></View>}

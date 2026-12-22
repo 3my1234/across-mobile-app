@@ -62,8 +62,7 @@ import {setFlightHome} from './components/flightCards';
 import {OfflineBar} from './components/OfflineBar';
 import Constants from "expo-constants";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import {ActivityIndicator, Alert, Animated, AppState, Dimensions, Image,
-  findNodeHandle, Keyboard, Modal, Platform, Pressable, type TextInput as NativeTextInput, Switch, View} from "react-native";
+import {Alert,Animated,AppState,Dimensions,Image,findNodeHandle,Keyboard,Modal,Platform,Pressable,type TextInput as NativeTextInput,Switch,View} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { usePrivy, PrivyProvider, useLoginWithOAuth } from "@privy-io/expo";
 import { Product, CartItem, Quote, OrderSummary, Tab, AuthMode, AppStage, SupportTicket, SupportMessage } from "./components/types";
@@ -94,7 +93,7 @@ import { cartOfferFingerprint, latestProductSnapshot, reconcileCart } from "./co
 import { cartGroupKey, groupCart, removePurchasedItems } from "./components/cartGroups";
 
 import { s as sharedStyles } from "./components/Styles";
-import {AtlLetters,AtlRefreshControl} from './components/AtlLoader';
+import {AtlLetters,AtlRefreshControl,AtlSpinner} from './components/AtlLoader';
 
 WebBrowser.maybeCompleteAuthSession();
 let notificationSoundEnabled = true;
@@ -2172,7 +2171,7 @@ function AcrossApp() {
           <ScrollView ref={accountScrollRef} alwaysBounceVertical keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"} automaticallyAdjustKeyboardInsets style={{backgroundColor:accountColors.background}} contentContainerStyle={[s.screenPad, { flexGrow: 1, paddingBottom: keyboardVisible ? 180 : bottomInset + BOTTOM_NAV_HEIGHT + 16 }]} refreshControl={<AtlRefreshControl refreshing={refreshing} onRefresh={() => { void refreshAppData(); }} tintColor="#FF4747" />}>
             <View style={[s.accountHero,{backgroundColor:accountColors.surface,borderWidth:1,borderColor:accountColors.line,borderRadius:18}]}>
               <Pressable onPress={pickAvatar} disabled={avatarUploading} accessibilityLabel={avatarUploading ? "Uploading your picture" : "Change profile picture"}>
-                {avatarUploading && <View style={{ position: "absolute", zIndex: 2, width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "#00000066" }}><ActivityIndicator color="#FFF" /></View>}
+                {avatarUploading && <View style={{ position: "absolute", zIndex: 2, width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: "#00000066" }}><AtlSpinner color="#FFF" /></View>}
                 {profileAvatar ? <Image source={{ uri: profileAvatar }} style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: theme.color("#F0F0F0", "backgroundColor") }} />
                 : <View style={[s.accountAvatar,{backgroundColor:accountColors.dark?"#174B39":"#14533D",borderWidth:2,borderColor:accountColors.accent}]}><Text style={{fontSize:25,fontWeight:"700",color:"#FFF"}}>{(profileName||"A").slice(0,1).toUpperCase()}</Text></View>}
               </Pressable>
@@ -2308,7 +2307,7 @@ function AcrossApp() {
                   <Text style={s.panelTitle}>Your chats</Text>
                   <Pressable style={[s.primaryButtonSmall, {marginVertical: 10}]} onPress={() => setShowSupportForm(true)}><Text style={s.primaryButtonText}>New chat</Text></Pressable>
                   {supportError ? <Text style={{color: theme.color("#B42318", "color")}}>{supportError}</Text> : null}
-                  {supportLoading ? <ActivityIndicator color={theme.color("#FF4747")} /> : null}
+                  {supportLoading ? <AtlSpinner color={theme.color("#FF4747")} /> : null}
                   {supportTickets.length === 0 && !supportLoading && !supportError ? <Text style={{ color: theme.color("#8C8C8C", "color"), marginTop: 8 }}>No messages yet.</Text>
                   : supportTickets.map(ticket => (
                     <Pressable key={ticket.id} style={[s.quickLinkCard, !!ticket.unread_count && {borderLeftWidth:4,borderLeftColor:theme.color("#FF4747")}]} onPress={async () => { const cached=supportChatHistory.get(token || "",ticket.id);setTicketMessages(cached?.messages || []); setSupportCursor(cached?.cursor || ""); setSupportError(""); setSelectedTicket(ticket); }}>

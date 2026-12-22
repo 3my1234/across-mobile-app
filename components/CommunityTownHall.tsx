@@ -1,7 +1,7 @@
 import {paced} from './serverPace';
 import {KeyboardScrollView as ScrollView,KeyboardFlatList as FlatList} from './KeyboardScroll';
 import React,{useEffect,useRef,useState} from "react";
-import {AccessibilityInfo,ActivityIndicator,Alert,Animated,AppState,Image,Pressable,StyleSheet,View} from "react-native";
+import {AccessibilityInfo,Alert,Animated,AppState,Image,Pressable,StyleSheet,View} from "react-native";
 import {Ionicons} from "@expo/vector-icons";
 import {ThemedText as Text,ThemedTextInput as TextInput,useTheme,useThemedStyles} from "./ThemeProvider";
 import {KeyboardFrame} from "./KeyboardFrame";
@@ -19,7 +19,7 @@ import {prepareProviderVideo} from './prepareProviderVideo';
 import {uploadReservedVideo,videoUploadMethods} from './providerReservedUpload';
 import {waitForProviderVideo} from './providerVideoProcessing';
 import {ListingVideoPreview} from './CachedListingVideo';
-import {AtlPageLoader,AtlRefreshControl,usePullRefresh} from './AtlLoader';
+import {AtlPageLoader,AtlRefreshControl,usePullRefresh,AtlSpinner} from './AtlLoader';
 
 type Offer={id:string;provider_id:string;provider_name:string;provider_identity?:ProviderIdentityData;unit_price:number;terms:string};
 type Hall={id:string;request_kind?:string;category?:string;pickup_area?:string;destination_area?:string;message_only?:boolean;buyer_name?:string;buyer_avatar_url?:string;created_at:string;title:string;description:string;location:string;quantity:number;unit:string;target_unit_price:number;state:string;is_owner:boolean;admitted:boolean;seats:number;application_state:string;offers:Offer[];applications?:{provider_id:string;name:string;state:string}[];expired?:boolean;provider_engaged?:boolean;expires_at?:string;video_url?:string;video_thumbnail_url?:string};
@@ -126,7 +126,7 @@ export function CommunityTownHall({token,bottomInset,initialRoomId='',openChat,a
 <Text style={s.label}>Show it in a video (optional) · 1 minute or less</Text>
 {video.phase==='idle'?<><Text style={s.note}>The video must be 1 minute (60 seconds) or shorter. Recording stops by itself at 1 minute; a longer video from your gallery will be refused, so cut it first. Show the problem or what you want, so sellers understand quickly. Do not show your face, house number or documents.</Text><View style={s.actions}>{action('Record video',()=>void addVideo(true),'videocam-outline',true)}{action('Choose video',()=>void addVideo(false),'film-outline',true)}</View></>
 :video.phase==='ready'?<View style={{gap:6}}>{videoCover({video_url:video.url,video_thumbnail_url:video.thumb})}<View style={s.actions}>{action('Remove video',removeVideo,'trash-outline',true)}</View></View>
-:<View style={[s.actions,{alignItems:'center'}]}><ActivityIndicator color="#12805F"/><Text style={[s.note,{flex:1}]}>{video.phase==='preparing'?`Getting your video ready... ${video.percent}%`:video.phase==='uploading'?`Uploading your video... ${video.percent}%`:'Almost done. Checking your video...'}</Text>{action('Stop',removeVideo,'close-outline',true)}</View>}
+:<View style={[s.actions,{alignItems:'center'}]}><AtlSpinner color="#12805F"/><Text style={[s.note,{flex:1}]}>{video.phase==='preparing'?`Getting your video ready... ${video.percent}%`:video.phase==='uploading'?`Uploading your video... ${video.percent}%`:'Almost done. Checking your video...'}</Text>{action('Stop',removeVideo,'close-outline',true)}</View>}
 <Text style={s.note}>You can have up to 3 open requests at a time. Your request stays for 24 hours. Your private chats will remain after that.</Text>{action(videoBusy?'Wait for your video...':'Post request',()=>{if(videoBusy){setError('Wait for your video to finish, or tap Stop to post without it.');return;}void act(async()=>{const {data}=await call('/chat/town-hall',{method:'POST',body:JSON.stringify({message:message.trim(),request_kind:requestKind,category:requestCategory.trim(),pickup_area:pickupArea.trim(),destination_area:destinationArea.trim(),...(video.phase==='ready'&&video.key?{video_key:video.key}:{})})});createReference.current={fingerprint:'',id:''};setVideo(noVideo);setMessage('');setRequestKind('');setRequestCategory('');setPickupArea('');setDestinationArea('');setCreating(false);headETag.current='';await detail(data.id);});}, 'paper-plane-outline')}</View>;
  const filters=!creating&&<View ref={node=>{tourTarget('townhall-customer','hall-search')(node);tourTarget('townhall-provider','hall-search')(node);}} collapsable={false} style={s.card}><Text style={s.sectionTitle}>See what customers want</Text><TextInput accessibilityLabel="Search requests" value={query} onChangeText={setQuery} maxLength={120} placeholder="Search: beans, mechanic, delivery..." style={s.smallInput}/><TextInput accessibilityLabel="Type of request" value={category} onChangeText={setCategory} maxLength={100} placeholder="Type (optional)" style={s.smallInput}/><TextInput accessibilityLabel="Area" value={area} onChangeText={setArea} maxLength={100} placeholder="Area (optional)" style={s.smallInput}/>
  <Text style={s.label}>Looking for</Text><View style={s.actions}>{[['','Anything'],['product','Products'],['service','Services'],['transport','Rides and delivery']].map(([value,label])=>choice(label,kind===value,()=>{setKind(value);applySearch(false,{kind:value});},value))}</View>

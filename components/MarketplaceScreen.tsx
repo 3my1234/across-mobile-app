@@ -24,18 +24,7 @@ import { ProviderConversation } from "./ProviderConversation";
 import { servicePriceLabel } from "./servicePricing";
 import { ReviewStars } from "./ReviewStars";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {ActivityIndicator,
-  AppState,
-  Alert,
-
-  Linking,
-  Platform,
-  Pressable,
-  StyleSheet,
-
-
-  useWindowDimensions,
-  View} from "react-native";
+import {AppState,Alert,Linking,Platform,Pressable,StyleSheet,useWindowDimensions,View} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { API_URL, BOTTOM_NAV_HEIGHT } from "./config";
@@ -44,7 +33,7 @@ import { ServiceReviews } from "./ServiceReviews";
 import { fetchWithTimeout, fetchJSONWithTimeout, fetchHistoryJSON } from "./utils";
 import { freshCatalogURL, useCatalogFreshness } from "./catalogFreshness";
 import { filterNearbySnapshot, readCachedContact, readNearbySnapshot, writeCachedContact, writeNearbySnapshot } from "./nearbyCache";
-import {AtlRefreshControl} from './AtlLoader';
+import {AtlRefreshControl,AtlSpinner} from './AtlLoader';
 
 type Listing = {
   id: string;
@@ -781,7 +770,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
 
   if(showJobs)return <JobsScreen token={token||''} active={active&&discoveryActive} initialJobId={jobLinkTarget} onClose={()=>{setShowJobs(false);setJobLinkTarget('');}} onConversation={id=>{setShowJobs(false);setJobConversation(id);}}/>;
   if(showFlights&&flightsOpen)return <FlightSearch token={token} onClose={()=>setShowFlights(false)} onSent={id=>{setShowFlights(false);if(id){initialConversationHandled.current='';setJobConversation(id);}}}/>;
-  if(showDrivers)return <View style={{flex:1}}><NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{if(openingDriver)return;setOpeningDriver(true);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver is no longer available.');const listing=await response.json();setShowDrivers(false);await openListing(listing);}catch(error){Alert.alert('Driver not available',error instanceof Error?error.message:'Please refresh the page.');}finally{setOpeningDriver(false);}})();}}/>{openingDriver&&<View pointerEvents="auto" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',backgroundColor:'#00000055'}]}><ActivityIndicator size="large" color="#FFF" accessibilityLabel="Opening the driver"/></View>}</View>;
+  if(showDrivers)return <View style={{flex:1}}><NearbyDrivers active={active&&discoveryActive} token={token||''} onClose={()=>setShowDrivers(false)} onOpen={id=>{if(openingDriver)return;setOpeningDriver(true);void (async()=>{try{const response=await fetchWithTimeout(API_URL+'/api/v1/marketplace/listings/'+id);if(!response.ok)throw Error('This driver is no longer available.');const listing=await response.json();setShowDrivers(false);await openListing(listing);}catch(error){Alert.alert('Driver not available',error instanceof Error?error.message:'Please refresh the page.');}finally{setOpeningDriver(false);}})();}}/>{openingDriver&&<View pointerEvents="auto" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',backgroundColor:'#00000055'}]}><AtlSpinner size="large" color="#FFF" accessibilityLabel="Opening the driver"/></View>}</View>;
   return (
     <View style={styles.fill}>
       <View style={styles.modeBar}>
@@ -805,7 +794,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             <Pressable accessibilityRole="button" accessibilityState={{ selected: highlyRated }} accessibilityLabel="Show only 4 stars and above" onPress={() => setHighlyRated(value => !value)} style={[styles.chip, highlyRated && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, highlyRated && styles.chipTextActive]}>4+ stars</Text></Pressable>
             {LISTING_TYPES.map(item => <Pressable key={item.key} onPress={() => setType(item.key)} style={[styles.chip, type === item.key && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, type === item.key && styles.chipTextActive]}>{item.label}</Text></Pressable>)}
           </ScrollView>
-          {listingPending && !items.length ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.loader} /> : (
+          {listingPending && !items.length ? <AtlSpinner color={theme.color("#FF4747")} style={styles.loader} /> : (
             <View style={styles.results}><FlatList
               key={`services:${serviceColumns}`}
               style={styles.results}
@@ -839,13 +828,13 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
                 </Pressable>
               )}
               ListEmptyComponent={<EmptyState icon="business-outline" title={error ? "The services did not load" : "Nothing found"} message={error || (nearby ? "We found no services within 100 km of you. Refresh your location or tap Show all." : "Try another word or another type.")} />}
-              ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.pageLoader} /> : null}
+              ListFooterComponent={loadingMore ? <AtlSpinner color={theme.color("#FF4747")} style={styles.pageLoader} /> : null}
             />
             {serviceStrip && <View style={{position: "absolute", top: 0, left: 0, right: 0, backgroundColor: theme.color("#FFFFFF", "backgroundColor")}}><SponsoredStrip owner={token} kind="service" search={search || type} active={active && discoveryActive && !selected && !selectedConversation}/></View>}
             </View>
           )}
         </>
-      ) : mode === "requests" ? (loading && !requests.length ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.loader} /> : (
+      ) : mode === "requests" ? (loading && !requests.length ? <AtlSpinner color={theme.color("#FF4747")} style={styles.loader} /> : (
         <FlatList
           data={requests}
           keyExtractor={item => item.id}
@@ -872,9 +861,9 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             </View>
           )}
           ListEmptyComponent={<EmptyState icon="calendar-outline" title="No requests yet" message={error || "What you ask for will show here."} />}
-          ListFooterComponent={loadingMore ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.pageLoader} /> : null}
+          ListFooterComponent={loadingMore ? <AtlSpinner color={theme.color("#FF4747")} style={styles.pageLoader} /> : null}
         />
-      )) : loading && !conversations.length ? <ActivityIndicator color={theme.color("#FF4747")} style={styles.loader} /> : (
+      )) : loading && !conversations.length ? <AtlSpinner color={theme.color("#FF4747")} style={styles.loader} /> : (
         <FlatList
           data={conversations}
           keyExtractor={item => item.id}

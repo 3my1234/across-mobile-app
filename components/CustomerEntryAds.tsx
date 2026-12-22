@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, BackHandler, Pressable, StyleSheet, View} from 'react-native';
+import {BackHandler,Pressable,StyleSheet,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {StatusBar} from 'expo-status-bar';
 import {ThemedText as Text} from './ThemeProvider';
 import {DiscoveryCard, discoveryFeed} from './discoveryClient';
@@ -27,7 +28,7 @@ export function CustomerEntryAds({token, market, onClose, onDetails}: {token:str
  const cover=(content:React.ReactNode)=><View accessibilityViewIsModal style={[...coverStyle,{alignItems:'center',justifyContent:'center',gap:20,padding:24}]}><StatusBar style="light"/>{content}</View>;
  if(first)return <>{cover(null)}<SponsoredViewer cards={cards} selected={first} token={token} active entry market={market} onClose={onClose} onDetails={onDetails}/></>;
  return cover(<>
-  {failed?<><Text style={{color:'#fff',textAlign:'center'}}>The adverts did not load. Check your internet and try again.</Text><Pressable accessibilityRole="button" onPress={()=>setAttempt(value=>value+1)} style={{padding:16}}><Text style={{color:'#75FFCB',fontWeight:'700'}}>Try again</Text></Pressable></>:cards===null?<><ActivityIndicator color="#75FFCB"/><Text style={{color:'#fff'}}>Loading adverts…</Text></>:<Text style={{color:'#fff',textAlign:'center'}}>No adverts right now.</Text>}
+  {failed?<><Text style={{color:'#fff',textAlign:'center'}}>The adverts did not load. Check your internet and try again.</Text><Pressable accessibilityRole="button" onPress={()=>setAttempt(value=>value+1)} style={{padding:16}}><Text style={{color:'#75FFCB',fontWeight:'700'}}>Try again</Text></Pressable></>:cards===null?<><AtlSpinner color="#75FFCB"/><Text style={{color:'#fff'}}>Loading adverts…</Text></>:<Text style={{color:'#fff',textAlign:'center'}}>No adverts right now.</Text>}
   <Pressable accessibilityRole="button" onPress={onClose} style={{padding:16}}><Text style={{color:'#75FFCB',fontWeight:'700'}}>Go to Home</Text></Pressable>
  </>);
 }

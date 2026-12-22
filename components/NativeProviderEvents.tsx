@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, AppState, Pressable, ScrollView as PlainScrollView, StyleSheet, View} from 'react-native';
+import {Alert,AppState,Pressable,ScrollView as PlainScrollView,StyleSheet,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {Image} from 'expo-image';
 import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
@@ -17,7 +17,7 @@ import {chooseLibraryMedia} from './mediaLibraryPicker';
 import {currentForegroundLocation} from './foregroundLocation';
 import type {PostPolicy} from './providerPublishingPolicy';
 import {EVENT_CATEGORIES, EVENT_VIDEO_SECONDS, draftFromEvent, emptyEventDraft, eventDraftError, eventPrice, eventWhen, myBusinessEvents, removeEvent, saveEvent, type AtlEvent, type EventDraft} from './eventsApi';
-import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
+import {AtlRefreshControl, usePullRefresh,AtlSpinner} from './AtlLoader';
 
 const streamPolicyRequest = {headers:{'X-Video-Upload-Mode':'stream'}};
 const LENGTHS = [{hours:2, label:'2 hours'}, {hours:3, label:'3 hours'}, {hours:4, label:'4 hours'}, {hours:6, label:'6 hours'}, {hours:8, label:'8 hours'}, {hours:12, label:'12 hours'}, {hours:24, label:'All day'}, {hours:48, label:'2 days'}, {hours:72, label:'3 days'}];
@@ -157,11 +157,11 @@ function EventForm({token, existing, onSaved, onClose}:{token:string;existing:At
     <Text style={styles.label}>Poster (needed)</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={draft.poster_url ? 'Change poster' : 'Add poster'} onPress={() => void choosePoster()} style={[styles.poster, {borderColor:c.line, backgroundColor:c.soft}]}>
       {draft.poster_url ? <Image source={{uri:draft.poster_url}} style={StyleSheet.absoluteFill} contentFit="contain"/> : null}
-      {photoBusy ? <ActivityIndicator color={c.accent}/> : !draft.poster_url && <><Ionicons name="image-outline" size={32} color={c.accent}/><Text style={{color:c.accent, fontWeight:'700'}}>Add poster</Text><Text style={{color:c.muted, fontSize:12}}>A tall (portrait) poster fills the screen best.</Text></>}
+      {photoBusy ? <AtlSpinner color={c.accent}/> : !draft.poster_url && <><Ionicons name="image-outline" size={32} color={c.accent}/><Text style={{color:c.accent, fontWeight:'700'}}>Add poster</Text><Text style={{color:c.muted, fontSize:12}}>A tall (portrait) poster fills the screen best.</Text></>}
     </Pressable>
 
     <Text style={styles.label}>Video (optional, up to 2 minutes)</Text>
-    {video ? <View style={[styles.row, {borderColor:c.line}]}><ActivityIndicator color={c.accent}/><Text style={{flex:1}}>{video.phase}{video.percent ? ` ${Math.round(video.percent)}%` : ''}…</Text>
+    {video ? <View style={[styles.row, {borderColor:c.line}]}><AtlSpinner color={c.accent}/><Text style={{flex:1}}>{video.phase}{video.percent ? ` ${Math.round(video.percent)}%` : ''}…</Text>
       <Pressable accessibilityRole="button" onPress={() => {videoAbort.current?.abort(); videoAbort.current = null; setVideo(null);}}><Text style={{color:c.danger, fontWeight:'700'}}>Stop</Text></Pressable></View>
       : draft.video_url ? <View style={[styles.row, {borderColor:c.line}]}><Ionicons name="videocam" size={20} color={c.accent}/><Text style={{flex:1}}>Video added</Text>
         <Pressable accessibilityRole="button" onPress={() => set({video_url:'', video_thumbnail_url:''})}><Text style={{color:c.danger, fontWeight:'700'}}>Remove</Text></Pressable></View>
@@ -188,7 +188,7 @@ function EventForm({token, existing, onSaved, onClose}:{token:string;existing:At
     {field('State (optional)', draft.region, region => set({region}), 'e.g. Lagos', {maxLength:60})}
     {field('Campus (optional)', draft.campus, campus => set({campus}), 'e.g. LASU, UNILAG, YABATECH', {maxLength:60})}
     <Pressable accessibilityRole="button" onPress={() => void locateVenue()} style={[styles.row, {borderColor:c.line}]}>
-      {locating ? <ActivityIndicator color={c.accent}/> : <Ionicons name={draft.latitude !== null ? 'checkmark-circle' : 'navigate-outline'} size={20} color={c.accent}/>}
+      {locating ? <AtlSpinner color={c.accent}/> : <Ionicons name={draft.latitude !== null ? 'checkmark-circle' : 'navigate-outline'} size={20} color={c.accent}/>}
       <Text style={{flex:1, color:c.text}}>{draft.latitude !== null ? 'Location added: people nearby will find it under "Near me"' : "I'm at the venue: use my location (optional)"}</Text>
       {draft.latitude !== null && <Pressable accessibilityRole="button" onPress={() => set({latitude:null, longitude:null})}><Text style={{color:c.danger, fontWeight:'700'}}>Remove</Text></Pressable>}
     </Pressable>
@@ -203,7 +203,7 @@ function EventForm({token, existing, onSaved, onClose}:{token:string;existing:At
 
     {!!error && <Text accessibilityLiveRegion="polite" style={{color:c.danger}}>{error}</Text>}
     <Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} style={[styles.primary, {backgroundColor:c.accent, opacity:saving ? 0.6 : 1}]}>
-      {saving ? <ActivityIndicator color="#FFF"/> : <Text style={{color:'#FFF', fontWeight:'800', fontSize:16}}>{existing ? 'Save changes' : 'Post event'}</Text>}
+      {saving ? <AtlSpinner color="#FFF"/> : <Text style={{color:'#FFF', fontWeight:'800', fontSize:16}}>{existing ? 'Save changes' : 'Post event'}</Text>}
     </Pressable>
   </ScrollView>;
 }
@@ -245,7 +245,7 @@ export function NativeProviderEvents({token, embedded = false, onClose}:{token:s
           <Pressable accessibilityRole="button" onPress={() => setEditing('new')} style={[styles.primary, {backgroundColor:c.accent}]}>
             <Ionicons name="add" size={20} color="#FFF"/><Text style={{color:'#FFF', fontWeight:'800', fontSize:16}}>Post an event</Text>
           </Pressable>
-          {loading ? <ActivityIndicator color={c.accent} style={{padding:24}}/> : error ? <Pressable accessibilityRole="button" onPress={() => void load()}><Text style={{color:c.danger, textAlign:'center', padding:16}}>{error} Tap to try again.</Text></Pressable>
+          {loading ? <AtlSpinner color={c.accent} style={{padding:24}}/> : error ? <Pressable accessibilityRole="button" onPress={() => void load()}><Text style={{color:c.danger, textAlign:'center', padding:16}}>{error} Tap to try again.</Text></Pressable>
             : !items.length ? <Text style={{color:c.muted, textAlign:'center', padding:24}}>You have not posted any events yet.</Text>
             : items.map(event => <Pressable key={event.id} accessibilityRole="button" accessibilityLabel={`${event.title}. ${statusLabel(event)}. Tap for options`} onPress={() => manage(event)} style={[styles.card, {borderColor:c.line, backgroundColor:c.surface}]}>
               <Image source={{uri:event.poster_url}} style={styles.thumb} contentFit="cover"/>

@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
-import {ActivityIndicator,Image,Modal,PanResponder,Pressable,StyleSheet,Text,View} from "react-native";
+import {Image,Modal,PanResponder,Pressable,StyleSheet,Text,View} from "react-native";
+import {AtlSpinner} from './AtlLoader';
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {clampPhotoTransform,initialPhotoTransform,PhotoTransform,zoomPhotoAt} from "./photoZoom";
 
@@ -33,7 +34,7 @@ export function ChatPhotoViewer({uri,onClose}:{uri:string|null;onClose:()=>void}
    <View style={s.toolbar}><Pressable accessibilityLabel="Close photo" onPress={onClose} style={s.control}><Text style={s.label}>Close</Text></Pressable><Text style={s.label}>Photo</Text><Pressable accessibilityLabel="Make photo normal size" onPress={reset} style={s.control}><Text style={s.label}>Reset</Text></Pressable></View>
    <View ref={canvas} style={s.canvas} onLayout={event=>{viewport.current=event.nativeEvent.layout;canvas.current?.measureInWindow((x,y)=>{position.current={x,y};});apply(current.current);}} {...gestures.panHandlers}>
     {!!uri && <Image source={{uri}} resizeMode="contain" style={[s.photo,{transform:[{translateX:transform.x},{translateY:transform.y},{scale:transform.scale}]}]} onLoad={event=>{const source=event.nativeEvent.source;if(source.width&&source.height)image.current={width:source.width,height:source.height};setLoading(false);apply(current.current);}} onError={()=>{setLoading(false);setError(true);}}/>}
-    {loading && <ActivityIndicator color="#FFFFFF" style={s.indicator}/>}
+    {loading && <AtlSpinner color="#FFFFFF" style={s.indicator}/>}
     {error && <Text style={s.failure}>The photo did not load. Close it and open it again.</Text>}
    </View>
    <View style={s.toolbar}><Pressable accessibilityLabel="Make smaller" onPress={()=>apply(zoomPhotoAt(current.current,current.current.scale/1.5,{x:0,y:0}))} style={s.control}><Text style={s.label}>-</Text></Pressable><Text style={s.hint}>Use two fingers, or tap twice, to make it bigger</Text><Pressable accessibilityLabel="Make bigger" onPress={()=>apply(zoomPhotoAt(current.current,current.current.scale*1.5,{x:0,y:0}))} style={s.control}><Text style={s.label}>+</Text></Pressable></View>

@@ -6,14 +6,15 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 function harness(){
   const slots=[];let i=0;
   const createElement=(type,props,...children)=>({type,props:{...(props||{}),children:children.length<=1?children[0]:children}});
-  const React={createElement,useState:v=>{const k=i++;if(!(k in slots))slots[k]=[v,n=>{slots[k][0]=typeof n==='function'?n(slots[k][0]):n;}];return slots[k];},useRef:v=>{const k=i++;if(!(k in slots))slots[k]={current:v};return slots[k];},useCallback:f=>{const k=i++;if(!(k in slots))slots[k]=f;return slots[k];},useEffect(){}};
+  const React={createElement,useState:v=>{const k=i++;if(!(k in slots))slots[k]=[v,n=>{slots[k][0]=typeof n==='function'?n(slots[k][0]):n;}];return slots[k];},useRef:v=>{const k=i++;if(!(k in slots))slots[k]={current:v};return slots[k];},useCallback:f=>{const k=i++;if(!(k in slots))slots[k]=f;return slots[k];},useEffect(){},useMemo:f=>{const k=i++;if(!(k in slots))slots[k]=f();return slots[k];},Children:{only:c=>c},cloneElement:(el,props)=>({...el,props:{...el.props,...props}})};
   return {React,render:fn=>{i=0;return fn();}};
 }
 function load(platform){
   const h=harness();
   const scope={exports:{},Promise,require:name=>{
     if(name==='react')return {...h.React,default:h.React,__esModule:true};
-    if(name==='react-native')return {Platform:{OS:platform},AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})},Animated:{Value:function(){},Text:'AnimatedText',loop:()=>({start(){},stop(){}}),sequence:()=>({}),timing:()=>({}),delay:()=>({})},Easing:{out:f=>f,in:f=>f,quad:x=>x},RefreshControl:'RefreshControl',View:'View',StyleSheet:{create:s=>s}};
+    if(name==='react-native')return {Platform:{OS:platform},AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})},Animated:{Value:function(){this.setValue=v=>{this.v=v;};this.interpolate=()=>({});},View:'AnimatedView',spring:()=>({start(){}}),Text:'AnimatedText',loop:()=>({start(){},stop(){}}),sequence:()=>({}),timing:()=>({}),delay:()=>({})},Easing:{out:f=>f,in:f=>f,quad:x=>x},RefreshControl:'RefreshControl',View:'View',StyleSheet:{create:s=>s}};
+    if(name==='react-native-gesture-handler'){const pan=()=>{const g={handlers:{}};for(const k of ['runOnJS','enabled','activeOffsetY','failOffsetY','failOffsetX','onStart','onUpdate','onEnd','onFinalize'])g[k]=f=>{g.handlers[k]=f;return g;};return g;};return {Gesture:{Pan:pan,Native:()=>({native:true})},GestureDetector:'GestureDetector'};}
     if(name==='./ThemeProvider')return {useTheme:()=>({dark:false})};
     throw Error('Unexpected import '+name);
   }};
@@ -45,14 +46,34 @@ const settle=()=>new Promise(r=>setTimeout(r,0));
   s2=failing.render(()=>failing.usePullRefresh(()=>{}));
   assert.equal(s2.refreshing,false,'a failed load does not leave the bubble spinning');
 
-  // Android: the native circle never spins (refreshing=false); our bubble shows instead.
-  const el=m.AtlRefreshControl({refreshing:true,onRefresh(){},children:'Scroll'});
-  const flat=JSON.stringify(el,(k,v)=>typeof v==='function'?(v.name||'fn'):v);
-  assert.match(flat,/"type":"RefreshControl"/);
-  const native=el.props.children[0];
-  assert.equal(native.props.refreshing,false,'Android native spinner stays hidden');
-  assert.ok(el.props.children[1],'ATL bubble shown while refreshing');
-  assert.equal(m.AtlRefreshControl({refreshing:false,onRefresh(){},children:'Scroll'}).props.children[1],false,'no bubble when idle');
+  // Android: our own pull (the system circle could not be hidden). No system RefreshControl at all.
+  const pm=load('android'),pm2=load('android');
+  const el=m.AtlRefreshControl({refreshing:true,onRefresh(){},children:{type:'ScrollView',props:{}}});
+  assert.notEqual(el.type,'RefreshControl','Android never draws the system pull circle');
+  let refreshed=0;
+  const tree=pm.render(()=>el.type({...el.props,onRefresh(){refreshed++;}}));
+  assert.equal(tree.type,'GestureDetector');
+  const box=tree.props.children,[listDetector,bubble]=box.props.children,list=listDetector.props.children;
+  assert.equal(listDetector.props.gesture.native,true,'the list is registered with the gesture library');
+  assert.equal(list.type,'ScrollView');assert.equal(typeof list.props.onScroll,'function','list scroll position is followed');
+  assert.ok(bubble,'ATL bubble shown while refreshing');
+  const idle=m.AtlRefreshControl({refreshing:false,onRefresh(){},children:{type:'ScrollView',props:{}}});
+  const idleTree=pm2.render(()=>idle.type(idle.props));
+  assert.equal(idleTree.props.children.props.children[1],false,'no bubble when idle and not pulling');
+  // Pull rules: only from the very top, only downward, a long enough pull refreshes.
+  const pm3=load('android'),pm4=load('android');
+  const rules=pm3.render(()=>el.type({...el.props,refreshing:false})).props.gesture.handlers;
+  assert.equal(rules.activeOffsetY,20,'the pull starts after 20 dp downward');
+  assert.equal(rules.failOffsetY,-8,'moving up scrolls the list instead');
+  assert.deepEqual([...rules.failOffsetX],[-24,24],'a sideways swipe is left alone');
+  assert.equal(rules.enabled,true,'on at the top of the list');
+  assert.equal(pm4.render(()=>el.type(el.props)).props.gesture.handlers.enabled,false,'off while already refreshing');
+  assert.equal(m.pullProgress(2*m.PULL_TRIGGER_DP),1,'pulling 2x the line reaches the trigger');
+  assert.ok(m.pullProgress(100)<1);assert.ok(m.pullProgress(600)<2,'resistance past the line');
+  // Releasing past the line refreshes; a short pull does not.
+  const pan=pm.render(()=>el.type({...el.props,onRefresh(){refreshed++;}})).props.gesture.handlers;
+  pan.onEnd({translationY:40});assert.equal(refreshed,0,'a short pull does not refresh');
+  pan.onEnd({translationY:400});assert.equal(refreshed,1,'a long pull refreshes');
   // iOS keeps the system spinner, tinted green.
   const ios=load('ios').AtlRefreshControl({refreshing:true,onRefresh(){}});
   assert.equal(ios.type,'RefreshControl');assert.equal(ios.props.refreshing,true);assert.equal(ios.props.tintColor,'#0F7B5C');
@@ -71,6 +92,19 @@ const settle=()=>new Promise(r=>setTimeout(r,0));
   for(const file of fs.readdirSync(path.join(__dirname,'..','components')).filter(f=>f.endsWith('.tsx')&&f!=='AtlLoader.tsx').concat(['../App.tsx'])){
     assert.doesNotMatch(read(`components/${file}`),/<RefreshControl\b/,`${file} still uses the plain RefreshControl`);
   }
+  // Owner, 23 Dec: only ATL's loader may show anywhere. No system spinner left in the app.
+  for(const file of fs.readdirSync(path.join(__dirname,'..','components')).filter(f=>/\.tsx?$/.test(f)&&f!=='AtlLoader.tsx').concat(['../App.tsx'])){
+    assert.doesNotMatch(read(`components/${file}`),/\bActivityIndicator\b/,`${file} still uses the system spinner`);
+  }
+  // AtlSpinner replaces ActivityIndicator with the same sizes and colours.
+  const small=m.AtlSpinner({}),large=m.AtlSpinner({size:'large',color:'#FFF'});
+  assert.equal(small.props.children.props.size,13);assert.equal(small.props.children.props.color,'#0F7B5C');
+  assert.equal(large.props.children.props.size,26);assert.equal(large.props.children.props.color,'#FFF');
+  assert.equal(m.AtlSpinner({animating:false}),null);
+  // Sign-in buttons show the ATL loader instead of "Please wait..." / "Signing you in...".
+  const screens=read('components/Screens.tsx');
+  assert.doesNotMatch(screens,/"Please wait\.\.\."|Signing you in\.\.\./);
+  assert.match(screens,/busy \? <AtlSpinner color="#FFFFFF"/);
   // Saved adverts follow dark mode (was hard white).
   const saved=read('components/SavedAdverts.tsx');
   assert.doesNotMatch(saved,/backgroundColor:\s*'#F6F8F7'/,'Saved adverts background is not fixed white');

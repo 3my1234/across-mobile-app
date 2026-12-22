@@ -1,9 +1,9 @@
 import { useTheme, useThemedStyles, ThemedText as Text } from "./ThemeProvider";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {ActivityIndicator, AppState, FlatList, Pressable, StyleSheet,  View} from "react-native";
+import {AppState,FlatList,Pressable,StyleSheet,View} from "react-native";
 import { API_URL } from "./config";
 import { fetchWithTimeout, money } from "./utils";
-import {AtlPageLoader,AtlRefreshControl} from './AtlLoader';
+import {AtlPageLoader,AtlRefreshControl,AtlSpinner} from './AtlLoader';
 
 type Payment = { id: string; order_id: string; reference: string; provider: string; amount: number; charged_amount: number | null; currency: string; created_at: string; paid_at: string | null; payment_status: string; refund_status: string; chargeback_status: string; seller_settlement_status: string; service_fee: number; delivery_fee: number; xp_discount: number };
 type Props = { token: string; bottomInset: number; onBack: () => void; onViewOrders: () => void; onConfirmed: (orderId: string) => Promise<void> };

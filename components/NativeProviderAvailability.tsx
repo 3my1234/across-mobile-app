@@ -2,7 +2,8 @@ import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {ProviderPanel} from './ProviderPanel';
 import {ProviderPostImages} from './ProviderPostImages';
 import React, {useRef, useState, useEffect} from 'react';
-import {ActivityIndicator, Alert, Pressable,  View} from 'react-native';
+import {Alert,Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
@@ -33,7 +34,7 @@ export function NativeProviderAvailability({embedded = false, token, service, on
     <Text style={{fontSize: 20, fontWeight: '700'}}>Set when you are free</Text><Text>{service.title}</Text><ProviderPostImages title={service.title} urls={service.media_urls}/><Text>Choose the days and times you are free. You can check everything before you save.</Text>
     {field('startDate', 'Start date', 'YYYY-MM-DD')}{field('startTime', 'Start time', 'HH:MM')}{field('endDate', 'End date', 'YYYY-MM-DD')}{field('endTime', 'End time', 'HH:MM')}{field('capacity', 'How many customers can you take at this time?', '1')}
     <Text>This is the number of people, guests or cars you can take. If you save the same time again, the number changes but bookings you already have stay.</Text>
-    {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{busy && <ActivityIndicator/>}
+    {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}{busy && <AtlSpinner/>}
     <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{disabled: busy}} onPress={save} style={{padding: 14, minHeight: 46, borderRadius: 12, backgroundColor: c.soft}}><Text style={{color: c.accent, fontWeight: '700'}}>Check and save</Text></Pressable>
   </ScrollView></KeyboardFrame></ProviderPanel>;
 }

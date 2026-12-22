@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {ActivityIndicator,Modal,Pressable,ScrollView,View} from 'react-native';
+import {Modal,Pressable,ScrollView,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Ionicons} from '@expo/vector-icons';
 import {ThemedText as Text,useTheme} from './ThemeProvider';
 import {safetyLevelText,safetyReasons,safetyRequest,safetyResultFrom,type SafetyResult,type SafetySource} from './chatSafety';
@@ -49,7 +50,7 @@ export function SafetySheet({token,source,conversationId,message,onClose,onCopy,
      {option('Check this message','shield-checkmark-outline',()=>{consented=true;void check();})}
      {option('Cancel','close-outline',onClose,c.muted)}
     </>}
-    {(step==='checking'||step==='sending')&&<View style={{alignItems:'center',gap:12,padding:24}}><ActivityIndicator color={c.accent}/><Text style={{color:c.muted}}>{step==='checking'?'Checking the message…':'Sending your report…'}</Text></View>}
+    {(step==='checking'||step==='sending')&&<View style={{alignItems:'center',gap:12,padding:24}}><AtlSpinner color={c.accent}/><Text style={{color:c.muted}}>{step==='checking'?'Checking the message…':'Sending your report…'}</Text></View>}
     {step==='result'&&!!result&&<>
      <View style={{flexDirection:'row',alignItems:'center',gap:10}}><Ionicons name={result.level==='none_found'?'shield-checkmark-outline':'warning-outline'} size={26} color={levelColor}/><Text style={{fontSize:18,fontWeight:'800',color:levelColor}}>{safetyLevelText(result.level)}</Text></View>
      {!!result.summary&&<Text style={{color:c.text}}>{result.summary}</Text>}

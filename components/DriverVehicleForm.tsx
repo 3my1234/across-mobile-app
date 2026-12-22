@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, Pressable, View} from 'react-native';
+import {Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {ThemedText as Text, ThemedTextInput as TextInput} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {providerRequest} from './nativeProviderApi';
@@ -39,7 +40,7 @@ export function DriverVehicleForm({token, onSaved}: {token: string; onSaved?: (v
   return <View style={{gap: 10, padding: 12, borderWidth: 1, borderColor: saved ? c.line : c.danger, borderRadius: 14, backgroundColor: c.surface}}>
     <Text accessibilityRole="header" style={{fontSize: 17, fontWeight: '800'}}>Your vehicle</Text>
     <Text style={{color: c.muted}}>Customers see this before they contact you, so they know if their load fits and can find your vehicle.</Text>
-    {loading && <ActivityIndicator accessibilityLabel="Loading your vehicle details"/>}
+    {loading && <AtlSpinner accessibilityLabel="Loading your vehicle details"/>}
     {!loading && !saved && <Text accessibilityRole="alert" style={{color: c.danger, fontWeight: '700'}}>{required ? 'Add your vehicle details. You need them before you can go online.' : 'Please add your vehicle details. Customers trust drivers who show them.'}</Text>}
     {!!status && <Text accessibilityLiveRegion="polite" style={{color: status.color, fontWeight: '600'}}>{status.text}</Text>}
     {!loading && saved && !editing && <View style={{gap: 4}}>

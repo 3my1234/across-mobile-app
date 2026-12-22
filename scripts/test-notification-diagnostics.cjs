@@ -6,7 +6,7 @@ const react={createElement:(type,props,...children)=>({type,props:props||{},chil
  useRef:value=>{const i=index++;return hooks[i]||(hooks[i]={current:value});},
  useEffect:(fn,deps)=>{const i=index++;if(!hooks[i]||!same(hooks[i].deps,deps)){const previous=hooks[i];hooks[i]={deps};effects.push(()=>{previous?.cleanup?.();hooks[i].cleanup=fn();});}},
  useCallback:(fn,deps)=>{const i=index++;if(!hooks[i]||!same(hooks[i].deps,deps))hooks[i]={deps,fn};return hooks[i].fn;}};
-const context={exports:{},Date,Number,encodeURIComponent,require:name=>{
+const context={exports:{},Date,Number,encodeURIComponent,require:name=>{if(name==='./AtlLoader')return require('./atlLoaderStub.cjs');if(name==='./PinchZoom')return require('./pinchZoomStub.cjs');
  if(name==='react')return react;
  if(name==='react-native')return {ActivityIndicator:'Spinner',Pressable:'Button',View:'View'};
  if(name==='./ThemeProvider')return {ThemedText:'Text'};

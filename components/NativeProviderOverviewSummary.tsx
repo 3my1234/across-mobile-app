@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import {ActivityIndicator, Pressable, View} from 'react-native';
+import {Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {providerRequest} from './nativeProviderApi';
@@ -22,5 +23,5 @@ export function NativeProviderOverviewSummary({token, products, services}: {toke
     })).then(rows => {if (active) {setSummary(rows); setLoading(false);}});
     return () => {active = false;};
   }, [token, products, services, reload]);
-  return <View style={{gap: 10, padding: 14, borderWidth: 1, borderColor: c.line, borderRadius: 16}}><Text style={{fontWeight: '700'}}>My business today</Text>{loading && <ActivityIndicator/>}{summary.map(item => <View key={item.label} style={{flexDirection: 'row', gap: 12}}><Text style={{flex: 1}}>{item.label}</Text><Text style={{fontWeight: '700'}}>{item.value}</Text></View>)}<Text>Counts your latest 25 of each. Open each page to see more.</Text><Pressable accessibilityRole="button" disabled={loading} onPress={() => setReload(value => value + 1)} style={{padding: 12, backgroundColor: c.soft, borderRadius: 12}}><Text>Refresh</Text></Pressable></View>;
+  return <View style={{gap: 10, padding: 14, borderWidth: 1, borderColor: c.line, borderRadius: 16}}><Text style={{fontWeight: '700'}}>My business today</Text>{loading && <AtlSpinner/>}{summary.map(item => <View key={item.label} style={{flexDirection: 'row', gap: 12}}><Text style={{flex: 1}}>{item.label}</Text><Text style={{fontWeight: '700'}}>{item.value}</Text></View>)}<Text>Counts your latest 25 of each. Open each page to see more.</Text><Pressable accessibilityRole="button" disabled={loading} onPress={() => setReload(value => value + 1)} style={{padding: 12, backgroundColor: c.soft, borderRadius: 12}}><Text>Refresh</Text></Pressable></View>;
 }

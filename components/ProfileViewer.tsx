@@ -1,11 +1,13 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, Modal, Pressable, ScrollView, View, useWindowDimensions} from 'react-native';
+import {Modal,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
 import {ResilientImage} from './ResilientImage';
 import {FitImage} from './mediaFit';
+import {PinchZoom} from './PinchZoom';
 import {ReviewStars} from './ReviewStars';
 import {ProviderBadge, type ProviderIdentityData} from './ProviderIdentity';
 import {API_URL} from './config';
@@ -123,7 +125,7 @@ export function ProfileViewerProvider({token, onOpenPost, children}: {token: str
               <Text style={{color: c.muted}}>{customer.review_count ? `${customer.review_count} review${customer.review_count === 1 ? '' : 's'} written` : 'No reviews written yet'}</Text>
               <Text style={{fontSize: 12, color: c.muted}}>Phone numbers, emails and addresses are private and never shown here.</Text>
             </>}
-            {loading && <ActivityIndicator style={{marginTop: 16}}/>}
+            {loading && <AtlSpinner style={{marginTop: 16}}/>}
             {!!error && <View style={{gap: 10, marginTop: 8}}><Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text><Pressable accessibilityRole="button" onPress={() => void load(target)} style={{alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: c.line}}><Text style={{fontWeight: '700', color: c.accent}}>Try again</Text></Pressable></View>}
             {provider && <Text style={{fontSize: 16, fontWeight: '800', marginTop: 12}}>{provider.posts.length ? `Posts (${provider.posts.length})` : 'No products or services on show right now.'}</Text>}
           </View>
@@ -134,7 +136,7 @@ export function ProfileViewerProvider({token, onOpenPost, children}: {token: str
     </Modal>}
     {!!image && <Modal animationType="fade" transparent={false} onRequestClose={() => setImage('')}>
       <View style={{flex: 1, backgroundColor: '#000'}}>
-        <FitImage backdrop="none" uri={image} fallbackUri="" style={{flex: 1, width: '100%'}}/>
+        <PinchZoom style={{flex: 1, width: '100%'}}><FitImage backdrop="none" uri={image} fallbackUri="" style={{flex: 1, width: '100%'}}/></PinchZoom>
         <Pressable accessibilityRole="button" accessibilityLabel="Close picture" onPress={() => setImage('')} style={{position: 'absolute', top: inset.top + 8, left: 12, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000A0'}}><Ionicons name="close" size={26} color="#FFF"/></Pressable>
       </View>
     </Modal>}

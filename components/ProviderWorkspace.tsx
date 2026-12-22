@@ -19,7 +19,7 @@ import {NativeProviderNotifications} from './NativeProviderNotifications';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {ProductTour, replayTour, tourTarget} from './ProductTour';
 import {prepareListingPhoto} from './prepareListingPhoto';
-import {ActivityIndicator, Image, Keyboard, Modal, Pressable, StyleSheet, Switch, View} from 'react-native';
+import {Image,Keyboard,Modal,Pressable,StyleSheet,Switch,View} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -44,7 +44,7 @@ import {DriverQuickSwitch} from './DriverQuickSwitch';
 import {ProviderProfileChecklist} from './ProviderProfileChecklist';
 import {KeyboardFrame} from './KeyboardFrame';
 import {ExpiryDateChooser} from './ExpiryDateChooser';
-import {AtlPageLoader,AtlRefreshControl} from './AtlLoader';
+import {AtlPageLoader,AtlRefreshControl,AtlSpinner} from './AtlLoader';
 
 type Document = {id: string; document_type: string; status: string; review_notes?: string; expires_on?: string};
 type Props = {onAsk?:(role:'provider'|'driver')=>void;notificationUnreadCount?:number;onNotificationReadAll?:()=>void;token: string; route?: string; onClose: () => void; onSignedOut: () => void; onOpenSupport: (ticketId?: string) => void; onOpenReferrals?: () => void; onOpenSettings?: () => void; onOpenNotification?: (notification: Record<string, unknown>) => void};
@@ -232,7 +232,7 @@ export function NativeProviderAccount({onAsk, token, route = '', onClose, onOpen
       </>}
 {provider && view === 'verification' && <View style={{gap:12}}>
  {!provider.is_driver&&!documentDriver&&<View style={[s.card,{backgroundColor:c.surface,borderColor:c.line,gap:6}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text style={{flex:1,fontWeight:'700'}}>I sell flight tickets (travel agency or airline){!flightsOpen&&!(provider.is_flight_seller||documentFlight)?' · Coming soon':''}</Text><Switch accessibilityLabel="I sell flight tickets" accessibilityHint={!flightsOpen?FLIGHTS_COMING_SOON:undefined} disabled={busy||loading||provider.is_active===false||(!flightsOpen&&!(provider.is_flight_seller||documentFlight))} value={!!provider.is_flight_seller||documentFlight} onValueChange={on=>void run(async()=>{await providerRequest(token,'/providers/me/flight-seller',{method:'POST',body:JSON.stringify({on})});setDocumentFlight(on);setNotice(on?'Upload your CAC certificate, NCAA licence and IATA accreditation below. Customers see your flights once our team approves them.':'Flight selling is off. Customers no longer see your flights.');await load();refreshDocumentReview(n=>n+1);})}/></View><Text style={{fontSize:12,color:c.muted}}>Turn this on to add flight routes and prices. You will need your CAC certificate, NCAA licence and IATA accreditation.</Text></View>}
- {!documentsReady&&<ActivityIndicator accessibilityLabel="Loading your documents" style={{padding:24}}/>}
+ {!documentsReady&&<AtlSpinner accessibilityLabel="Loading your documents" style={{padding:24}}/>}
  {documentsReady&&<ProviderVerificationDocuments legacy={documentLegacy} flight={!!provider.is_flight_seller||documentFlight} driver={!!provider.is_driver||documentDriver} documents={documents} busy={busy||loading||provider.is_active===false} onSelect={setKind} onView={id=>previewDocument(id)}/>}
  {(provider.is_driver||documentDriver)&&<TransportSafetyNotice audience="driver"/>}
  {!!kind&&<View key={kind} onLayout={()=>{if(revealedKind.current===kind)return;revealedKind.current=kind;verificationScroll.current?.scrollToEnd({animated:true});}} style={[s.card,{backgroundColor:c.surface,borderColor:c.accent,gap:10}]}>
@@ -264,7 +264,7 @@ export function NativeProviderAccount({onAsk, token, route = '', onClose, onOpen
     <View style={[s.header, {backgroundColor: c.surface, borderColor: c.line}]}><Image source={LOGO} resizeMode="contain" style={{width: 32, height: 32}}/><Text style={{fontSize: 10, color: c.muted}}>PROVIDER</Text><Text numberOfLines={1} style={[s.title, {flex: 1, fontSize: 16}]}>{labels[view] || 'My business'}</Text>{onAsk&&<AskButton onPress={()=>onAsk(provider?.is_driver?'driver':'provider')}/>}<NotificationBell count={notificationUnreadCount} label="Provider notifications" expanded={notificationsOpen} onPress={()=>setNotificationsOpen(value=>!value)}/></View>
     {!roots.includes(view) && !['jobs', 'products', 'listings', 'merchant-orders', 'notifications', 'referrals', 'messages'].includes(view) && <View style={{paddingHorizontal: 16}}>{view==='verification'?<Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:48}}><Ionicons name="arrow-back" size={24} color={c.accent}/><Text style={{fontSize:18,fontWeight:'700'}}>My documents</Text></Pressable>:button('Back', back)}</View>}
     {!!error && <View style={{padding: 12, gap: 8}}><Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>{button('Refresh', () => void load())}</View>}
-    {!!notice && <Text style={{padding: 12, color: c.accent}}>{notice}</Text>}{busy && <ActivityIndicator/>}
+    {!!notice && <Text style={{padding: 12, color: c.accent}}>{notice}</Text>}{busy && <AtlSpinner/>}
     {provider?.is_driver&&view==='driver'&&<DriverPresenceNotice token={token} alwaysVisible onManage={()=>go('driver')}/>}
     <View style={{flex: 1}}>{!ready ? <AtlPageLoader/> : !provider ? <ScrollView contentContainerStyle={{padding: 16}}><NativeProviderOnboarding token={token} onSaved={async isDriver => {setKind(''); setView('verification'); await load();}} onRefresh={() => void load()}/>{row('Switch to customer', 'swap-horizontal-outline', onClose)}</ScrollView> : tools}</View>
     {provider&&roots.includes(view)&&!notificationsOpen&&<TownHallBubble token={token} bottomInset={insets.top+insets.bottom} onOpen={()=>go('messages','view=messages&mode=town-hall')}/>}

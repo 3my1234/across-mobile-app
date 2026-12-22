@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Animated,AppState,FlatList,Modal,Pressable,Share,StyleSheet,View} from 'react-native';
+import {Alert,Animated,AppState,FlatList,Modal,Pressable,Share,StyleSheet,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {hlsBufferOptions,listingVideoSource,prepareVideoCache,videoBufferOptions} from './listingVideoCache';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -170,7 +171,7 @@ function AdVideo({uri,muted,onError,onWatched,onStarted,onDuration,cached=false,
  // textureView keeps the video inside its own page while pages slide past each other.
  // A waiting ad only downloads; without a VideoView it uses no video decoder or surface.
  if(preload)return null;
- return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={topBox(videoSize,box,top,bottom)||StyleSheet.absoluteFill} contentFit={topBox(videoSize,box,top,bottom)?frameFit(videoSize,box,bottom):tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><ActivityIndicator size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
+ return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:started?'#050A08':'transparent'}]}><VideoView player={player} style={topBox(videoSize,box,top,bottom)||StyleSheet.absoluteFill} contentFit={topBox(videoSize,box,top,bottom)?frameFit(videoSize,box,bottom):tiktokFit(videoSize,box)} nativeControls={false} surfaceType="textureView" onFirstFrameRender={()=>setStarted(true)} allowsPictureInPicture={false}/>{(loading||!started)&&playing&&<View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}><View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:14,paddingVertical:8,borderRadius:20,backgroundColor:'#000000A0'}}><AtlSpinner size="small" color="#75FFCB"/><Text style={{color:'#FFF',fontSize:13}}>Loading video…</Text></View></View>}</View>;
 }
 // The details card's height, kept between viewers so pictures are placed right from the first frame.
 let rememberedCaption=0;

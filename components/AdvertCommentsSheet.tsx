@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, TextInput, View} from 'react-native';
+import {Alert,FlatList,Image,Pressable,StyleSheet,TextInput,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text} from './ThemeProvider';
@@ -172,7 +173,7 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
       {thread?.open && thread.items.map(replyItem => row(replyItem, item.id))}
       {item.replies > 0 && <Pressable accessibilityRole="button" onPress={() => void openReplies(item, !!thread?.open && !!thread.next)} style={styles.more}>
         <View style={[styles.rule, {backgroundColor:c.line}]}/>
-        {thread?.loading ? <ActivityIndicator size="small" color={c.accent}/> : <Text style={{fontSize:12, color:c.muted, fontWeight:'700'}}>{thread?.error ? 'Replies did not load. Tap to try again' : !thread?.open ? `View ${item.replies} ${item.replies === 1 ? 'reply' : 'replies'}` : thread.next ? 'View more replies' : 'Hide replies'}</Text>}
+        {thread?.loading ? <AtlSpinner size="small" color={c.accent}/> : <Text style={{fontSize:12, color:c.muted, fontWeight:'700'}}>{thread?.error ? 'Replies did not load. Tap to try again' : !thread?.open ? `View ${item.replies} ${item.replies === 1 ? 'reply' : 'replies'}` : thread.next ? 'View more replies' : 'Hide replies'}</Text>}
         {!thread?.loading && <Ionicons name={thread?.open && !thread.next ? 'chevron-up' : 'chevron-down'} size={14} color={c.muted}/>}
       </Pressable>}
     </View>;
@@ -190,12 +191,12 @@ export function AdvertCommentsSheet({token, card, total, onTotal, onClose}:Props
       <FlatList data={items} keyExtractor={item => item.id} renderItem={renderTop} extraData={listVersion} keyboardShouldPersistTaps="handled"
         onEndReached={() => {if (next && !loading && !error) void load(next);}} onEndReachedThreshold={0.4} initialNumToRender={10} windowSize={7}
         ListEmptyComponent={loading ? null : error ? null : <Text style={{textAlign:'center', color:c.muted, padding:32}}>No comments yet. Be the first to ask or say something.</Text>}
-        ListFooterComponent={loading ? <ActivityIndicator style={{padding:16}} color={c.accent}/> : error ? <Pressable accessibilityRole="button" onPress={() => void load(items.length ? next : '')}><Text style={{textAlign:'center', color:c.danger, padding:16}}>{error}</Text></Pressable> : null}/>
+        ListFooterComponent={loading ? <AtlSpinner style={{padding:16}} color={c.accent}/> : error ? <Pressable accessibilityRole="button" onPress={() => void load(items.length ? next : '')}><Text style={{textAlign:'center', color:c.danger, padding:16}}>{error}</Text></Pressable> : null}/>
       {token ? <View style={[styles.composer, {borderTopColor:c.line, paddingBottom:Math.max(inset.bottom, 8)}]}>
         {replyTo && <View style={styles.replying}><Text numberOfLines={1} style={{flex:1, fontSize:12, color:c.muted}}>Replying to {replyTo.name}</Text><Pressable accessibilityRole="button" accessibilityLabel="Stop replying" hitSlop={10} onPress={() => setReplyTo(null)}><Ionicons name="close-circle" size={18} color={c.muted}/></Pressable></View>}
         <View style={{flexDirection:'row', alignItems:'flex-end', gap:8}}>
           <TextInput ref={input} value={draft} onChangeText={setDraft} maxLength={COMMENT_MAX} multiline placeholder={replyTo ? `Reply to ${replyTo.name}…` : 'Add a comment…'} placeholderTextColor={c.muted} style={[styles.input, {color:c.text, backgroundColor:c.background}]} accessibilityLabel={replyTo ? `Reply to ${replyTo.name}` : 'Add a comment'}/>
-          <Pressable accessibilityRole="button" accessibilityLabel="Post comment" disabled={!draft.trim() || sending} onPress={() => void send()} style={[styles.send, {backgroundColor:draft.trim() ? c.accent : c.line}]}>{sending ? <ActivityIndicator size="small" color="#FFF"/> : <Ionicons name="arrow-up" size={20} color="#FFF"/>}</Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Post comment" disabled={!draft.trim() || sending} onPress={() => void send()} style={[styles.send, {backgroundColor:draft.trim() ? c.accent : c.line}]}>{sending ? <AtlSpinner size="small" color="#FFF"/> : <Ionicons name="arrow-up" size={20} color="#FFF"/>}</Pressable>
         </View>
       </View> : <Text style={{textAlign:'center', color:c.muted, padding:16, paddingBottom:Math.max(inset.bottom, 16)}}>Sign in to comment.</Text>}
     </KeyboardFrame>

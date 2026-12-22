@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Animated, FlatList, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions, type ViewToken} from 'react-native';
+import {Alert,Animated,FlatList,Linking,Modal,Pressable,ScrollView,Share,StyleSheet,View,useWindowDimensions,type ViewToken} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons} from '@expo/vector-icons';
@@ -15,7 +15,7 @@ import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {currentForegroundLocation} from './foregroundLocation';
 import {eventLink} from './shareLinks';
 import {eventMapUrl, eventPrice, eventWhen, getEvent, linkSite, listEvents, loveEvent, myGoingEvents, removeEvent, reportEvent, setGoing, type AtlEvent, type EventFilter} from './eventsApi';
-import {AtlLetters} from './AtlLoader';
+import {AtlLetters,AtlSpinner} from './AtlLoader';
 
 type Tab = 'all' | 'weekend' | 'today' | 'near' | 'going';
 const TABS:{key:Tab;label:string}[] = [{key:'all', label:'All'}, {key:'weekend', label:'This weekend'}, {key:'today', label:'Today'}, {key:'near', label:'Near me'}, {key:'going', label:"I'm going"}];
@@ -68,7 +68,7 @@ function EventPage({event, active, height, width, bottomInset, busy, onGoing, on
       </Pressable>}
       {!!event.description && <Text numberOfLines={tall ? 2 : 4} style={[styles.line, {opacity:0.85}]}>{event.description}</Text>}
       {event.status === 'live' && <Pressable accessibilityRole="button" accessibilityState={{selected:event.i_am_going, busy}} accessibilityLabel={event.i_am_going ? "You're going. Tap to change" : "I'm going"} disabled={busy} onPress={onGoing} style={[styles.going, event.i_am_going && styles.goingOn]}>
-        {busy ? <ActivityIndicator size="small" color="#FFF"/> : <Ionicons name={event.i_am_going ? 'checkmark-circle' : 'add-circle-outline'} size={18} color="#FFF"/>}
+        {busy ? <AtlSpinner size="small" color="#FFF"/> : <Ionicons name={event.i_am_going ? 'checkmark-circle' : 'add-circle-outline'} size={18} color="#FFF"/>}
         <Text style={styles.goingText}>{event.i_am_going ? "You're going" : "I'm going"}{event.going ? ` · ${compactCount(event.going)} going` : ''}</Text>
       </Pressable>}
     </View>

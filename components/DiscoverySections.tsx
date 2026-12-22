@@ -1,6 +1,7 @@
 import {paced} from './serverPace';
 import React,{useEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,ActivityIndicator,AppState,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
+import {AccessibilityInfo,AppState,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Ionicons} from '@expo/vector-icons';
 import {ProviderIdentity} from './ProviderIdentity';
 import {ThemedText as Text, useThemedStyles} from './ThemeProvider';
@@ -151,5 +152,5 @@ export function DiscoverySections({owner,country='NG',state='',city='',search=''
  },[active,owner,country,state,city,listingKind,sourceID,!data||short]);
  const shown=new Set<string>([listingKind+':'+sourceID]);
  const cards=!sourceID?data?.promoted||[]:[...related,...(short?more:[])].filter(card=>{const key=card.kind+':'+card.id;if(shown.has(key))return false;shown.add(key);return true;}).slice(0,8);
- return <View>{!data&&!error&&!cards.length&&<ActivityIndicator accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&!cards.length&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{(data||!!cards.length)&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd(true);openSponsoredViewer({owner,cards,selected:card,market:{country,state,city,search},onDetails:onOpen,onClosed:()=>setAd(false)});}}}/>}</View>;
+ return <View>{!data&&!error&&!cards.length&&<AtlSpinner accessibilityLabel="Loading" style={{padding:12}}/>}{!!error&&!cards.length&&<Pressable accessibilityRole="button" onPress={()=>setRetry(n=>n+1)}><Text style={{color:c.danger,padding:12}}>{error}</Text></Pressable>}{(data||!!cards.length)&&<Rail title={sourceID?`Recommended ${noun}`:`Sponsored ${noun.toLowerCase()}`} cards={cards} compact={!sourceID} active={active&&!ad} onOpen={card=>{if(sourceID)onOpen(card);else{recordDiscovery(card,'click');setAd(true);openSponsoredViewer({owner,cards,selected:card,market:{country,state,city,search},onDetails:onOpen,onClosed:()=>setAd(false)});}}}/>}</View>;
 }

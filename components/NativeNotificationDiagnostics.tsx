@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Pressable, View} from 'react-native';
+import {Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign, accountDesign} from './AccountDesign';
 import {API_URL} from './config';
@@ -38,7 +39,7 @@ export function NativeNotificationDiagnostics({token, notificationId, received}:
     {!!status && <Text accessibilityRole="alert">{status}</Text>}{!!updated && <Text>Last checked: {updated}</Text>}
     {received && <Text>This app received the test on this phone.</Text>}
     {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
-    {busy && <ActivityIndicator/>}<Pressable accessibilityRole="button" disabled={busy} onPress={() => void refresh()} style={[accountDesign.action, {backgroundColor: c.soft, borderColor: c.line}]}><Text>{busy ? 'Checking…' : 'Check again'}</Text></Pressable>
+    {busy && <AtlSpinner/>}<Pressable accessibilityRole="button" disabled={busy} onPress={() => void refresh()} style={[accountDesign.action, {backgroundColor: c.soft, borderColor: c.line}]}><Text>{busy ? 'Checking…' : 'Check again'}</Text></Pressable>
     <Text style={{color: c.muted}}>This can take a few minutes. Leave the app and wait for the notification. If there is no sound, check your volume and that Do Not Disturb is off.</Text>
   </View>;
 }

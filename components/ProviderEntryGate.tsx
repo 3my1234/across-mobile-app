@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Pressable, View} from 'react-native';
+import {Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign, accountDesign} from './AccountDesign';
@@ -47,7 +48,7 @@ export function ProviderEntryGate({token, intent, onResolved}: {token: string; i
   const action = (label: string, fn: () => void) => <Pressable accessibilityRole="button" disabled={busy} onPress={fn} style={[accountDesign.action, {borderColor: c.line, backgroundColor: c.soft}]}><Text style={{color: c.accent}}>{label}</Text></Pressable>;
   return <View style={{flex: 1, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, justifyContent: 'center', gap: 16, backgroundColor: c.background}}>
     <Text style={{fontSize: 23, fontWeight: '700', textAlign: 'center', alignSelf: 'center'}}>Opening your business</Text>
-    {busy && <ActivityIndicator accessibilityLabel="Checking your account"/>}
+    {busy && <AtlSpinner accessibilityLabel="Checking your account"/>}
     {!!error && <><Text accessibilityRole="alert">{error}</Text>{action('Try again', () => void load())}{action('Open My business', () => resolve(true))}{action('Continue as customer', () => resolve(false))}</>}
   </View>;
 }

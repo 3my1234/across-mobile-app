@@ -1,7 +1,7 @@
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {ProviderPanel} from './ProviderPanel';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Pressable,  View} from 'react-native';
+import {Alert,Pressable,View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
@@ -12,7 +12,7 @@ import {FlightSummary} from './FlightRequestCard';
 import {flightStatusLabel} from './flightCards';
 import {loadBookingImages} from './providerBookingImages';
 import {ProviderPostImages} from './ProviderPostImages';
-import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
+import {AtlRefreshControl, usePullRefresh,AtlSpinner} from './AtlLoader';
 
 export function NativeProviderRequests({embedded = false, token, onClose, requestID = ''}: {embedded?: boolean; token: string; onClose: () => void; requestID?: string}) {
   const c = useAccountDesign(), safeInsets = useSafeAreaInsets(), insets = embedded ? {top: 0, bottom: 0} : safeInsets;
@@ -66,7 +66,7 @@ export function NativeProviderRequests({embedded = false, token, onClose, reques
       {target ? <>{button('All bookings and questions', () => setTarget(''))}<Text>From your notification</Text></> : <><Input accessibilityLabel="Search bookings and questions" value={search} editable={!busy} onChangeText={setSearch} placeholder="Customer or service" style={{padding: 12, borderWidth: 1, borderColor: c.line, borderRadius: 12}}/>
       {button('Search', () => {if (query === search) void load(); else setQuery(search);}, loading)}
       <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6}}>{bookingFilters.map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{checked: status === value, disabled: busy}} disabled={busy} onPress={() => setStatus(value)} style={{padding: 10, borderRadius: 12, backgroundColor: status === value ? c.soft : c.surface}}><Text>{value || 'All'}</Text></Pressable>)}</View></>}
-      {(loading || busy) && <ActivityIndicator/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
+      {(loading || busy) && <AtlSpinner/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
       {items.map(item => <View key={item.id} style={{padding: 16, gap: 8, borderWidth: 1, borderColor: c.line, borderRadius: 16, backgroundColor: c.surface}}>
         <Text style={{fontSize: 18, fontWeight: '700'}}>{item.listing_title}</Text><Text>{item.flight ? `Flight request · ${flightStatusLabel(item.status)}` : `${item.request_type} · ${item.status} · People: ${item.party_size}`}</Text>
         {!!item.listing_id && (photos[item.listing_id] === undefined ? <Text>Loading photos…</Text> : photos[item.listing_id] === null ? <Text>The photos did not load. Refresh to try again.</Text> : <ProviderPostImages title={item.listing_title} urls={photos[item.listing_id] || []}/>)}

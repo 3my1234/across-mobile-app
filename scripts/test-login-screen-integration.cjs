@@ -37,7 +37,7 @@ const credentials={email:'synthetic@example.invalid',password:'Synthetic!Pass1'}
 async function screenChecks(){
  const file=ts.createSourceFile('Screens.tsx',fs.readFileSync('components/Screens.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const createElement=(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity)});
- const elements=Object.fromEntries(['ImageBackground','View','StatusBar','KeyboardFrame','ScrollView','Image','Text','Pressable','ActivityIndicator','Ionicons','TextInput'].map(n=>[n,n]));
+ const elements=Object.fromEntries(['ImageBackground','View','StatusBar','KeyboardFrame','ScrollView','Image','Text','Pressable','ActivityIndicator','AtlSpinner','Ionicons','TextInput'].map(n=>[n,n]));
  const context=compile(find(file,'AuthScreen'),{...elements,React:{createElement,Fragment:'Fragment'},useTheme:()=>({dark:false,color:x=>x}),useThemedStyles:()=>({}),sharedStyles:{},useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0}),useState:value=>[value,()=>{}],useRef:value=>({current:value}),useEffect:()=>{},Platform:{OS:'android'},MOBILE_AUTH_BACKGROUND:1,LOGO:1,COLORS:{primary:'#00aa00'}});
  function flatten(node,result=[]){if(node&&typeof node==='object'){result.push(node);for(const child of node.children||[])flatten(child,result);}return result;}
  let cancelled=0;const nodes=flatten(context.exports.AuthScreen({mode:'signin',busy:true,googleBusy:false,loginNotice:'Sign-in is busy',onCancelLogin:()=>cancelled++,buyerMarkets:[]}));

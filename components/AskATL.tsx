@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions} from 'react-native';
+import {FlatList,Modal,Pressable,StyleSheet,TextInput,View,useWindowDimensions} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ThemedText as Text} from './ThemeProvider';
@@ -65,7 +66,7 @@ export function AskATL({token, role, screen, onClose, onGo}: {token: string; rol
           {!turns.length && <View style={{gap: 8}}>{askSuggestions(role, language).map(question => <Pressable key={question} accessibilityRole="button" disabled={!!asking} onPress={() => void ask(question)} style={[styles.suggestion, {borderColor: c.line, backgroundColor: c.surface}]}><Ionicons name="help-circle-outline" size={18} color={c.accent}/><Text style={{flex: 1}}>{question}</Text></Pressable>)}</View>}
         </View>}
         ListFooterComponent={<View style={{gap: 8}}>
-          {!!asking && <>{bubble(asking)}<View style={[styles.reply, {backgroundColor: c.surface, borderColor: c.line, flexDirection: 'row', alignItems: 'center'}]}><ActivityIndicator color={c.accent}/><Text style={{color: c.muted}}>{pidgin ? 'I dey find answer…' : 'Finding the answer…'}</Text></View></>}
+          {!!asking && <>{bubble(asking)}<View style={[styles.reply, {backgroundColor: c.surface, borderColor: c.line, flexDirection: 'row', alignItems: 'center'}]}><AtlSpinner color={c.accent}/><Text style={{color: c.muted}}>{pidgin ? 'I dey find answer…' : 'Finding the answer…'}</Text></View></>}
           {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
         </View>}/>
       <Text style={{fontSize: 10.5, color: c.muted, textAlign: 'center', paddingHorizontal: 16}}>{pidgin ? 'Na AI dey answer, e fit make mistake. No ever share your password, OTP or PIN.' : 'Answers come from AI and can be wrong. Never share your password, OTP or PIN.'}</Text>

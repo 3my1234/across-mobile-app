@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Pressable, Switch, View} from 'react-native';
+import {Alert,Pressable,Switch,View} from 'react-native';
 import {Ionicons} from '@expo/vector-icons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
@@ -10,7 +10,7 @@ import {KeyboardFrame} from './KeyboardFrame';
 import {providerRequest} from './nativeProviderApi';
 import {FlightPlaces, FlightPrice} from './FlightMenu';
 import {FlightDraft, flightPayload, FlightRoute, flightTypeLabel} from './flightCards';
-import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
+import {AtlRefreshControl, usePullRefresh,AtlSpinner} from './AtlLoader';
 
 const blank: FlightDraft = {flight_type: 'local', from_city: '', to_city: '', price: '', discount_price: '', is_active: true};
 
@@ -50,7 +50,7 @@ export function NativeProviderFlights({embedded = false, token, service, onClose
   return <ProviderPanel embedded={embedded} onClose={back}><KeyboardFrame bottomInset={inset.bottom} style={{flex: 1, paddingTop: inset.top, backgroundColor: c.background}}>
     <View style={{flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, backgroundColor: c.surface}}><Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busy} onPress={back} style={{padding: 12}}><Ionicons name="arrow-back" size={24} color={c.accent}/></Pressable><View style={{flex: 1}}><Text style={{fontSize: 18, fontWeight: '800'}}>{draft ? editing ? 'Change this flight' : 'Add a flight' : 'My flights and prices'}</Text><Text numberOfLines={1} style={{fontSize: 12, color: c.muted}}>{service.title}</Text></View></View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 14}} refreshControl={<AtlRefreshControl {...pull}/>}>
-      {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite" style={{color: c.accent}}>{notice}</Text>}{busy && <ActivityIndicator color={c.accent}/>}
+      {!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}{!!notice && <Text accessibilityLiveRegion="polite" style={{color: c.accent}}>{notice}</Text>}{busy && <AtlSpinner color={c.accent}/>}
       {draft ? <>
         <Text style={{fontWeight: '700'}}>What kind of flight?</Text>
         <View style={{flexDirection: 'row', gap: 8}}>{([['local', 'Local (inside Nigeria)'], ['international', 'International']] as const).map(([key, label]) => <Pressable key={key} accessibilityRole="radio" accessibilityState={{checked: draft.flight_type === key}} disabled={busy} onPress={() => setDraft(old => old ? {...old, flight_type: key} : old)} style={{flex: 1, minHeight: 50, padding: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: draft.flight_type === key ? c.accent : c.line, backgroundColor: draft.flight_type === key ? c.soft : c.surface}}><Text style={{textAlign: 'center', fontWeight: '700', color: draft.flight_type === key ? c.accent : c.text}}>{label}</Text></Pressable>)}</View>
@@ -60,7 +60,7 @@ export function NativeProviderFlights({embedded = false, token, service, onClose
       </> : <>
         <Text style={{color: c.muted}}>Add each flight you sell. When a customer contacts you, they see these prices at once and can send you a request, even when you are busy. You can change a price any time.</Text>
         {main('+ Add a flight', () => {setError(''); setNotice(''); setEditing(''); setDraft(blank);}, items !== null && items.length >= limit)}
-        {items === null && !error && <ActivityIndicator accessibilityLabel="Loading your flights" color={c.accent}/>}
+        {items === null && !error && <AtlSpinner accessibilityLabel="Loading your flights" color={c.accent}/>}
         {items === null && !!error && action('Try again', 'refresh', () => void load())}
         {items !== null && !items.length && <Text>You have not added a flight yet.</Text>}
         {(items || []).map(item => <View key={item.id} style={{padding: 14, gap: 8, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: item.is_active === false ? 0.65 : 1}}>

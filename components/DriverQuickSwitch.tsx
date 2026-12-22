@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Pressable, View} from 'react-native';
+import {Pressable,View} from 'react-native';
+import {AtlSpinner} from './AtlLoader';
 import {Ionicons} from '@expo/vector-icons';
 import {ThemedText as Text} from './ThemeProvider';
 import {useAccountDesign} from './AccountDesign';
@@ -57,7 +58,7 @@ export function DriverQuickSwitch({token, providerID, onOpenDriver}: {token: str
         <Text style={{fontSize: 12, color: c.muted}}>{on ? 'Customers near you can see you and message you.' : 'Customers cannot see you. Go online to get rides.'}</Text>
       </View>
       <Pressable accessibilityRole="switch" accessibilityState={{checked: on, disabled: busy}} accessibilityLabel={on ? 'Go offline' : 'Go online for rides'} disabled={busy} onPress={toggle} style={{minWidth: 112, minHeight: 48, paddingHorizontal: 14, borderRadius: 24, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, backgroundColor: on ? c.surface : '#00875E', borderWidth: on ? 1 : 0, borderColor: c.line}}>
-        {busy || pending ? <ActivityIndicator size="small" color={on ? c.accent : '#FFFFFF'}/> : <Ionicons name={on ? 'pause' : 'car'} size={18} color={on ? c.text : '#FFFFFF'}/>}
+        {busy || pending ? <AtlSpinner size="small" color={on ? c.accent : '#FFFFFF'}/> : <Ionicons name={on ? 'pause' : 'car'} size={18} color={on ? c.text : '#FFFFFF'}/>}
         <Text style={{fontWeight: '800', color: on ? c.text : '#FFFFFF'}}>{on ? 'Go offline' : 'Go online'}</Text>
       </Pressable>
     </View>

@@ -1,12 +1,12 @@
 import {KeyboardScrollView as ScrollView} from './KeyboardScroll';
 import {ProviderPanel} from './ProviderPanel';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, Pressable, Share, View} from 'react-native';
+import {Alert,Pressable,Share,View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useAccountDesign} from './AccountDesign';
 import {ThemedText as Text, ThemedTextInput as Input} from './ThemeProvider';
 import {chooseCustomReferralCode, loadReferralSummary, ReferralSummary} from './referralApi';
-import {AtlRefreshControl, usePullRefresh} from './AtlLoader';
+import {AtlRefreshControl, usePullRefresh,AtlSpinner} from './AtlLoader';
 
 export function NativeReferrals({embedded = false, token, onClose, onOpenXP}: {embedded?: boolean; token: string; onClose: () => void; onOpenXP: () => void}) {
   const c = useAccountDesign(), safeInsets = useSafeAreaInsets(), insets = embedded ? {top: 0, bottom: 0} : safeInsets;
@@ -45,7 +45,7 @@ export function NativeReferrals({embedded = false, token, onClose, onOpenXP}: {e
   const share = () => {if (summary) void Share.share({message: `Join ATL Xpres as a customer or provider. Enter my referral code ${summary.custom_code||summary.code} when creating your new account, then verify your email. Visit https://atlxpres.com to learn about ATL Xpres.`}).catch(() => setError('Sharing did not open. You can copy your code instead.'));};
   return <ProviderPanel embedded={embedded} onClose={onClose}><View style={{flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: c.background}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding: 16, gap: 16}} refreshControl={<AtlRefreshControl {...pull}/>}>
     {button('Back', onClose)}<Text style={{fontSize: 24, fontWeight: '700'}}>Invite people and earn XP</Text>
-    {loading && <ActivityIndicator/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
+    {loading && <AtlSpinner/>}{!!error && <Text accessibilityRole="alert" style={{color: c.danger}}>{error}</Text>}
     {summary && <><Text>Your invite code</Text><Text selectable style={{fontSize: 23, fontWeight: '700', letterSpacing: 2}}>{summary.custom_code||summary.code}</Text>{button('Share with people', share)}
       {!!summary.custom_code&&<><Text>You cannot change your own code. Your old code still works too:</Text><Text selectable>{summary.code}</Text></>}
       {summary.custom_code_supported===true&&summary.can_customize&&<View style={{gap:10,padding:14,borderWidth:1,borderColor:c.line,borderRadius:12}}><Text style={{fontWeight:'700'}}>Make your own code (only once)</Text><Text>Use 4 to 20 letters or numbers, such as SABINUS001. Big or small letters are the same. People you already invited can still use your old code.</Text><Input accessibilityLabel="Your own code" value={custom} onChangeText={setCustom} editable={!saving&&!loading&&!recoveryRequired} autoCapitalize="characters" autoCorrect={false} maxLength={20} placeholder="For example: SABIBOI" style={{padding:12,borderWidth:1,borderColor:c.line,borderRadius:10}}/>{button(saving?'Saving code...':'Save my code',()=>void choose(),loading||recoveryRequired)}{recoveryRequired&&<Text>Refresh to check your saved code first.</Text>}</View>}
