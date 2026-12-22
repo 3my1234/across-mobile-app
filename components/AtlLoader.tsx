@@ -1,7 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AccessibilityInfo, Animated, Easing, Platform, RefreshControl, StyleSheet, View, type RefreshControlProps, type StyleProp, type ViewStyle} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
-import {useTheme} from './ThemeProvider';
 
 // ATL's own loader (owner + Claude web, 22 Dec 2026): the letters A, T and L hop in turn like a
 // wave (A, then T 0.15 s later, then L 0.3 s later; about 1.2 s a loop, small bounce on landing).
@@ -62,8 +61,7 @@ export function AtlBubble({size = 18}: {size?: number}) {
 // Full-page loading: the hopping letters, centred. Brand green on light pages, mint on dark ones
 // (pale mint on white was hard to see).
 export function AtlPageLoader({style}: {style?: StyleProp<ViewStyle>}) {
-  const {dark} = useTheme();
-  return <View style={[{alignItems: 'center', justifyContent: 'center', paddingVertical: 48}, style]}><AtlLetters size={40} color={dark ? ATL_MINT : ATL_GREEN}/></View>;
+  return <View style={[{alignItems: 'center', justifyContent: 'center', paddingVertical: 48}, style]}><AtlBubble size={24}/></View>;
 }
 
 // Drop-in for RefreshControl. Android: our own pull-to-refresh on react-native-gesture-handler
@@ -124,7 +122,7 @@ function AndroidPull({refreshing, onRefresh, enabled, style, children}: {refresh
 }
 
 const styles = StyleSheet.create({
-  bubble: {backgroundColor: ATL_GREEN, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: {width: 0, height: 2}},
+  bubble: {backgroundColor: ATL_GREEN, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: {width: 0, height: 2}},
   overlay: {position: 'absolute', top: 10, left: 0, right: 0, alignItems: 'center', zIndex: 10},
 });
 
@@ -143,11 +141,12 @@ export function usePullRefresh(load: () => unknown) {
 // Drop-in replacement for React Native's ActivityIndicator (owner, 23 Dec 2026: "everywhere a
 // loader shows, let it be ours"). Same props; "small" fits inside buttons, "large" for pages.
 type SpinnerProps = {size?: 'small' | 'large' | number; color?: string; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; pointerEvents?: 'auto' | 'none' | 'box-none' | 'box-only'; testID?: string; animating?: boolean};
-export function AtlSpinner({size = 'small', color, style, accessibilityLabel, pointerEvents, testID, animating = true}: SpinnerProps) {
-  const {dark} = useTheme();
+export function AtlSpinner({size = 'small', style, accessibilityLabel, pointerEvents, testID, animating = true}: SpinnerProps) {
   if (!animating) return null;
-  const letters = typeof size === 'number' ? Math.max(10, Math.round(size * 0.55)) : size === 'large' ? 26 : 13;
-  return <View pointerEvents={pointerEvents} testID={testID} accessibilityLabel={accessibilityLabel} style={[{alignItems: 'center', justifyContent: 'center', paddingTop: letters * 0.35}, style]}>
-    <AtlLetters size={letters} color={color || (dark ? ATL_MINT : ATL_GREEN)}/>
+  // Owner, 23 Dec: one uniform loader everywhere, so the colour prop is ignored on purpose:
+  // every loader is the green ATL bubble, only its size changes to fit (buttons, pages).
+  const letters = typeof size === 'number' ? Math.max(10, Math.round(size * 0.5)) : size === 'large' ? 20 : 12;
+  return <View pointerEvents={pointerEvents} testID={testID} accessibilityLabel={accessibilityLabel} style={[{alignItems: 'center', justifyContent: 'center'}, style]}>
+    <AtlBubble size={letters}/>
   </View>;
 }

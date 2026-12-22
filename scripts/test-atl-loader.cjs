@@ -79,7 +79,7 @@ const settle=()=>new Promise(r=>setTimeout(r,0));
   assert.equal(ios.type,'RefreshControl');assert.equal(ios.props.refreshing,true);assert.equal(ios.props.tintColor,'#0F7B5C');
 
   // Full-page loader: brand green on light pages (pale mint on white was hard to see).
-  const page=m.AtlPageLoader({});assert.equal(page.props.children.props.color,'#0F7B5C');
+  const page=m.AtlPageLoader({});assert.equal(page.props.children.type,m.AtlBubble,'page loading uses the same ATL bubble');assert.equal(page.props.children.props.size,24);
 
   // Every page the owner listed can be pulled down to refresh.
   const pages=['NativeProviderEvents','NativeReferrals','NativeProviderRequests','NativeProviderOrders','NativeProviderFlights','CommunityTownHall','NativeProviderCatalog','JobsScreen','NativeProviderJobs','SavedAdverts','PaymentHistoryScreen'];
@@ -97,9 +97,11 @@ const settle=()=>new Promise(r=>setTimeout(r,0));
     assert.doesNotMatch(read(`components/${file}`),/\bActivityIndicator\b/,`${file} still uses the system spinner`);
   }
   // AtlSpinner replaces ActivityIndicator with the same sizes and colours.
-  const small=m.AtlSpinner({}),large=m.AtlSpinner({size:'large',color:'#FFF'});
-  assert.equal(small.props.children.props.size,13);assert.equal(small.props.children.props.color,'#0F7B5C');
-  assert.equal(large.props.children.props.size,26);assert.equal(large.props.children.props.color,'#FFF');
+  // Owner, 23 Dec: "something uniform all through" - every loader is the same green ATL bubble, only the size changes.
+  const small=m.AtlSpinner({}),large=m.AtlSpinner({size:'large',color:'#FFF'}),tinted=m.AtlSpinner({color:'#FF4747'});
+  for(const sp of [small,large,tinted])assert.equal(sp.props.children.type,m.AtlBubble,'every loader is the ATL bubble');
+  assert.equal(small.props.children.props.size,12);assert.equal(large.props.children.props.size,20);
+  assert.equal(tinted.props.children.props.color,undefined,'colour prop is ignored: one look everywhere');
   assert.equal(m.AtlSpinner({animating:false}),null);
   // Sign-in buttons show the ATL loader instead of "Please wait..." / "Signing you in...".
   const screens=read('components/Screens.tsx');
