@@ -35,10 +35,10 @@ assert.match(viewer,/<FitImage backdrop="top" top=\{top\}/,'advert photos sit at
 assert.match(viewer,/style=\{topBox\(videoSize,box,top,bottom\)\|\|StyleSheet\.absoluteFill\} contentFit=\{topBox\(videoSize,box,top,bottom\)\?frameFit\(videoSize,box,bottom\)/,'videos follow the frame rule');
 assert.match(viewer,/const placed=topBox\(posterSize,box,top,bottom\)/,'video covers sit at the top');
 assert.match(slides,/<FitImage backdrop="top" top=\{top\}/,'extra photos follow the same rule');
-assert.match(viewer,/const mediaBottom=captionH\?inset\.bottom\+8\+captionH\+14:0/,'the space below is the measured details card');
+assert.match(viewer,/const mediaBottomFor=\(card:DiscoveryCard\)=>\{const h=captions\[adKey\(card\)\]\|\|rememberedCaption;return h\?inset\.bottom\+8\+h\+14:0;\}/,'the space below is that advert\'s own measured details card (a shared height made photos jump, build 115)');
 assert.match(read('components/mediaFit.tsx'),/opacity: media \? 1 : 0/,'a photo stays hidden until it can be placed');
 assert.match(viewer,/measureAhead\(feed\.slice\(index,index\+4\)/,'the next adverts are measured ahead');
-assert.match(viewer,/useState\(rememberedCaption\)/,'the details card height is remembered between viewers');
+assert.match(viewer,/rememberedCaption=h;/,'the details card height is remembered between viewers (used until an advert measures its own)');
 assert.doesNotMatch(viewer+slides,/blurRadius/,'no blurred copy behind adverts');
 assert.match(viewer,/\{labels\.rating\|\|'New'\}/,'no reviews yet shows New');
 assert.match(viewer,/stroke=\{labels\.rating\?'#FFC83D':'#AAB0AD'\}/,'and grey stars');

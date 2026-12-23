@@ -111,3 +111,9 @@ function reset(){effects.forEach(e=>e?.cleanup?.());cells=[];effects=[];timers.c
 require('node:assert/strict').match(src,/delayLongPress=\{HOLD_MS\} onPress=\{\(\)=>setPaused\(value=>!value\)\} onLongPress=\{\(\)=>\{setPaused\(false\);setFast\(true\);\}\} onPressOut=\{\(\)=>setFast\(false\)\}/,'hold for 2x on adverts');
 require('node:assert/strict').match(src,/rate=\{videoRate\(row===index&&fast\)\}/,'only the advert on screen speeds up');
 require('node:assert/strict').match(src,/player\.playbackRate=rate/,'the player follows the speed');}
+// Owner's video, 23 Dec: photos jumped into place while swiping. Each advert keeps its own info-card height.
+{const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','components','SponsoredViewer.tsx'),'utf8');
+require('node:assert/strict').doesNotMatch(src,/setCaptionH|bottom=\{mediaBottom\}/,'no single shared caption height');
+require('node:assert/strict').match(src,/setCaptions\(previous=>Math\.abs\(\(previous\[key\]\|\|0\)-h\)>4\?\{\.\.\.previous,\[key\]:h\}:previous\)/,'each advert measures its own card');
+require('node:assert/strict').match(src,/!!commentsFor,captions\]/,'rows redraw when their card is measured');}
+

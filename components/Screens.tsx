@@ -171,7 +171,7 @@ export function AuthScreen({ referralCode = "", onReferralCode = () => {}, works
                   accessibilityLabel={googleReady ? "Sign in with Google" : googleTimedOut ? "Try Google again" : "Google is loading"}
                   accessibilityState={{ disabled: googleBusy || busy || (!googleReady && !googleTimedOut), busy: (!googleReady && !googleTimedOut) || googleBusy }}
                 >
-                  {(!googleReady && !googleTimedOut) || googleBusy ? <AtlSpinner size="small" color={COLORS.primary} /> : <Ionicons name={googleReady ? "logo-google" : "refresh"} size={18} color={theme.color("#101817")} />}
+                  {/* One loader only (owner, 23 Dec): the icon spot stays empty while Google loads. */}{(!googleReady && !googleTimedOut) || googleBusy ? null : <Ionicons name={googleReady ? "logo-google" : "refresh"} size={18} color={theme.color("#101817")} />}
                   {googleBusy || (!googleReady && !googleTimedOut) ? <AtlSpinner color={theme.color("#191919")} accessibilityLabel={googleBusy ? (busy ? "Signing you in" : "Opening Google") : "Google is loading"}/> : <Text style={s.gmailButtonText}>{googleReady ? "Sign in with Google" : "Try Google again"}</Text>}
                 </Pressable>
                 {!googleReady && googleTimedOut && (

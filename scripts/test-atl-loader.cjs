@@ -109,6 +109,8 @@ const settle=()=>new Promise(r=>setTimeout(r,0));
   const screens=read('components/Screens.tsx');
   assert.doesNotMatch(screens,/"Please wait\.\.\."|Signing you in\.\.\./);
   assert.match(screens,/busy \? <AtlSpinner color="#FFFFFF"/);
+  // The Google button shows one ATL loader while it gets ready, not two side by side.
+  assert.match(screens,/\(!googleReady && !googleTimedOut\) \|\| googleBusy \? null : <Ionicons/,'one loader on the Google button');
   // Saved adverts follow dark mode (was hard white).
   const saved=read('components/SavedAdverts.tsx');
   assert.doesNotMatch(saved,/backgroundColor:\s*'#F6F8F7'/,'Saved adverts background is not fixed white');

@@ -275,7 +275,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[feed,index,foreground]);
  useEffect(()=>{if(!foreground){askedMine.current.clear();countsAt.current.clear();}},[foreground]);
- const [pinching,setPinching]=useState(false),[captionH,setCaptionH]=useState(rememberedCaption),[savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const [pinching,setPinching]=useState(false),[captions,setCaptions]=useState<Record<string,number>>({}),[savedBar,setSavedBar]=useState(false),savedTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const flashSaved=()=>{if(savedTimer.current)clearTimeout(savedTimer.current);setSavedBar(true);savedTimer.current=setTimeout(()=>{if(alive.current)setSavedBar(false);},4000);};
  useEffect(()=>()=>{if(savedTimer.current)clearTimeout(savedTimer.current);},[]);
  async function react(item:DiscoveryCard,reaction:AdvertReaction) {
@@ -313,22 +313,25 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
   }catch(error){if(alive.current)Alert.alert('The chat did not open',error instanceof Error?error.message:'Please try again.');}
   finally{busy.current=false;if(alive.current)setOpening(false);}
  }
- const mediaBottom=captionH?inset.bottom+8+captionH+14:0;
+ // Each advert keeps its own info-card height (owner's video, 23 Dec: photos jumped into place).
+ // One shared height was overwritten by whichever neighbouring advert measured last, so every
+ // photo in the feed resized as you swiped. A new advert starts from the last height seen.
+ const mediaBottomFor=(card:DiscoveryCard)=>{const h=captions[adKey(card)]||rememberedCaption;return h?inset.bottom+8+h+14:0;};
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><ZoomList><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor&&!pinching} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[sides,playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor]} onScroll={event=>{
+   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><ZoomList><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor&&!pinching} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[sides,playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor,captions]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
    }} scrollEventThrottle={32} renderItem={({item,index:row})=><View style={{width:size.width,height:size.height}}>
     {/* Two fingers zoom into the photo or video, as on TikTok; it springs back on release. */}
     <PinchZoom style={{width:size.width,height:size.height}} onActive={setPinching}>
-    <AdSlides photos={photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id))} width={size.width} height={size.height} top={inset.top+56} bottom={mediaBottom} current={row===index} enabled={!opening&&!chat&&!commentsFor&&!pinching} onSide={side=>setSides(previous=>(previous[adKey(item)]||0)===side?previous:{...previous,[adKey(item)]:side})}>
-    <AdBackdrop card={item} box={size} top={inset.top+56} bottom={mediaBottom} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
+    <AdSlides photos={photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id))} width={size.width} height={size.height} top={inset.top+56} bottom={mediaBottomFor(item)} current={row===index} enabled={!opening&&!chat&&!commentsFor&&!pinching} onSide={side=>setSides(previous=>(previous[adKey(item)]||0)===side?previous:{...previous,[adKey(item)]:side})}>
+    <AdBackdrop card={item} box={size} top={inset.top+56} bottom={mediaBottomFor(item)} failed={failed.has(item.id)} waitingForTap={!autoplay(item)}/>
     {/* A swipe pauses the video instead of closing it: a half swipe resumes at once, and the
         prepared next video is the same one that plays when the swipe lands. */}
-    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} top={inset.top+56} bottom={mediaBottom} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing&&!sides[adKey(item)]} muted={row!==index||muted} rate={videoRate(row===index&&fast)} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
+    {((row===index&&onScreen)||canPreload(item,row))&&cacheReady!==null&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&<AdVideo key={item.id+(retried.has(adKey(item))?':retry':'')} box={size} top={inset.top+56} bottom={mediaBottomFor(item)} uri={sponsoredVideo(item)} cached={cacheReady===true} preload={row!==index} playing={row===index&&playing&&!sides[adKey(item)]} muted={row!==index||muted} rate={videoRate(row===index&&fast)} onStarted={()=>setStartedID(adKey(item))} onWatched={ms=>addWatch(item,ms)} onDuration={ms=>{durations.current.set(item.kind+':'+item.id,ms);const total=watchTotals.current.get(item.kind+':'+item.id)||0;if(watchedEnough(total,ms))countView(item);}} onError={()=>row===index?(retried.has(adKey(item))?setFailed(previous=>new Set(previous).add(item.id)):setRetried(previous=>new Set(previous).add(adKey(item)))):setPreloadFailed(previous=>new Set(previous).add(adKey(item)))}/>}
     {/* Tap the video to pause or play; hold it to watch at 2x until you let go. */}
     {row===index&&!!sponsoredVideo(item)&&!failed.has(item.id)&&autoplay(item)&&!sides[adKey(item)]&&<Pressable accessibilityRole="button" accessibilityLabel={paused?'Play video':'Pause video'} accessibilityHint="Hold to play at double speed" delayLongPress={HOLD_MS} onPress={()=>setPaused(value=>!value)} onLongPress={()=>{setPaused(false);setFast(true);}} onPressOut={()=>setFast(false)} style={StyleSheet.absoluteFill}/>}
     {row===index&&fast&&<SpeedBadge top={inset.top+64}/>}
@@ -343,7 +346,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
      <AdvertRail stats={item.stats} card={item} loved={!!mine[adKey(item)]?.love} saved={!!mine[adKey(item)]?.save} loves={counts[adKey(item)]?.love} saves={counts[adKey(item)]?.save} views={counts[adKey(item)]?.view} comments={counts[adKey(item)]?.comment} onLove={()=>void react(item,'love')} onSave={()=>void react(item,'save')} onShare={()=>share(item)} onComments={()=>{if(row===index&&settled)setCommentsFor(item);}}/>
     </View>
     <SlideDots count={1+photosBeside(item,!!sponsoredVideo(item)&&!failed.has(item.id)).length} at={sides[adKey(item)]||0}/>
-    <View style={styles.caption} onLayout={event=>{const h=Math.round(event.nativeEvent.layout.height);rememberedCaption=h;setCaptionH(previous=>Math.abs(previous-h)>4?h:previous);}}>
+    <View style={styles.caption} onLayout={event=>{const h=Math.round(event.nativeEvent.layout.height),key=adKey(item);rememberedCaption=h;setCaptions(previous=>Math.abs((previous[key]||0)-h)>4?{...previous,[key]:h}:previous);}}>
      {(()=>{const name=item.provider_identity?.name||item.provider_name||'Provider',open=expanded===adKey(item),long=name.length>26||item.title.length>34;
      return <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityHint={long?(open?'Shows less':'Shows the full name and title'):undefined} disabled={!long} onPress={()=>setExpanded(open?'':adKey(item))} style={{flex:1,gap:4}}>
       <Text style={styles.badge}>Sponsored · {item.kind==='product'?'Product':'Service'}</Text>
