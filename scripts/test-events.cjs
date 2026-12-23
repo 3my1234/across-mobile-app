@@ -63,3 +63,8 @@ assert.match(viewer,/rate=\{videoRate\(active && fast\)\}/,'events speed up whil
 const speed=read('components/VideoSpeed.tsx');assert.match(speed,/FAST_RATE = 2/);assert.match(speed,/HOLD_MS = 300/);
 assert.match(viewer,/measureAhead\(items\.slice\(active, active \+ 4\)/,'next posters are measured ahead');}
 console.log('Events passed: share links, reminder routing, filters, dates, prices, form checks, Home button, business screen, comment votes, Saved bar and Saved button.');
+// Shared event link while the app starts (owner, 23 Dec): My business opened on top and the event's
+// video played unseen behind it. The event reopens in front whenever My business appears.
+{const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','App.tsx'),'utf8');
+require('node:assert/strict').match(app,/<EventsViewer key=\{`\$\{eventsView\.id\|\|'all'\}:\$\{providerWorkspaceVisible\?'business':'customer'\}`\}/,'event stays in front of My business');}
+
