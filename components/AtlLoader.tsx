@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {AccessibilityInfo, Animated, Easing, Platform, RefreshControl, StyleSheet, View, type RefreshControlProps, type StyleProp, type ViewStyle} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
+import {ZoomList} from './PinchZoom';
 
 // ATL's own loader (owner + Claude web, 22 Dec 2026): the letters A, T and L hop in turn like a
 // wave (A, then T 0.15 s later, then L 0.3 s later; about 1.2 s a loop, small bounce on landing).
@@ -90,11 +91,11 @@ function AndroidPull({refreshing, onRefresh, enabled, style, children}: {refresh
   const latest = useRef(onRefresh); latest.current = onRefresh;
   useEffect(() => {Animated.spring(progress, {toValue: refreshing ? 1 : 0, friction: 8, useNativeDriver: true}).start();}, [refreshing, progress]);
   const active = enabled && atTop && !refreshing;
-  // The list is registered with the gesture library too: otherwise Android hands the drag to the
-  // list the moment it moves and the library cancels the pull (tested on the emulator, 23 Dec).
-  // Past 20 dp downward at the top, the pull takes over from the list.
-  const listGesture = React.useMemo(() => Gesture.Native(), []);
-  const gesture = React.useMemo(() => Gesture.Pan().runOnJS(true).enabled(active)
+  // The list is registered with the gesture library too (ZoomList): otherwise Android hands the
+  // drag to the list the moment it moves and the library cancels the pull (tested 23 Dec). Past
+  // 20 dp downward at the top, the pull takes over from the list. ZoomList also lets a photo on the
+  // page zoom first time. One finger only, so a pinch never triggers a refresh.
+  const gesture = React.useMemo(() => Gesture.Pan().runOnJS(true).enabled(active).maxPointers(1)
     .activeOffsetY(PULL_RULES.activeOffsetY).failOffsetY(PULL_RULES.failOffsetY).failOffsetX(PULL_RULES.failOffsetX)
     .onStart(() => setPulling(true))
     .onUpdate(event => progress.setValue(pullProgress(event.translationY)))
@@ -113,7 +114,7 @@ function AndroidPull({refreshing, onRefresh, enabled, style, children}: {refresh
   const show = pulling || refreshing;
   return <GestureDetector gesture={gesture}>
     <View collapsable={false} style={[{flex: 1}, style]}>
-      <GestureDetector gesture={listGesture}>{list}</GestureDetector>
+      <ZoomList>{list}</ZoomList>
       {show && <Animated.View pointerEvents="none" style={[styles.overlay, {opacity: progress.interpolate({inputRange: [0, 0.35, 1], outputRange: [0, 1, 1]}), transform: [{translateY: progress.interpolate({inputRange: [0, 1, 2], outputRange: [-50, 0, 12], extrapolate: 'clamp'})}, {scale: progress.interpolate({inputRange: [0, 1, 2], outputRange: [0.5, 1, 1.05], extrapolate: 'clamp'})}]}]}>
         <AtlBubble/>
       </Animated.View>}

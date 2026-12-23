@@ -14,7 +14,8 @@ function load(platform){
   const scope={exports:{},Promise,require:name=>{
     if(name==='react')return {...h.React,default:h.React,__esModule:true};
     if(name==='react-native')return {Platform:{OS:platform},AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})},Animated:{Value:function(){this.setValue=v=>{this.v=v;};this.interpolate=()=>({});},View:'AnimatedView',spring:()=>({start(){}}),Text:'AnimatedText',loop:()=>({start(){},stop(){}}),sequence:()=>({}),timing:()=>({}),delay:()=>({})},Easing:{out:f=>f,in:f=>f,quad:x=>x},RefreshControl:'RefreshControl',View:'View',StyleSheet:{create:s=>s}};
-    if(name==='react-native-gesture-handler'){const pan=()=>{const g={handlers:{}};for(const k of ['runOnJS','enabled','activeOffsetY','failOffsetY','failOffsetX','onStart','onUpdate','onEnd','onFinalize'])g[k]=f=>{g.handlers[k]=f;return g;};return g;};return {Gesture:{Pan:pan,Native:()=>({native:true})},GestureDetector:'GestureDetector'};}
+    if(name==='react-native-gesture-handler'){const pan=()=>{const g={handlers:{}};for(const k of ['runOnJS','enabled','maxPointers','activeOffsetY','failOffsetY','failOffsetX','onStart','onUpdate','onEnd','onFinalize'])g[k]=f=>{g.handlers[k]=f;return g;};return g;};return {Gesture:{Pan:pan,Native:()=>({native:true})},GestureDetector:'GestureDetector'};}
+    if(name==='./PinchZoom')return {ZoomList:'ZoomList'};
     if(name==='./ThemeProvider')return {useTheme:()=>({dark:false})};
     throw Error('Unexpected import '+name);
   }};
@@ -54,7 +55,7 @@ const settle=()=>new Promise(r=>setTimeout(r,0));
   const tree=pm.render(()=>el.type({...el.props,onRefresh(){refreshed++;}}));
   assert.equal(tree.type,'GestureDetector');
   const box=tree.props.children,[listDetector,bubble]=box.props.children,list=listDetector.props.children;
-  assert.equal(listDetector.props.gesture.native,true,'the list is registered with the gesture library');
+  assert.equal(listDetector.type,'ZoomList','the list is registered with the gesture library (and lets photos on the page zoom)');
   assert.equal(list.type,'ScrollView');assert.equal(typeof list.props.onScroll,'function','list scroll position is followed');
   assert.ok(bubble,'ATL bubble shown while refreshing');
   const idle=m.AtlRefreshControl({refreshing:false,onRefresh(){},children:{type:'ScrollView',props:{}}});
@@ -67,6 +68,7 @@ const settle=()=>new Promise(r=>setTimeout(r,0));
   assert.equal(rules.failOffsetY,-8,'moving up scrolls the list instead');
   assert.deepEqual([...rules.failOffsetX],[-24,24],'a sideways swipe is left alone');
   assert.equal(rules.enabled,true,'on at the top of the list');
+  assert.equal(rules.maxPointers,1,'two fingers (a pinch) never trigger a refresh');
   assert.equal(pm4.render(()=>el.type(el.props)).props.gesture.handlers.enabled,false,'off while already refreshing');
   assert.equal(m.pullProgress(2*m.PULL_TRIGGER_DP),1,'pulling 2x the line reaches the trigger');
   assert.ok(m.pullProgress(100)<1);assert.ok(m.pullProgress(600)<2,'resistance past the line');

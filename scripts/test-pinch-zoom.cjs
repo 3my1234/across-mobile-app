@@ -1,9 +1,9 @@
 /* Two-finger zoom on advert and event media, as on TikTok (owner, 22 Dec 2026). */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const scope={exports:{},require:name=>name==='react'?{useRef:v=>({current:v}),useMemo:f=>f()}:name==='react-native'?{Animated:{Value:function(){}}}:{},Math};
+const scope={exports:{},require:name=>name==='react'?(()=>{const R={useRef:v=>({current:v}),useMemo:f=>f(),useContext:()=>null,useState:v=>[v,()=>{}],createContext:v=>({Provider:'Provider',value:v})};return {...R,default:R,__esModule:true};})():name==='react-native'?{Animated:{Value:function(){}}}:{},Math};
 vm.runInNewContext(ts.transpileModule(read('components/PinchZoom.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React}}).outputText,scope);
-const {pinchState,pinchTransform,twoFingers,ZOOM_RULES,MAX_ZOOM}=scope.exports;
+const {pinchState,pinchTransform,twoFingers,ZOOM_RULES,MAX_ZOOM,nearestPage}=scope.exports;
 assert.equal(pinchState([{pageX:0,pageY:0}]),null,'one finger is never a pinch');
 const start=pinchState([{pageX:100,pageY:400},{pageX:300,pageY:400}]);
 assert.equal(start.distance,200);assert.equal(start.centre.x,200);
@@ -38,4 +38,17 @@ assert.match(viewer,/<PinchZoom style=\{\{width:size\.width,height:size\.height\
 assert.match(viewer,/scrollEnabled=\{!opening&&!chat&&!commentsFor&&!pinching\}/,'no page scroll while pinching');
 assert.match(events,/<PinchZoom style=\{\{width, height:posterHeight\}\} onActive=\{onPinch\}>/,'events zoom');
 assert.match(events,/scrollEnabled=\{!pinching\}/,'events stop scrolling while pinching');
+// Build 114: "some tries still fail". When the first finger slid before the second landed, the
+// feed had already started scrolling and cancelled the zoom. Feeds and galleries are now wrapped
+// in ZoomList: the zoom runs alongside the list, the list freezes while zooming and settles back
+// onto the same page afterwards.
+assert.match(zoom,/scrollEnabled: children\.props\.scrollEnabled !== false && !locked/,'the list freezes while zooming');
+assert.equal(nearestPage(30,800),0,'a small slide settles back to the same page');
+assert.equal(nearestPage(1630,800),1600);assert.equal(nearestPage(55,0),55,'no page size yet: leave it');
+for(const [file,why] of [['components/AdSlides.tsx',"an advert's photo strip"],['components/MarketplaceScreen.tsx','listing page']])assert.match(read(file),/<ZoomList( horizontal)?><ScrollView/,why+' is wrapped');
+assert.match(read('components/AtlLoader.tsx'),/<ZoomList>\{list\}<\/ZoomList>/,'pages with pull-to-refresh let their photos zoom first time');
+// ZoomList must wrap the scrolling view itself: a list with refreshControl is wrapped by AtlRefreshControl instead.
+for(const file of fs.readdirSync(path.join(__dirname,'..','components')).filter(f=>f.endsWith('.tsx'))){const src=read('components/'+file);for(const m of src.matchAll(/<ZoomList( horizontal)?>\s*<(ScrollView|FlatList)\b/g)){let i=m.index+m[0].length,depth=0;for(;;i++){const c=src[i];if(c==='{')depth++;else if(c==='}')depth--;else if(depth===0&&(c==='>'||src.startsWith('/>',i)))break;}assert.doesNotMatch(src.slice(m.index,i),/refreshControl=/,file+': ZoomList around a list with pull-to-refresh');}}
+assert.match(zoom,/simultaneousWithExternalGesture\(\.\.\.lists\.map/,'every list around or inside the photo');
+for(const [file,why] of [['components/SponsoredViewer.tsx','adverts feed'],['components/EventsViewer.tsx','events feed'],['components/ListingMediaGallery.tsx','product photos'],['components/Screens.tsx','full-screen gallery']])assert.match(read(file),/<ZoomList( horizontal)?>\s*<(FlatList|ScrollView)/,why+' is wrapped so zoom starts first time');
 console.log('Pinch zoom passed: two fingers only, 1x-4x, focal point kept, spring back, adverts and events, no scroll while pinching.');

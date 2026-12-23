@@ -30,7 +30,7 @@ import { freshCatalogURL, useCatalogFreshness } from "./catalogFreshness";
 import { latestProductSnapshot } from "./catalogState";
 import type {WorkspaceIntent} from './ProviderEntryGate';
 import {AtlRefreshControl,AtlSpinner} from './AtlLoader';
-import {PinchZoom} from './PinchZoom';
+import {PinchZoom, ZoomList} from './PinchZoom';
 
 const MOBILE_AUTH_BACKGROUND = require("../assets/mobile-background.png");
 
@@ -572,7 +572,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             <Text style={styles.galleryModalCount}>{galleryIndex + 1}/{(galleryPhotos || images).length}</Text>
             <View style={styles.galleryHeaderSpacer} />
           </View>
-          <ScrollView
+          <ZoomList horizontal><ScrollView
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
@@ -580,7 +580,7 @@ export function ProductDetailScreen({ product: initialProduct, destination, toke
             onMomentumScrollEnd={event => setGalleryIndex(Math.round(event.nativeEvent.contentOffset.x / windowWidth))}
           >
             {(galleryPhotos || images).map((uri, index) => <PinchZoom key={`full-${uri}-${index}`} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }}><FitImage backdrop="none" uri={uri} style={{ width: windowWidth, height: Math.max(320, windowHeight - insets.top - bottomInset - 132) }} /></PinchZoom>)}
-          </ScrollView>
+          </ScrollView></ZoomList>
           <Pressable style={styles.galleryAddButton} onPress={() => { setGalleryOpen(false); if(!allowsCheckout){contactSeller();return;} if (cartQuantity === 0 && !outOfStock) onAdd(product); }} disabled={allowsCheckout ? outOfStock : contactDisabled}>
             <Text style={styles.primaryButtonText}>{!allowsCheckout ? contactLabel : outOfStock ? "Sold out" : cartQuantity > 0 ? "Already in cart" : "Add to cart"}</Text>
           </Pressable>

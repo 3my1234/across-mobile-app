@@ -34,6 +34,7 @@ import { fetchWithTimeout, fetchJSONWithTimeout, fetchHistoryJSON } from "./util
 import { freshCatalogURL, useCatalogFreshness } from "./catalogFreshness";
 import { filterNearbySnapshot, readCachedContact, readNearbySnapshot, writeCachedContact, writeNearbySnapshot } from "./nearbyCache";
 import {AtlRefreshControl,AtlSpinner} from './AtlLoader';
+import {ZoomList} from './PinchZoom';
 
 type Listing = {
   id: string;
@@ -693,7 +694,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
     const quantityCopy = bookingQuantityCopy(selected.listing_type);
     return (
       <KeyboardFrame behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.fill}>
-        <ScrollView
+        <ZoomList><ScrollView
           key={selected.id}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
@@ -763,7 +764,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             )}
           </View>
           <DiscoverySections owner={token} country={selected.country_code||country} city={selected.city} active={discoveryActive} sourceKind="service" sourceID={selected.id} topics={[selected.category]} onOpen={card=>{void openDiscovery(card,{country:selected.country_code||country,city:selected.city},product=>onOpenProduct?.(product),id=>{void openDiscoveryService(id);}).catch(error=>Alert.alert('Not available now',error.message));}}/>
-        </ScrollView>
+        </ScrollView></ZoomList>
       </KeyboardFrame>
     );
   }

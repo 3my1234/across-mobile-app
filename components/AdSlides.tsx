@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ScrollView,View} from 'react-native';
 import {FitImage} from './mediaFit';
 import type {DiscoveryCard} from './discoveryClient';
+import {ZoomList} from './PinchZoom';
 
 // Like TikTok: an advert shows its video first and then its photos, side by side.
 // Returns the photos that follow the first page (which is the video, or the first photo).
@@ -17,14 +18,14 @@ export function AdSlides({photos,width,height,top=0,bottom=0,current,enabled,onS
  useEffect(()=>{report.current(0);},[]);
  const first=<View style={{width,height}}>{children}</View>;
  if(!photos.length)return first;
- return <ScrollView horizontal pagingEnabled nestedScrollEnabled scrollEnabled={enabled} showsHorizontalScrollIndicator={false} scrollEventThrottle={32} style={{position:'absolute',top:0,left:0,width,height}} onScroll={event=>{
+ return <ZoomList horizontal><ScrollView horizontal pagingEnabled nestedScrollEnabled scrollEnabled={enabled} showsHorizontalScrollIndicator={false} scrollEventThrottle={32} style={{position:'absolute',top:0,left:0,width,height}} onScroll={event=>{
   const next=Math.max(0,Math.min(photos.length,Math.round(event.nativeEvent.contentOffset.x/width)));
   if(next===side.current)return;
   side.current=next;setReach(previous=>Math.max(previous,next));report.current(next);
  }}>
   {first}
   {photos.map((uri,i)=><View key={i+':'+uri} accessible accessibilityRole="image" accessibilityLabel={`Photo ${i+1} of ${photos.length}`} style={{width,height,backgroundColor:'#050A08'}}>{current&&i<=reach||i<reach?<FitImage backdrop="top" top={top} bottom={bottom} frame={{width,height}} uri={uri} style={{width,height}}/>:null}</View>)}
- </ScrollView>;
+ </ScrollView></ZoomList>;
 }
 export function SlideDots({count,at}:{count:number;at:number}) {
  if(count<2)return null;

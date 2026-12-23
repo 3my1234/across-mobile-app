@@ -10,7 +10,7 @@ import {knownSize, measureAhead, rememberSize, tiktokFit, useVideoSize} from './
 import {listingVideoSource} from './listingVideoCache';
 import {compactCount} from './advertStats';
 import {HEART_PATH, LOVED_RED, RailShape, SHARE_PATH} from './SponsoredViewer';
-import {PinchZoom} from './PinchZoom';
+import {PinchZoom, ZoomList} from './PinchZoom';
 import {HOLD_MS, SpeedBadge, videoRate} from './VideoSpeed';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {currentForegroundLocation} from './foregroundLocation';
@@ -192,12 +192,12 @@ export function EventsViewer({token, visible, initialEventId, onClose}:{token:st
   return <Modal visible={visible} animationType="slide" onRequestClose={() => {if (commentsFor) setCommentsFor(null); else onClose();}} statusBarTranslucent>
     <StatusBar style="light"/>
     <View style={{flex:1, backgroundColor:'#050A08'}} onLayout={layout => {const {width:w, height:h} = layout.nativeEvent.layout; if (w > 0 && h > 0 && (w !== box?.width || h !== box?.height)) setBox({width:w, height:h});}}>
-      <FlatList ref={list} data={items} keyExtractor={item => item.id} scrollEnabled={!pinching} pagingEnabled showsVerticalScrollIndicator={false} decelerationRate="fast"
+      <ZoomList><FlatList ref={list} data={items} keyExtractor={item => item.id} scrollEnabled={!pinching} pagingEnabled showsVerticalScrollIndicator={false} decelerationRate="fast"
         getItemLayout={(_, index) => ({length:height, offset:height * index, index})} windowSize={3} initialNumToRender={2} maxToRenderPerBatch={2}
         onViewableItemsChanged={onViewable} viewabilityConfig={{itemVisiblePercentThreshold:60}}
         onEndReached={() => {if (next && !loading) void load(tab, next);}} onEndReachedThreshold={1.5}
         renderItem={({item, index}) => <EventPage event={item} active={visible && !commentsFor && index === active} width={width} height={height} bottomInset={insets.bottom} busy={busy === item.id}
-          onGoing={() => void toggleGoing(item)} onLove={() => void toggleLove(item)} onComments={() => setCommentsFor(item)} onShare={() => share(item)} onMore={() => more(item)} onPinch={setPinching}/>}/>
+          onGoing={() => void toggleGoing(item)} onLove={() => void toggleLove(item)} onComments={() => setCommentsFor(item)} onShare={() => share(item)} onMore={() => more(item)} onPinch={setPinching}/>}/></ZoomList>
       {(loading && !items.length) && <View style={styles.center}><AtlLetters size={40}/></View>}
       {!!error && !items.length && <Pressable accessibilityRole="button" onPress={() => void load(tab)} style={styles.center}><Ionicons name="refresh" size={28} color="#FFF"/><Text style={styles.message}>{error}</Text></Pressable>}
       {empty && <View style={styles.center}><Ionicons name="calendar-outline" size={40} color="#FFF"/>

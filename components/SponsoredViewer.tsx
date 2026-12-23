@@ -24,7 +24,7 @@ import {ProfileTouch} from './ProfileViewer';
 import {AtlVideoMark} from './AtlVideoMark';
 import {AdSlides,SlideDots,photosBeside} from './AdSlides';
 import {HOLD_MS,SpeedBadge,videoRate} from './VideoSpeed';
-import {PinchZoom} from './PinchZoom';
+import {PinchZoom,ZoomList} from './PinchZoom';
 import {AdvertCommentsSheet} from './AdvertCommentsSheet';
 import {advertCounts,changedSince,reactionVersion,knownCounts,knownMine,myAdvertReactions,noteCounts,noteMine,noteReactionChange,setAdvertReaction,type AdvertReaction,type LiveCounts,type MyReactions} from './advertReactions';
 
@@ -317,7 +317,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
  return <Modal visible animationType={entry?'none':'slide'} presentationStyle="fullScreen" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#050A08'}} onLayout={event=>setSize(event.nativeEvent.layout)}>
    <StatusBar style="light"/>
-   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor&&!pinching} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[sides,playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor]} onScroll={event=>{
+   {size.height>0&&<Animated.View style={{flex:1,transform:(()=>{const s=commentShrink(size.height,inset.top);return [{translateY:shrink.interpolate({inputRange:[0,1],outputRange:[0,s.translateY]})},{scale:shrink.interpolate({inputRange:[0,1],outputRange:[1,s.scale]})}];})()}}><ZoomList><FlatList key={`${size.width}:${size.height}`} data={feed} scrollEnabled={!opening&&!chat&&!commentsFor&&!pinching} keyExtractor={item=>item.kind+':'+item.id} pagingEnabled showsVerticalScrollIndicator={false} initialScrollIndex={index} getItemLayout={(_data,i)=>({length:size.height,offset:size.height*i,index:i})} onEndReached={()=>void more()} onEndReachedThreshold={0.5} windowSize={3} initialNumToRender={1} maxToRenderPerBatch={2} extraData={[sides,playing,index,muted,failed,startedID,preloadFailed,retried,!!commentsFor]} onScroll={event=>{
     const y=event.nativeEvent.contentOffset.y;setSettled(false);setSound(previous=>previous.id?{id:'',muted:false}:previous);
     if(scrollTimer.current)clearTimeout(scrollTimer.current);
     scrollTimer.current=setTimeout(()=>{setIndex(Math.max(0,Math.min(feed.length-1,Math.round(y/size.height))));setSettled(true);},120);
@@ -361,7 +361,7 @@ export function SponsoredViewer({cards,selected,token,active,onClose,onOpenSaved
       <Pressable accessibilityRole="button" onPress={()=>{onClose();onDetails(item);}} style={styles.button}><Ionicons name="information-circle-outline" size={17} color="#FFF"/><Text style={styles.action}>See details</Text></Pressable>
      </View>
     </View></View>}
-   </View>}/></Animated.View>}
+   </View>}/></ZoomList></Animated.View>}
    {!commentsFor&&<View style={[styles.header,{top:inset.top+8}]}>
     <Pressable accessibilityRole="button" accessibilityLabel={entry?'Go to Home':'Back'} onPress={close} style={styles.icon}><Ionicons name={entry?'home-outline':'chevron-back'} size={entry?22:28} color="#FFF"/>{entry&&<Text style={{color:'#FFF',fontSize:10}}>Home</Text>}</Pressable>
     <Text style={[styles.title,{flex:1,fontSize:18}]}>Sponsored</Text>
