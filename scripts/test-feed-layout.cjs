@@ -42,4 +42,14 @@ assert.match(viewer,/rememberedCaption=h;/,'the details card height is remembere
 assert.doesNotMatch(viewer+slides,/blurRadius/,'no blurred copy behind adverts');
 assert.match(viewer,/\{labels\.rating\|\|'New'\}/,'no reviews yet shows New');
 assert.match(viewer,/stroke=\{labels\.rating\?'#FFC83D':'#AAB0AD'\}/,'and grey stars');
+// Pages must not jump as they fill in (owner's build 115 video, 23 Dec 2026).
+const app=read('App.tsx'),market=read('components/MarketplaceScreen.tsx');
+assert.match(app,/supportTickets\.length === 0 && !supportError && \(supportLoading \|\| \(!!token && !supportTicketsKnown\)\) \? <AtlSpinner/,'Support shows the loader until the list is known, and only in place of an empty list');
+assert.doesNotMatch(app,/\{supportLoading \? <AtlSpinner/,'no loader above tickets that then jumps away');
+assert.match(app,/setSupportTickets\(\[\]\); setSupportTicketsKnown\(false\)/,'signing out forgets the list');
+assert.match(app,/setSupportLoading\(false\); setSupportTicketsKnown\(true\);/,'any finished load makes the list known (error included)');
+assert.match(market,/<View style=\{styles\.locationStrip\}>/,'the Services location line is always drawn');
+assert.doesNotMatch(market,/\(nearby \|\| cacheNotice\) && <View style=\{styles\.locationStrip\}/,'it must not appear late and push the list down');
+assert.match(market,/locating \? "Finding services near you…" : "Everywhere"/);
+assert.match(market,/finally \{\n\s*setLocating\(false\);/,'the look-up always ends the Finding state');
 console.log('Feed layout passed: tall fills, square/wide whole and centred above the details, plain dark, New + grey stars.');

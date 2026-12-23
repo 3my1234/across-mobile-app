@@ -367,6 +367,9 @@ function AcrossApp() {
   const [withdrawalEnabled,setWithdrawalEnabled]=useState(false);
   const [supportError, setSupportError] = useState("");
   const [supportLoading, setSupportLoading] = useState(false);
+  // False until the ticket list has been read once (saved copy or server). Until then the
+  // Support page shows the loader, never "No messages yet" that flips to a list (build 115 video).
+  const [supportTicketsKnown, setSupportTicketsKnown] = useState(false);
   const supportTicketRequest = useRef(0);
   const supportMessageRequest = useRef(0);
   const supportReads = useRef(new Map<string, number>());
@@ -1009,7 +1012,7 @@ function AcrossApp() {
     setOrders([]);
     setXpBalance(0); setXpReserved(0); setWithdrawalEnabled(false); setXpEnabled(false); setUseXP(false); supportTicketRequest.current++; supportMessageRequest.current++; setSupportError("");
     setXpClaimed(false);
-    supportChatHistory.clear();providerChatHistory.clear();setSupportTickets([]); setTicketListCursor(""); setShowSupportForm(false);
+    supportChatHistory.clear();providerChatHistory.clear();setSupportTickets([]); setSupportTicketsKnown(false); setTicketListCursor(""); setShowSupportForm(false);
     setSupportSubject("");
     setSupportMessage("");
     setSelectedTicket(null);
@@ -1848,7 +1851,7 @@ function AcrossApp() {
     supportReads.current.set(key, seq);
     if (!supportTicketsRef.current.length || cursor) setSupportLoading(true);
     let networkApplied=false,hydrated=false;
-    if(!cursor&&!supportTicketsRef.current.length)void privateChatStore.get(token,"support:inbox").then(saved=>{if(!networkApplied&&seq===supportTicketRequest.current&&token===sessionTokenRef.current&&!supportTicketsRef.current.length&&Array.isArray(saved?.tickets)){hydrated=true;setSupportTickets(saved.tickets);setTicketListCursor(saved.cursor||"");}});
+    if(!cursor&&!supportTicketsRef.current.length)void privateChatStore.get(token,"support:inbox").then(saved=>{if(!networkApplied&&seq===supportTicketRequest.current&&token===sessionTokenRef.current&&!supportTicketsRef.current.length&&Array.isArray(saved?.tickets)){hydrated=true;setSupportTickets(saved.tickets);if(saved.tickets.length)setSupportTicketsKnown(true);setTicketListCursor(saved.cursor||"");}});
     try {
       const {response:r,body:d} = await fetchHistoryJSON(`${API_URL}/api/v1/support/tickets?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error(d.message || "Your messages did not load");
@@ -1864,7 +1867,7 @@ function AcrossApp() {
       setSupportError("");
       setSelectedTicket(current => current ? (d.tickets || []).find((ticket: SupportTicket) => ticket.id === current.id) || current : null);
     } catch (error) { if (seq === supportTicketRequest.current && token === sessionTokenRef.current) setSupportError(error instanceof Error ? error.message : "Your messages did not load. Pull down to try again."); }
-    finally { if (supportReads.current.get(key) === seq) supportReads.current.delete(key); if (seq === supportTicketRequest.current) setSupportLoading(false); }
+    finally { if (supportReads.current.get(key) === seq) supportReads.current.delete(key); if (seq === supportTicketRequest.current) { setSupportLoading(false); setSupportTicketsKnown(true); } }
   }
 
   async function createSupportTicket() {
@@ -2311,8 +2314,9 @@ function AcrossApp() {
                   <Text style={s.panelTitle}>Your chats</Text>
                   <Pressable style={[s.primaryButtonSmall, {marginVertical: 10}]} onPress={() => setShowSupportForm(true)}><Text style={s.primaryButtonText}>New chat</Text></Pressable>
                   {supportError ? <Text style={{color: theme.color("#B42318", "color")}}>{supportError}</Text> : null}
-                  {supportLoading ? <AtlSpinner color={theme.color("#FF4747")} /> : null}
-                  {supportTickets.length === 0 && !supportLoading && !supportError ? <Text style={{ color: theme.color("#8C8C8C", "color"), marginTop: 8 }}>No messages yet.</Text>
+                  {/* The loader only stands in for an empty list; it never sits above tickets and then jumps away. */}
+                  {supportTickets.length === 0 && !supportError && (supportLoading || (!!token && !supportTicketsKnown)) ? <AtlSpinner color={theme.color("#FF4747")} /> : null}
+                  {supportTickets.length === 0 && (supportLoading || (!!token && !supportTicketsKnown)) ? null : supportTickets.length === 0 && !supportError ? <Text style={{ color: theme.color("#8C8C8C", "color"), marginTop: 8 }}>No messages yet.</Text>
                   : supportTickets.map(ticket => (
                     <Pressable key={ticket.id} style={[s.quickLinkCard, !!ticket.unread_count && {borderLeftWidth:4,borderLeftColor:theme.color("#FF4747")}]} onPress={async () => { const cached=supportChatHistory.get(token || "",ticket.id);setTicketMessages(cached?.messages || []); setSupportCursor(cached?.cursor || ""); setSupportError(""); setSelectedTicket(ticket); }}>
                       <View style={s.quickLinkCopy}><Text style={s.quickLinkTitle}>{ticket.subject}</Text>{!!ticket.unread_count && <Text style={{color:theme.color("#FF4747"),fontWeight:"800",fontSize:12}}>{ticket.unread_count} unread</Text>}<Text style={s.quickLinkMeta}>{ticket.status} · {new Date(ticket.created_at).toLocaleDateString()}</Text></View>

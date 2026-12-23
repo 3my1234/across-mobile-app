@@ -205,6 +205,9 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
   const [locationRequested, setLocationRequested] = useState(false);
 
   const [cacheNotice, setCacheNotice] = useState("");
+  // True until the first location look-up ends. The location line is always drawn, so
+  // the list does not jump down when the place arrives (build 115 video).
+  const [locating, setLocating] = useState(true);
   const listingRequest = useRef(0);
   const detailRequest = useRef(0);
   const onlineListingsLoaded = useRef(false);
@@ -355,6 +358,8 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
         if (position) setNearby(position);
       } catch {
         // Keep the full verified marketplace usable if location is temporarily unavailable.
+      } finally {
+        setLocating(false);
       }
     })();
   }, [active, locationRequested, readNearbyPosition]);
@@ -790,7 +795,7 @@ export function MarketplaceScreen({ token, active=true, bottomInset = 0, initial
             <View style={styles.search}><Ionicons name="search" size={18} color={theme.color("#777")} /><TextInput value={search} onChangeText={setSearch} placeholder="Search services" style={styles.searchInput} returnKeyType="search" /></View>
             <Pressable hitSlop={4} accessibilityLabel={nearby ? "Refresh my location" : "Find services near me"} style={[styles.nearbyButton, nearby && styles.nearbyButtonActive]} onPress={() => void refreshNearby()}><Ionicons name={nearby ? "refresh" : "location-outline"} size={16} color={theme.color(nearby ? "#FFFFFF" : "#FF4747")} /><Text maxFontSizeMultiplier={1.2} style={[styles.nearbyText, nearby && styles.nearbyTextActive]}>Near me</Text></Pressable>
           </View>
-          {(nearby || cacheNotice) && <View style={styles.locationStrip}><Text numberOfLines={1} style={styles.locationSummary}>{nearby ? `${nearby.label || "Current location"} · 100 km` : "Everywhere"}{cacheNotice ? ` · ${cacheNotice}` : ""}</Text>{nearby && <Pressable hitSlop={8} onPress={() => setNearby(null)}><Text style={styles.showAllText}>Show all</Text></Pressable>}</View>}
+          <View style={styles.locationStrip}><Text numberOfLines={1} style={styles.locationSummary}>{nearby ? `${nearby.label || "Current location"} · 100 km` : locating ? "Finding services near you…" : "Everywhere"}{cacheNotice ? ` · ${cacheNotice}` : ""}</Text>{nearby && <Pressable hitSlop={8} onPress={() => setNearby(null)}><Text style={styles.showAllText}>Show all</Text></Pressable>}</View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroller} contentContainerStyle={styles.chips}>
             <Pressable accessibilityRole="button" accessibilityState={{ selected: highlyRated }} accessibilityLabel="Show only 4 stars and above" onPress={() => setHighlyRated(value => !value)} style={[styles.chip, highlyRated && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, highlyRated && styles.chipTextActive]}>4+ stars</Text></Pressable>
             {LISTING_TYPES.map(item => <Pressable key={item.key} onPress={() => setType(item.key)} style={[styles.chip, type === item.key && styles.chipActive]}><Text maxFontSizeMultiplier={1.2} style={[styles.chipText, type === item.key && styles.chipTextActive]}>{item.label}</Text></Pressable>)}

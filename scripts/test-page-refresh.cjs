@@ -33,7 +33,7 @@ async function main() {
   const state = {privateChatStore:{get:async()=>null,put(){}},token:"buyer", sessionTokenRef:{current:"buyer"}, supportTicketRequest:{current:0}, supportReads:{current:new Map()}, supportTickets:[], supportTicketsRef:{current:[]}, setTicketListCursor:()=>{},
     fetchHistoryJSON: async () => {const response=await new Promise(resolve => pending.push(resolve));return {response,body:await response.json()};},
     setSupportTickets: value => {tickets=typeof value === "function" ? value(tickets) : value;},setSelectedTicket: update => update(null),
-    setSupportLoading: value => {loading=value;}, setSupportError:value=>{error=value;}, API_URL:"https://example.test"};
+    setSupportLoading: value => {loading=value;}, setSupportTicketsKnown(){}, setSupportError:value=>{error=value;}, API_URL:"https://example.test"};
   const loaderStart=source.indexOf("  async function loadSupportTickets(");
   const loaderEnd=source.indexOf("\n  async function createSupportTicket",loaderStart);
   const loader=run(source.slice(loaderStart,loaderEnd),state);
